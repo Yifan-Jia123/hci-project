@@ -373,12 +373,12 @@
 
 /* ---------- Home filter sidebar (organism + data source) ---------- */
 
-/* 侧栏内容固定约 620px，窗口矮于 ~860px 就装不下。基础样式给的是 `overflow: visible`
-   和可压缩的网格行，结果是「Graph controls」那一行（它的 min-height 被重置成 0）被压成
-   0 高、里面 40px 的按钮溢出去盖在「Clear selection」上 —— 1280×800 实测如此，
-   1400×900 才正常。改成滚动，并且把行高钉住不让它压扁。 */
+/* 侧栏字号调大后 216px 装不下整行文字,加宽到 244px。内容仍是固定高度,
+   窗口太矮时装不下。基础样式给的是 `overflow: visible` 和可压缩的网格行,
+   结果是「Graph controls」那一行（它的 min-height 被重置成 0）被压扁、
+   按钮溢出去盖住下一行。改成滚动,并且把行高钉住不让它压扁。 */
 .home-map-page .graph-filter-sidebar {
-  width: 216px;
+  width: 244px;
   overflow: hidden auto;
   scrollbar-width: thin;
   /* 展开方向:visibility 立刻恢复可见(延迟 0),否则往回划的那 220ms 里整块不可见。 */
@@ -388,8 +388,8 @@
     visibility 0s linear 0s;
 }
 
-/* 收起态。侧栏是浮在地图上的图层 —— SVG 从 150px 起，侧栏占 18..234，两者本来就重叠
-   84px，所以隐藏侧栏只是把已经被盖住的那段图露出来。地图几何一个字不动，节点位置不会
+/* 收起态。侧栏是浮在地图上的图层 —— SVG 从 150px 起，侧栏占 18..262，两者本来就重叠
+   112px，所以隐藏侧栏只是把已经被盖住的那段图露出来。地图几何一个字不动，节点位置不会
    因开合而跳动。DOM 留着不卸载，筛选项菜单的开合状态不丢。
    这里用「平移 + 淡出」而不是 display:none —— 后者不可过渡，收起是一帧闪没的。
    visibility 必须带上「延迟到动画结束」的写法:它本身不能被平滑插值,靠 transition-delay
@@ -407,7 +407,7 @@
 }
 
 /* 收起后的展开键：与收起把手同款竖版小块，只是贴在屏幕左边缘(侧栏原来的位置已经空了,
-   把手留在 234px 会孤零零悬在地图中间)。因此无字、无内边距，左右边框随边缘取舍 ——
+   把手留在 262px 会孤零零悬在地图中间)。因此无字、无内边距，左右边框随边缘取舍 ——
    贴左边缘 => 左边不描边、只圆右侧。位置用与把手完全相同的中线表达式，y 不跳。 */
 .home-map-page .home-sidebar-reopen {
   position: absolute;
@@ -424,7 +424,7 @@
   border: 1px solid rgba(237, 227, 175, 0.4);
   border-left: 0;
   border-radius: 0 6px 6px 0;
-  background: linear-gradient(180deg, rgba(47, 67, 86, 0.96), rgba(31, 51, 72, 0.94));
+  background: linear-gradient(180deg, rgba(38, 68, 122, 0.96), rgba(23, 47, 94, 0.94));
   box-shadow: 0 12px 28px rgba(8, 26, 58, 0.3);
   color: rgba(248, 251, 255, 0.9);
   cursor: pointer;
@@ -435,7 +435,7 @@
 }
 
 .home-map-page .home-sidebar-reopen:hover {
-  background: linear-gradient(180deg, rgba(58, 80, 101, 0.98), rgba(38, 60, 84, 0.96));
+  background: linear-gradient(180deg, rgba(48, 82, 142, 0.98), rgba(30, 58, 108, 0.96));
   color: #fff;
 }
 
@@ -477,7 +477,7 @@
 /* 「Graph controls」的菜单。app.css 给的是 `left: calc(100% + 8px)` —— 从 pill 向**右**
    弹 230px。但侧栏容器是 `overflow: hidden auto`(横向 hidden)，裁剪框右边界就是侧栏右边缘，
    菜单的可见宽度实测是 **0px** —— 点了等于没反应。
-   菜单只有留在裁剪框内才看得见，而 230px 装不进 204px 的内容宽，所以不能再往右弹。
+   菜单只有留在裁剪框内才看得见，所以不能再往右弹。
    改成在 pill 正**上方**展开、宽度贴合侧栏：上方到侧栏顶有 ~340px，容得下 230px 的菜单。
    底边留 4px 缝，pill 上的「Graph controls」按钮仍可点(菜单不会盖住它，否则关不掉)。 */
 .home-map-page .graph-filter-sidebar .control-home-menu {
@@ -508,10 +508,6 @@
 
 .home-map-page .graph-filter-sidebar > .graph-zoom-controls {
   margin-top: 14px;
-}
-
-.home-map-page .graph-filter-sidebar > .download-pill {
-  margin-top: 12px;
 }
 
 .home-filter-head {
@@ -549,10 +545,10 @@
 
 /* 收起按钮 = 侧栏右边缘外侧的一小片「抽屉把手」。必须是 aside 的**兄弟**节点而不能是
    子节点：侧栏自己有 `overflow: hidden auto`，挂在里面的把手会被裁掉。
-   左坐标 = 侧栏左 18 + 宽 216，去掉左边框、只圆右侧，看起来像是从侧栏长出来的。 */
+   左坐标 = 侧栏左 18 + 宽 244，去掉左边框、只圆右侧，看起来像是从侧栏长出来的。 */
 .home-map-page .home-sidebar-collapse {
   position: absolute;
-  left: 234px;
+  left: 262px;
   /* 竖直居中于侧栏。把手是侧栏的兄弟节点，`100%` 算的是**父容器**高度而不是侧栏高度,
      所以不能直接写 50% —— 得用侧栏自己的两条边(上边 var(--graph-band-gap)、
      下边 100% - 72px,与 .graph-filter-sidebar 的 top/bottom 同源)取中点。 */
@@ -568,7 +564,7 @@
   border: 1px solid rgba(237, 227, 175, 0.4);
   border-left: 0;
   border-radius: 0 6px 6px 0;
-  background: linear-gradient(180deg, rgba(47, 67, 86, 0.96), rgba(31, 51, 72, 0.94));
+  background: linear-gradient(180deg, rgba(38, 68, 122, 0.96), rgba(23, 47, 94, 0.94));
   color: rgba(248, 251, 255, 0.9);
   cursor: pointer;
   transition:
@@ -582,7 +578,7 @@
 }
 
 .home-map-page .home-sidebar-collapse:hover {
-  background: linear-gradient(180deg, rgba(58, 80, 101, 0.98), rgba(38, 60, 84, 0.96));
+  background: linear-gradient(180deg, rgba(48, 82, 142, 0.98), rgba(30, 58, 108, 0.96));
   color: #fff;
 }
 

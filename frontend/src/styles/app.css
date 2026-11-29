@@ -6544,11 +6544,11 @@ body:has(.home-map-page) {
   --graph-navy-2: #102b55;
   --graph-ink: #111827;
   --graph-muted: #5f6f82;
-  /* 侧栏「划出」时向左平移的距离 = 左侧留白 18 + 侧栏宽 216 + 12 余量(描边/阴影),
+  /* 侧栏「划出」时向左平移的距离 = 左侧留白 18 + 侧栏宽 244 + 12 余量(描边/阴影),
      平移到位时右边缘停在 -12px,整块在屏幕外。
      放在 .home-map-page 上是因为要用它的有三个东西 —— 侧栏本身、收起把手、展开键 ——
      它们必须同距同速,否则动画会散架。 */
-  --graph-sidebar-slide: -246px;
+  --graph-sidebar-slide: -274px;
   /* 一个过渡时长,三处共用,改这里就是改全部。 */
   --graph-sidebar-ease: 220ms cubic-bezier(0.22, 1, 0.36, 1);
   --graph-line: #b8c7d2;
@@ -6834,8 +6834,10 @@ body:has(.home-map-page) {
   overflow: visible;
   border: 1px solid rgba(8, 26, 58, 0.18);
   border-radius: 6px;
+  /* 主色调(顶栏 #081a3a→#102b55)的浅一号同色系,原来是灰蓝的
+     rgba(47, 67, 86)/rgba(31, 51, 72),发灰显脏。 */
   background:
-    linear-gradient(180deg, rgba(47, 67, 86, 0.96), rgba(31, 51, 72, 0.94));
+    linear-gradient(180deg, rgba(38, 68, 122, 0.96), rgba(23, 47, 94, 0.94));
   box-shadow: 0 22px 50px rgba(8, 26, 58, 0.22);
   color: #f8fbff;
 }
@@ -6854,8 +6856,7 @@ body:has(.home-map-page) {
 
 .graph-filter-sidebar .floating-pill,
 .graph-filter-sidebar .dataset-pill,
-.graph-filter-sidebar .mapping-pill,
-.graph-filter-sidebar .download-pill {
+.graph-filter-sidebar .mapping-pill {
   position: relative;
   left: auto;
   right: auto;
@@ -6873,8 +6874,7 @@ body:has(.home-map-page) {
 
 .graph-filter-sidebar .dataset-pill-button,
 .graph-filter-sidebar .mapping-pill > button,
-.graph-filter-sidebar .download-pill,
-.graph-filter-link {
+.graph-filter-sidebar .download-pill {
   width: 100%;
   min-height: 40px;
   display: flex;
@@ -6917,7 +6917,6 @@ body:has(.home-map-page) {
   top: 20px;
 }
 
-.graph-filter-link:hover,
 .graph-filter-sidebar .dataset-pill-button:hover,
 .graph-filter-sidebar .mapping-pill > button:hover,
 .graph-filter-sidebar .download-pill:hover {
@@ -6958,24 +6957,6 @@ body:has(.home-map-page) {
   grid-column: 1 / -1;
   width: 100%;
   font-size: 13px;
-}
-
-.graph-filter-sidebar .download-pill {
-  margin-top: 10px;
-  border-top: 1px solid rgba(237, 227, 175, 0.18);
-  color: var(--graph-gold);
-}
-
-.graph-filter-sidebar .download-pill span {
-  min-width: 22px;
-  height: 22px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--graph-gold);
-  color: var(--graph-navy);
-  font-size: 14px;
-  font-weight: 800;
 }
 
 .home-map-page .floating-menu {
@@ -7692,8 +7673,7 @@ body:has(.home-map-page) {
     grid-column: 1 / -1;
   }
 
-  .graph-filter-sidebar .dataset-pill,
-  .graph-filter-sidebar .download-pill {
+  .graph-filter-sidebar .dataset-pill {
     grid-column: 1 / -1;
   }
 

@@ -26,11 +26,12 @@ export function StructureSearchDrawer({
 }: {
   open: boolean
   onClose: () => void
-  /** Quick-transfer: drop a matched compound's ChEBI into the page's search box (no search is run). */
+  /** Continue to the library search using the matched compound's ChEBI accession. */
   onTransferChebi?: (chebiId: string) => void
 }) {
   const t = useT()
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const closeRef = useRef<HTMLButtonElement | null>(null)
   const [editorReady, setEditorReady] = useState(false)
   const [status, setStatus] = useState('Loading Ketcher editor...')
   const [currentSmiles, setCurrentSmiles] = useState('')
@@ -38,6 +39,23 @@ export function StructureSearchDrawer({
   const [compounds, setCompounds] = useState<StructureSearchCompoundHit[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const previousFocus = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKey)
+      previousFocus?.focus()
+    }
+  }, [open, onClose])
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -55,15 +73,15 @@ export function StructureSearchDrawer({
     () => ({
       async getSmiles() {
         const api = await waitForKetcher(iframeRef)
-        return api ? api.getSmiles() : ''
+        return api.getSmiles()
       },
       async getInChIKey() {
         const api = await waitForKetcher(iframeRef)
-        return api ? api.getInChIKey() : ''
+        return api.getInChIKey()
       },
       async setMolecule(smiles?: string) {
         const api = await waitForKetcher(iframeRef)
-        if (api) await api.setMolecule(smiles || '')
+        await api.setMolecule(smiles || '')
       },
     }),
     [],
@@ -99,7 +117,7 @@ export function StructureSearchDrawer({
       setCurrentSmiles(smiles)
       setCurrentInchikey(inchikey)
       setCompounds(payload.compounds)
-      setStatus(payload.compounds.length > 0 ? `Compound dictionary: ${payload.compounds.length} hit(s)` : 'No compound matched this structure')
+      setStatus(payload.compounds.length > 0 ? 'Search complete' : 'No compound matched this structure')
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error'
       setError(message)
@@ -110,7 +128,12 @@ export function StructureSearchDrawer({
   }
 
   const clearCanvas = async () => {
-    await ketcher.setMolecule('')
+    try {
+      await ketcher.setMolecule('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unknown error')
+      return
+    }
     setCurrentSmiles('')
     setCurrentInchikey('')
     setCompounds(null)
@@ -119,7 +142,12 @@ export function StructureSearchDrawer({
   }
 
   const loadExample = async () => {
-    await ketcher.setMolecule(SAMPLE_SMILES)
+    try {
+      await ketcher.setMolecule(SAMPLE_SMILES)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unknown error')
+      return
+    }
     setCurrentSmiles(SAMPLE_SMILES)
     setCurrentInchikey('')
     setCompounds(null)
@@ -147,24 +175,24 @@ export function StructureSearchDrawer({
               <h2>{t("Draw a molecule, find the compound")}</h2>
             </div>
           </div>
-          <button className="structure-drawer-close" type="button" onClick={onClose} title={t("Close")}>
+          <button ref={closeRef} className="structure-drawer-close" type="button" onClick={onClose} title={t("Close")} aria-label={t("Close")}>
             <X size={18} />
           </button>
         </div>
 
         <div className="structure-drawer-body">
-          <div className={`structure-drawer-status ${error ? 'is-error' : ''}`}>{status}</div>
+          <div className={`structure-drawer-status ${error ? 'is-error' : ''}`} role="status">{t(status)}</div>
 
           <div className="structure-editor-block">
             <iframe ref={iframeRef} title={t("Ketcher structure editor")} src="/ketcher_standalone/index.html" />
           </div>
 
           <div className="structure-drawer-actions">
-            <button type="button" className="structure-drawer-btn ghost" onClick={() => void loadExample()}>
+            <button type="button" className="structure-drawer-btn ghost" disabled={!editorReady || loading} onClick={() => void loadExample()}>
               <Sparkles size={15} />
               {t("Load example")}
             </button>
-            <button type="button" className="structure-drawer-btn ghost" onClick={() => void clearCanvas()}>
+            <button type="button" className="structure-drawer-btn ghost" disabled={!editorReady || loading} onClick={() => void clearCanvas()}>
               <Trash2 size={15} />
               {t("Clear")}
             </button>
@@ -190,7 +218,7 @@ export function StructureSearchDrawer({
             </div>
           </div>
 
-          {error && <div className="structure-drawer-alert">{error}</div>}
+          {error && <div className="structure-drawer-alert" role="alert">{t(error)}</div>}
 
           <div className="structure-drawer-section">
             <div className="structure-drawer-section-head">
@@ -222,8 +250,8 @@ export function StructureSearchDrawer({
                           type="button"
                           className="structure-drawer-hit-transfer"
                           onClick={() => onTransferChebi(chebiTarget(compound) as string)}
-                          title={`Put ${chebiTarget(compound)} in the search box`}
-                          aria-label={`Put ${chebiTarget(compound)} in the search box`}
+                          title={t('Find related enzymes')}
+                          aria-label={`${t('Find related enzymes')}: ${compound.name}`}
                         >
                           <CornerDownLeft size={15} />
                         </button>
@@ -239,7 +267,7 @@ export function StructureSearchDrawer({
               </div>
             ) : (
               <div className="structure-drawer-empty">
-                {compounds === null ? 'Search results will appear here.' : 'No compound in the dictionary matches this structure yet.'}
+                {t(compounds === null ? 'Search results will appear here.' : 'No compound in the dictionary matches this structure yet.')}
               </div>
             )}
           </div>
@@ -258,5 +286,6 @@ async function waitForKetcher(iframeRef: RefObject<HTMLIFrameElement | null>) {
     await new Promise((resolve) => window.setTimeout(resolve, 100))
   }
   const contentWindow = iframeRef.current?.contentWindow as (Window & { ketcher?: KetcherApi }) | null
-  return contentWindow?.ketcher
+  if (contentWindow?.ketcher) return contentWindow.ketcher
+  throw new Error('The structure editor is not ready. Please reload the page and try again.')
 }

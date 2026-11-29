@@ -600,7 +600,14 @@ function App() {
       />
 
       {/* 结构检索抽屉：原来四个页面各开一份，现在全局一份。 */}
-      <StructureSearchDrawer open={structureOpen} onClose={() => setStructureOpen(false)} />
+      <StructureSearchDrawer
+        open={structureOpen}
+        onClose={() => setStructureOpen(false)}
+        onTransferChebi={(chebiId) => {
+          setStructureOpen(false)
+          openLibrarySearch(chebiId)
+        }}
+      />
       <DatabaseAssistant
         enzymeId={view === 'enzyme' ? selectedId ?? undefined : undefined}
         searchSet={searchSet}

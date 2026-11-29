@@ -503,13 +503,11 @@ export function CompoundGraphHome({
   hidden,
   resetNonce,
   onOpenSearch,
-  onOpenDownloads,
   onOpenEnzyme,
   onOpenBlast,
   onOpenBlastTable,
   onToggleQueue,
   isQueued,
-  queueCount,
   mapSearch,
   mapSearchNonce,
   onMapSearch,
@@ -562,6 +560,7 @@ export function CompoundGraphHome({
   const [graph, setGraph] = useState<HomeGraphData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [graphRetryNonce, setGraphRetryNonce] = useState(0)
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [failedStructureIds, setFailedStructureIds] = useState<Set<string>>(new Set())
   const [positions, setPositions] = useState<Record<string, Point>>({})
@@ -703,6 +702,13 @@ export function CompoundGraphHome({
   const graphRef = useRef<HomeGraphData | null>(null)
   const positionsRef = useRef<Record<string, Point>>({})
   const cameraRef = useRef<Point>({ x: 0, y: 0 })
+  /** 相机/缩放的真值。拖拽和滚轮每帧只改这两个 ref + 直接写 DOM transform，
+      不进 React state —— 否则每次 pointermove 都重渲染整张 SVG(几百上千个节点)，
+      图越大越闪。手势结束才 commit 回 state(见 finishMapPan / handleMapWheel)。 */
+  const zoomScaleRef = useRef(1)
+  const cameraLayerRef = useRef<SVGGElement | null>(null)
+  const cameraFrameRef = useRef<number | null>(null)
+  const zoomCommitTimerRef = useRef<number | null>(null)
   const expansionKeysRef = useRef<Set<string>>(new Set())
   const expandingRef = useRef(false)
   const prevFiltersActiveRef = useRef(false)
@@ -764,7 +770,7 @@ export function CompoundGraphHome({
     return () => {
       cancelled = true
     }
-  }, [searchSet])
+  }, [searchSet, graphRetryNonce])
 
   useEffect(() => {
     let cancelled = false
@@ -1136,9 +1142,33 @@ export function CompoundGraphHome({
   const maybeExpandNodeAtViewportEdge = (nodeId: string) => {
     const point = positionsRef.current[nodeId]
     if (!point) return
-    const direction = getNodeExpansionDirection(point, cameraRef.current, zoomScale)
+    const direction = getNodeExpansionDirection(point, cameraRef.current, zoomScaleRef.current)
     if (direction) void expandFromNodeAtEdge(nodeId, direction)
   }
+
+  // 与 JSX 里 .home-map-camera 的 transform 表达式保持逐字一致。
+  const cameraTransform = (camera: Point, zoom: number) =>
+    `translate(${camera.x + HOME_VIEWBOX_WIDTH / 2} ${camera.y + HOME_VIEWBOX_HEIGHT / 2}) scale(${zoom}) translate(${-HOME_VIEWBOX_WIDTH / 2} ${-HOME_VIEWBOX_HEIGHT / 2})`
+
+  // 拖动/缩放进行中:绕过 React,把最新 transform 直接写到 <g> 上(每帧最多一次)。
+  // 这一帧的开销只剩浏览器的 repaint,不再随图里节点数增长。
+  const applyCameraTransform = () => {
+    const layer = cameraLayerRef.current
+    if (!layer) return
+    layer.setAttribute('transform', cameraTransform(cameraRef.current, zoomScaleRef.current))
+  }
+  const scheduleCameraTransform = () => {
+    if (cameraFrameRef.current !== null) return
+    cameraFrameRef.current = requestAnimationFrame(() => {
+      cameraFrameRef.current = null
+      applyCameraTransform()
+    })
+  }
+
+  useEffect(() => () => {
+    if (cameraFrameRef.current !== null) cancelAnimationFrame(cameraFrameRef.current)
+    if (zoomCommitTimerRef.current !== null) window.clearTimeout(zoomCommitTimerRef.current)
+  }, [])
 
   const handleMapPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return
@@ -1170,7 +1200,8 @@ export function CompoundGraphHome({
     }
     const nextCamera = { x: panState.originCamera.x + deltaX, y: panState.originCamera.y + deltaY }
     cameraRef.current = nextCamera
-    setCamera(nextCamera)
+    // 不 setCamera:每帧一次全树重渲染就是拖动起来闪的根源。手势结束统一 commit。
+    scheduleCameraTransform()
   }
 
   const finishMapPan = (event: ReactPointerEvent<SVGSVGElement>) => {
@@ -1183,6 +1214,8 @@ export function CompoundGraphHome({
     panRef.current = null
     setMapDragging(false)
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    // 手势只 commit 这一次整树重渲染;JSX 的 transform 读的是 ref,值与 DOM 里已写的一致。
+    setCamera(cameraRef.current)
     if (!panState.moved && panState.startedOnBackground) clearPairSelection()
   }
 
@@ -1215,7 +1248,7 @@ export function CompoundGraphHome({
     const dragState = nodeDragRef.current
     const svg = svgRef.current
     if (!dragState || dragState.pointerId !== pointerId || !svg) return false
-    const delta = svgPointerDelta(svg, dragState.startClientX, dragState.startClientY, clientX, clientY, zoomScale)
+    const delta = svgPointerDelta(svg, dragState.startClientX, dragState.startClientY, clientX, clientY, zoomScaleRef.current)
     if (Math.abs(delta.x) > 0.35 || Math.abs(delta.y) > 0.35) dragState.moved = true
     const nextPoint = {
       x: dragState.originPoint.x + delta.x,
@@ -1227,7 +1260,7 @@ export function CompoundGraphHome({
     }
     positionsRef.current = nextPositions
     setPositions(nextPositions)
-    const direction = getNodeExpansionDirection(nextPoint, cameraRef.current, zoomScale)
+    const direction = getNodeExpansionDirection(nextPoint, cameraRef.current, zoomScaleRef.current)
     if (dragState.moved && direction) void expandFromNodeAtEdge(dragState.nodeId, direction)
     return true
   }
@@ -2269,10 +2302,23 @@ export function CompoundGraphHome({
   }
 
   const homeMapStyle = { ['--home-label-scale' as string]: String(labelFontScale) } as CSSProperties
-  const adjustZoom = (next: number) => setZoomScale(Math.min(2.5, Math.max(0.6, next)))
+  const adjustZoom = (next: number) => {
+    const clamped = Math.min(2.5, Math.max(0.6, next))
+    zoomScaleRef.current = clamped
+    scheduleCameraTransform()
+    setZoomScale(clamped)
+  }
   const handleMapWheel = (event: React.WheelEvent<SVGSVGElement>) => {
     event.preventDefault()
-    adjustZoom(zoomScale * (event.deltaY < 0 ? 1.12 : 0.89))
+    // 滚轮是高频事件:与拖动同一套打法 —— 先写 ref + 直接改 DOM,
+    // 停下来 140ms 再 commit 一次 state(缩放百分比标签随之刷新)。
+    zoomScaleRef.current = Math.min(2.5, Math.max(0.6, zoomScaleRef.current * (event.deltaY < 0 ? 1.12 : 0.89)))
+    scheduleCameraTransform()
+    if (zoomCommitTimerRef.current !== null) window.clearTimeout(zoomCommitTimerRef.current)
+    zoomCommitTimerRef.current = window.setTimeout(() => {
+      zoomCommitTimerRef.current = null
+      setZoomScale(zoomScaleRef.current)
+    }, 140)
   }
 
   return (
@@ -2497,8 +2543,8 @@ export function CompoundGraphHome({
                   </div>
                   <p className="home-filter-hint">
                     {activeFilters.minScore > 0
-                      ? `Hides non-membrane below ${activeFilters.minScore.toFixed(2)}. Membrane proteins exempt.`
-                      : 'Non-membrane only. Membrane proteins exempt.'}
+                      ? `${t('Hides non-membrane below')} ${activeFilters.minScore.toFixed(2)}. ${t('Membrane proteins exempt.')}`
+                      : t('Non-membrane only. Membrane proteins exempt.')}
                   </p>
                 </div>
               </div>
@@ -2540,23 +2586,12 @@ export function CompoundGraphHome({
             )}
           </div>
 
-          <button className="graph-filter-link" type="button" onClick={clearPairSelection}>
-            {t("Clear selection")}
-          </button>
-          <button className="graph-filter-link" type="button" onClick={() => onOpenSearch(searchValue.trim() || undefined)}>
-            {t("Open search library")}
-          </button>
           <div className="graph-zoom-controls" aria-label={t("Map zoom controls")}>
-            <button type="button" onClick={() => adjustZoom(zoomScale - 0.1)} aria-label={t("Zoom out")}>−</button>
+            <button type="button" onClick={() => adjustZoom(zoomScaleRef.current - 0.1)} aria-label={t("Zoom out")}>−</button>
             <span>{Math.round(zoomScale * 100)}%</span>
-            <button type="button" onClick={() => adjustZoom(zoomScale + 0.1)} aria-label={t("Zoom in")}>+</button>
+            <button type="button" onClick={() => adjustZoom(zoomScaleRef.current + 0.1)} aria-label={t("Zoom in")}>+</button>
             <button type="button" onClick={() => adjustZoom(1)} aria-label={t("Reset zoom")}>{t("Reset")}</button>
           </div>
-
-          <button className="floating-pill download-pill home-pill-button" type="button" onClick={onOpenDownloads}>
-            {t('Downloading table')}
-            {queueCount > 0 && <span>{queueCount}</span>}
-          </button>
         </aside>
 
         {/* 两个按钮都常驻,只切 `is-hidden` 而不条件渲染 —— 卸载是一帧消失的,没得过渡。
@@ -2583,8 +2618,14 @@ export function CompoundGraphHome({
           {anyFilterActive && <span className="home-sidebar-reopen-dot" aria-hidden="true" />}
         </button>
 
-        {loading && <div className="home-map-feedback"><Loader2 size={18} className="spin" /> Loading backend graph...</div>}
-        {error && !loading && <div className="home-map-feedback error-state"><X size={18} /> {error}</div>}
+        {loading && <div className="home-map-feedback" role="status"><Loader2 size={18} className="spin" /> {t('Loading graph…')}</div>}
+        {error && !loading && (
+          <div className="home-map-feedback error-state" role="alert">
+            <X size={18} />
+            <span>{t('Unable to load the graph. Please try again.')}<details><summary>{t('Technical details')}</summary>{error}</details></span>
+            <button className="home-map-retry" type="button" onClick={() => setGraphRetryNonce((value) => value + 1)}>{t('Retry')}</button>
+          </div>
+        )}
         {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><Loader2 size={18} className="spin" /> Expanding map...</div>}
         {searchFeedback && !loading && !error && <div className="home-search-feedback">{searchFeedback}</div>}
         {enzymeSearchLoading && !loading && (
@@ -2747,7 +2788,10 @@ export function CompoundGraphHome({
             </defs>
             <rect className="home-map-pan-layer" x="0" y="0" width={HOME_VIEWBOX_WIDTH} height={HOME_VIEWBOX_HEIGHT} />
 
-            <g className="home-map-camera" transform={`translate(${camera.x + HOME_VIEWBOX_WIDTH / 2} ${camera.y + HOME_VIEWBOX_HEIGHT / 2}) scale(${zoomScale}) translate(${-HOME_VIEWBOX_WIDTH / 2} ${-HOME_VIEWBOX_HEIGHT / 2})`}>
+            {/* transform 故意从 ref 取值而不从 camera/zoomScale state：拖动中 state 尚未
+                commit,若此时有别的原因触发重渲染,用 state 会把画面弹回手势起点。
+                ref 在任何渲染时刻都是最新值,与手势期间直接写进 DOM 的值一致。 */}
+            <g ref={cameraLayerRef} className="home-map-camera" transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
               <g className="home-map-edges live-map-edges">
                 {viewModel.pairs.map((pair) => {
                   const source = positions[pair.sourceId]

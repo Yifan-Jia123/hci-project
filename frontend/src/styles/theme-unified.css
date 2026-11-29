@@ -56,3 +56,28 @@ body { font-size: 16px; }
   .global-nav-downloads span:not(.global-nav-downloads-badge) { display: none; }
   .global-nav-downloads { padding: 0 9px; }
 }
+.home-map-feedback .home-map-retry {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-map-feedback .home-map-retry:hover {
+  background: rgba(128, 128, 128, 0.1);
+}
+
+.home-map-feedback details {
+  margin-top: 4px;
+  max-width: min(380px, 50vw);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.home-map-feedback summary {
+  cursor: pointer;
+}
