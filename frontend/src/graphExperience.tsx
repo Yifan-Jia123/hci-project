@@ -701,6 +701,9 @@ export function CompoundGraphHome({
   const panelDragRef = useRef<PanelDragState | null>(null)
   const graphRef = useRef<HomeGraphData | null>(null)
   const positionsRef = useRef<Record<string, Point>>({})
+  const nodeElementsRef = useRef(new Map<string, SVGGElement>())
+  const edgeElementsRef = useRef(new Map<string, SVGGElement>())
+  const nodeFrameRef = useRef<number | null>(null)
   const cameraRef = useRef<Point>({ x: 0, y: 0 })
   /** 相机/缩放的真值。拖拽和滚轮每帧只改这两个 ref + 直接写 DOM transform，
       不进 React state —— 否则每次 pointermove 都重渲染整张 SVG(几百上千个节点)，
@@ -1167,6 +1170,7 @@ export function CompoundGraphHome({
 
   useEffect(() => () => {
     if (cameraFrameRef.current !== null) cancelAnimationFrame(cameraFrameRef.current)
+    if (nodeFrameRef.current !== null) cancelAnimationFrame(nodeFrameRef.current)
     if (zoomCommitTimerRef.current !== null) window.clearTimeout(zoomCommitTimerRef.current)
   }, [])
 
@@ -1259,16 +1263,41 @@ export function CompoundGraphHome({
       [dragState.nodeId]: nextPoint,
     }
     positionsRef.current = nextPositions
-    setPositions(nextPositions)
-    const direction = getNodeExpansionDirection(nextPoint, cameraRef.current, zoomScaleRef.current)
-    if (dragState.moved && direction) void expandFromNodeAtEdge(dragState.nodeId, direction)
+    if (nodeFrameRef.current === null) {
+      nodeFrameRef.current = requestAnimationFrame(() => {
+        nodeFrameRef.current = null
+        const point = positionsRef.current[dragState.nodeId]
+        if (!point) return
+        nodeElementsRef.current.get(dragState.nodeId)?.setAttribute('transform', `translate(${point.x} ${point.y})`)
+        viewModel.pairs.forEach((pair) => {
+          if (pair.sourceId !== dragState.nodeId && pair.targetId !== dragState.nodeId) return
+          const source = positionsRef.current[pair.sourceId]
+          const target = positionsRef.current[pair.targetId]
+          const element = edgeElementsRef.current.get(pair.key)
+          if (!source || !target || !element) return
+          element.querySelectorAll<SVGPathElement>('path[data-offset]').forEach((path) => {
+            path.setAttribute('d', edgePath(source, target, Number(path.dataset.offset)))
+          })
+          element.querySelectorAll<SVGTextElement>('text[data-offset]').forEach((label) => {
+            const offset = Number(label.dataset.offset)
+            label.setAttribute('x', String((source.x + target.x) / 2 + offset * 0.34))
+            label.setAttribute('y', String((source.y + target.y) / 2 + offset * 0.45 - Number(label.dataset.labelGap)))
+          })
+        })
+      })
+    }
     return true
   }
 
   const finishNodeDragByPointer = (pointerId: number) => {
     const dragState = nodeDragRef.current
     if (!dragState || dragState.pointerId !== pointerId) return false
+    if (nodeFrameRef.current !== null) {
+      cancelAnimationFrame(nodeFrameRef.current)
+      nodeFrameRef.current = null
+    }
     nodeDragRef.current = null
+    setPositions(positionsRef.current)
     setActiveNodeDragId(null)
     if (dragState.moved) {
       maybeExpandNodeAtViewportEdge(dragState.nodeId)
@@ -1287,6 +1316,7 @@ export function CompoundGraphHome({
   const finishNodeDrag = (event: ReactPointerEvent<SVGCircleElement>) => {
     if (!nodeDragRef.current) return
     event.stopPropagation()
+    if (event.type === 'pointerup') updateNodeDrag(event.pointerId, event.clientX, event.clientY)
     finishNodeDragByPointer(event.pointerId)
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
@@ -2773,6 +2803,7 @@ export function CompoundGraphHome({
             onPointerMove={handleMapPointerMove}
             onPointerUp={finishMapPan}
             onPointerCancel={finishMapPan}
+            onLostPointerCapture={finishMapPan}
             onWheel={handleMapWheel}
           >
             <defs>
@@ -2794,8 +2825,8 @@ export function CompoundGraphHome({
             <g ref={cameraLayerRef} className="home-map-camera" transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
               <g className="home-map-edges live-map-edges">
                 {viewModel.pairs.map((pair) => {
-                  const source = positions[pair.sourceId]
-                  const target = positions[pair.targetId]
+                  const source = (nodeDragRef.current ? positionsRef.current : positions)[pair.sourceId]
+                  const target = (nodeDragRef.current ? positionsRef.current : positions)[pair.targetId]
                   if (!source || !target) return null
                   const pairMeta = anyFilterActive ? pairFilterMeta.get(pair.key) : undefined
                   if (pairMeta && !pairMeta.visible) return null
@@ -2850,19 +2881,19 @@ export function CompoundGraphHome({
                     })
                   }
                   return (
-                    <g key={pair.key} className="home-map-edge-group">
+                    <g key={pair.key} className="home-map-edge-group" ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
                       {!isExpanded && (
                         <>
                           <path
-                            d={edgePath(source, target, 0)}
+                            data-offset={0} d={edgePath(source, target, 0)}
                             className={`home-map-path ${displayCount > 1 ? 'multi' : ''} ${pairActive ? 'active' : ''} ${highlightedPair ? 'highlighted' : ''} ${pathwayPair ? 'pathway' : ''}`}
                             style={{ strokeWidth: collapsedStroke }}
                             markerEnd="url(#home-map-arrow)"
                             onPointerDown={(event) => event.stopPropagation()}
                             onClick={(event) => { event.stopPropagation(); void handlePairClick(pair) }}
                           />
-                          <path d={edgePath(source, target, 0)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); void handlePairClick(pair) }} />
-                          <text x={(source.x + target.x) / 2} y={(source.y + target.y) / 2 - 1.8} className={`home-edge-label ${showPairLabel ? 'is-visible' : ''}`}>{pairLineLabel}</text>
+                          <path data-offset={0} d={edgePath(source, target, 0)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); void handlePairClick(pair) }} />
+                          <text data-offset={0} data-label-gap={1.8} x={(source.x + target.x) / 2} y={(source.y + target.y) / 2 - 1.8} className={`home-edge-label ${showPairLabel ? 'is-visible' : ''}`}>{pairLineLabel}</text>
                         </>
                       )}
                       {isExpanded && expandedItems.map((edge, index) => {
@@ -2903,7 +2934,7 @@ export function CompoundGraphHome({
                         return (
                           <g key={edge.key} className={isBackground ? 'scope-miss-edge' : (scopedRender ? 'scope-hit-edge' : undefined)}>
                             <path
-                              d={edgePath(source, target, offset)}
+                              data-offset={offset} d={edgePath(source, target, offset)}
                               className={`expanded-edge live-expanded-edge ${reactionColorClass} ${scopedRender && retrieved ? 'scope-retrieved' : ''} ${isBackground ? 'scope-background' : ''} ${selectedEdgeGroup ? 'selected' : ''} ${highlightedEdge ? 'highlighted' : ''} ${pathwayEdge ? 'pathway' : ''}`}
                               style={{ strokeWidth: expandedStroke }}
                               markerStart={edge.directionMode === 'reverse' || edge.directionMode === 'bidirectional' ? 'url(#home-map-arrow)' : undefined}
@@ -2911,8 +2942,8 @@ export function CompoundGraphHome({
                               onPointerDown={(event) => event.stopPropagation()}
                               onClick={(event) => { event.stopPropagation(); openUnit() }}
                             />
-                            <path d={edgePath(source, target, offset)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); openUnit() }} />
-                            <text x={(source.x + target.x) / 2 + offset * 0.34} y={(source.y + target.y) / 2 + offset * 0.45 - 1.4} className="expanded-edge-label">{edge.label}</text>
+                            <path data-offset={offset} d={edgePath(source, target, offset)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); openUnit() }} />
+                            <text data-offset={offset} data-label-gap={1.4} x={(source.x + target.x) / 2 + offset * 0.34} y={(source.y + target.y) / 2 + offset * 0.45 - 1.4} className="expanded-edge-label">{edge.label}</text>
                           </g>
                         )
                       })}
@@ -2928,7 +2959,7 @@ export function CompoundGraphHome({
                   const highlighted = highlightedNodeIds.has(node.compoundId)
                   const pathway = Boolean(activePathway?.compoundIds.includes(node.compoundId))
                   const neighbor = selectedNeighborIds.has(node.compoundId) && !selected && !pairEndpoint
-                  const pos = positions[node.compoundId]
+                  const pos = (nodeDragRef.current ? positionsRef.current : positions)[node.compoundId]
                   if (!pos) return null
                   const traceCurrent = Boolean(traceChain && node.compoundId === traceCurrentId)
                   const traceReachable = Boolean(traceChain && traceNextIds?.has(node.compoundId))
@@ -2937,38 +2968,39 @@ export function CompoundGraphHome({
                   const displayNodeSize = nodeSize * (emphasized ? 1.14 : neighbor ? 1.06 : 1)
                   const showNodeLabel = importantLabelIds.has(node.compoundId) || emphasized || neighbor || Boolean(traceChain && (traceReachable || traceGoal))
                   return (
-                    <g key={node.compoundId} className={`home-map-node ${selected || pairEndpoint ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
+                    <g key={node.compoundId} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${selected || pairEndpoint ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
                       {emphasized && (
                         <circle
                           className="selected-ring"
-                          cx={pos.x}
-                          cy={pos.y}
+                          cx={0}
+                          cy={0}
                           r={displayNodeSize + 0.82}
                         />
                       )}
                       <circle
-                        cx={pos.x}
-                        cy={pos.y}
+                        cx={0}
+                        cy={0}
                         r={displayNodeSize}
                         filter={emphasized ? 'url(#selected-node-glow)' : 'url(#home-node-glow)'}
                         onPointerDown={(event) => handleNodePointerDown(event, node, pos)}
                         onPointerMove={handleNodePointerMove}
                         onPointerUp={finishNodeDrag}
                         onPointerCancel={finishNodeDrag}
+                        onLostPointerCapture={finishNodeDrag}
                       />
                       {traceGoal && (
-                        <circle className="trace-goal-ring" cx={pos.x} cy={pos.y} r={displayNodeSize + 1.45} />
+                        <circle className="trace-goal-ring" cx={0} cy={0} r={displayNodeSize + 1.45} />
                       )}
                       {traceCurrent && (
-                        <circle className="trace-current-ring" cx={pos.x} cy={pos.y} r={displayNodeSize + 1.45} />
+                        <circle className="trace-current-ring" cx={0} cy={0} r={displayNodeSize + 1.45} />
                       )}
                       {traceReachable && !traceGoal && (
-                        <circle className="trace-candidate-ring" cx={pos.x} cy={pos.y} r={displayNodeSize + 0.92} />
+                        <circle className="trace-candidate-ring" cx={0} cy={0} r={displayNodeSize + 0.92} />
                       )}
                       <title>{node.name}</title>
-                      <text x={pos.x} y={pos.y + displayNodeSize + 6.3} className={`home-map-node-name ${showNodeLabel ? 'is-visible' : ''}`}>
+                      <text x={0} y={displayNodeSize + 6.3} className={`home-map-node-name ${showNodeLabel ? 'is-visible' : ''}`}>
                         {wrapCompoundLabel(node.name).map((line, lineIndex) => (
-                          <tspan key={`${node.compoundId}:label:${lineIndex}`} x={pos.x} dy={lineIndex === 0 ? 0 : '1.2em'}>{line}</tspan>
+                          <tspan key={`${node.compoundId}:label:${lineIndex}`} x={0} dy={lineIndex === 0 ? 0 : '1.2em'}>{line}</tspan>
                         ))}
                       </text>
                     </g>
@@ -3823,7 +3855,7 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
                   aria-current={activeModule === module.id ? 'true' : undefined}
                   onClick={() => jumpToModule(module.id)}
                 >
-                  {module.label}
+                  {t(module.label)}
                 </button>
               ))}
             </nav>
@@ -3833,12 +3865,12 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
             <div className="enzyme-detail-page">
               <section className="detail-atlas-hero">
                 <div>
-                  <div className="eyebrow"><Dna size={14} /> Enzyme detail</div>
-                  <h1>{detail?.primaryName || enzymeId || 'No enzyme selected'}</h1>
-                  <p>{detail?.organismName || (loading ? 'Loading detail from the backend...' : '—')}</p>
+                  <div className="eyebrow"><Dna size={14} /> {t('Enzyme detail')}</div>
+                  <h1>{detail?.primaryName || enzymeId || t('No enzyme selected')}</h1>
+                  <p>{detail?.organismName || (loading ? t('Loading enzyme detail...') : '—')}</p>
                 </div>
                 <div className="detail-hero-actions atlas-detail-actions">
-                  <button className="secondary-button" type="button" onClick={onBack}><ArrowLeft size={15} /> Back</button>
+                  <button className="secondary-button" type="button" onClick={onBack}><ArrowLeft size={15} /> {t('Back')}</button>
                   {/* The entry is handed over whole rather than as an id: the
                       queue's exportable-kind guard resolves ids through the
                       graph sample, which holds no enzymes, so a bare id was
@@ -3849,18 +3881,18 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
                       className="secondary-button"
                       type="button"
                       disabled={!detail}
-                      title={detail ? undefined : 'Loading the record'}
+                      title={detail ? undefined : t('Loading the record')}
                       onClick={() => detail && onToggleQueue(enzymeDetailQueueEntity(detail))}
-                    >{queued ? <Check size={15} /> : <Download size={15} />}{queued ? 'Queued' : 'Download'}</button>
+                    >{queued ? <Check size={15} /> : <Download size={15} />}{t(queued ? 'Queued' : 'Download')}</button>
                   )}
-                  <button className="secondary-button" type="button" onClick={handleDownload} disabled={!detail || downloadState === 'loading'}>{downloadState === 'loading' ? <Loader2 size={15} className="spin" /> : <Download size={15} />} Export record</button>
+                  <button className="secondary-button" type="button" onClick={handleDownload} disabled={!detail || downloadState === 'loading'}>{downloadState === 'loading' ? <Loader2 size={15} className="spin" /> : <Download size={15} />} {t('Export record')}</button>
                 </div>
               </section>
 
-              {loading && <div className="detail-status"><Loader2 size={18} className="spin" /> Loading enzyme detail...</div>}
+              {loading && <div className="detail-status"><Loader2 size={18} className="spin" /> {t('Loading enzyme detail...')}</div>}
               {error && <div className="detail-status error-state"><X size={18} /> {error}</div>}
               {!enzymeId && !loading && (
-                <div className="detail-empty-card"><Dna size={30} /><h2>{t("No enzyme selected")}</h2><button className="primary-button" type="button" onClick={onBack}><ArrowLeft size={15} /> Back</button></div>
+                <div className="detail-empty-card"><Dna size={30} /><h2>{t("No enzyme selected")}</h2><button className="primary-button" type="button" onClick={onBack}><ArrowLeft size={15} /> {t('Back')}</button></div>
               )}
 
               {detail && (
@@ -3890,9 +3922,9 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
                         <div><dt>{t("Enzyme review")}</dt><dd>{detail.reviewStatus || 'n/a'}</dd></div>
                         <div><dt>{t("Gene name")}</dt><dd>{detail.gene?.geneName || 'n/a'}</dd></div>
                         <div><dt>{t("Length")}</dt><dd>{sequenceLength ? `${sequenceLength} aa` : 'n/a'}</dd></div>
-                        <div><dt>Mass (Da)</dt><dd>{detail.mass ? Math.round(detail.mass).toLocaleString() : 'n/a'}</dd></div>
+                        <div><dt>{t('Mass (Da)')}</dt><dd>{detail.mass ? Math.round(detail.mass).toLocaleString() : 'n/a'}</dd></div>
                         <div><dt>{t("DeepSolNet Score")}</dt><dd>{detail.deepSolnetScore != null ? detail.deepSolnetScore.toFixed(3) : 'n/a'}</dd></div>
-                        <div><dt>{t("Membrane")}</dt><dd>{membraneLabel(detail.membrane)}</dd></div>
+                        <div><dt>{t("Membrane")}</dt><dd>{t(membraneLabel(detail.membrane))}</dd></div>
                       </dl>
                     </div>
                   </section>
@@ -3984,7 +4016,7 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
                             {isoform.isoformLength != null && <span className="enzyme-sequence-badge">{isoform.isoformLength} aa</span>}
                             {isoform.isoformMass && <span className="enzyme-sequence-badge">{Number(parseMass(isoform.isoformMass) || 0).toLocaleString()} Da</span>}
                             <span className={`enzyme-isoform-delta ${lengthDelta === null || lengthDelta === 0 ? 'is-same' : lengthDelta > 0 ? 'is-up' : 'is-down'}`}>
-                              {lengthDeltaLabel || 'No length difference'}
+                              {lengthDeltaLabel || t('No length difference')}
                             </span>
                             {massDeltaLabel && (
                               <span className={`enzyme-isoform-delta ${massDeltaValue && massDeltaValue > 0 ? 'is-up' : 'is-down'}`}>{massDeltaLabel}</span>

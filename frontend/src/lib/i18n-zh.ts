@@ -31,6 +31,13 @@ export const ZH: Record<string, string> = {
   'Close navigation': '关闭导航',
   'Queue empty': '队列为空',
   'Enzyme detail': '酶详情',
+  'Export record': '导出记录',
+  'Queued': '已加入队列',
+  'Loading the record': '正在加载记录',
+  'Mass (Da)': '分子量（Da）',
+  'No length difference': '长度无差异',
+  'Unannotated': '未标注',
+  'Membrane — exempt from the score filter': '膜蛋白 — 不受分数筛选限制',
   'Home': '首页',
   // 计数单位（拼在数字后面）
   'records': '条记录',
