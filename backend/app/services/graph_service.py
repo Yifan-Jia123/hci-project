@@ -11,6 +11,7 @@ from app.schemas.graph import GraphPayload, ReactionEdge, EdgeGroup, EdgeGroupIt
 from app.schemas.compound import CompoundCard
 from app.schemas.enzyme import EnzymeCard
 from app.utils.compound_card import compound_to_card
+from app.utils.chinese_names import resolve_chinese_name
 from app.utils.compound_filters import displayable_compound_filters
 from app.services.search_service import search_entries
 
@@ -1123,7 +1124,7 @@ async def resolve_compound_family(
     that matched the literal query come first (so the searched stereoisomer is
     preferred when one is shown as the scope label).
     """
-    raw = (q or "").strip()
+    raw = resolve_chinese_name((q or "").strip(), "compound")
     if not raw:
         return []
     query_lower = raw.lower()
@@ -1185,7 +1186,7 @@ async def suggest_displayable_compounds(
     it is safe to feed a pathway composer's autocomplete and the
     ``COMPOUND_NOT_FOUND`` candidate list.
     """
-    raw = (q or "").strip().lower()
+    raw = resolve_chinese_name((q or "").strip(), "compound").lower()
     if not raw:
         return []
     name_tier_cap = 200  # avoid pathological long tails for 1-char queries
@@ -1554,8 +1555,8 @@ async def select_scope_enzymes(
     if not cards:
         return [], 0
 
-    q_lower = raw.lower()
-    q_base = _base_compound_name(raw)  # stereo-prefix-stripped query
+    q_lower = resolve_chinese_name(raw).lower()
+    q_base = _base_compound_name(q_lower)  # stereo-prefix-stripped query
     product_keyword = _strip_enzyme_trailing_words(q_lower)
 
     def dedupe(entries: List[EnzymeCard]) -> List[EnzymeCard]:

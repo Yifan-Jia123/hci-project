@@ -1,0 +1,35 @@
+{
+  "compounds": [
+    { "english": "limonene", "zh": "柠檬烯", "aliases": ["苧烯"] },
+    { "english": "linalool", "zh": "芳樟醇", "aliases": [] },
+    { "english": "geraniol", "zh": "香叶醇", "aliases": [] },
+    { "english": "nerol", "zh": "橙花醇", "aliases": [] },
+    { "english": "nerolidol", "zh": "橙花叔醇", "aliases": [] },
+    { "english": "farnesol", "zh": "法呢醇", "aliases": ["金合欢醇"] },
+    { "english": "squalene", "zh": "角鲨烯", "aliases": [] },
+    { "english": "myrcene", "zh": "月桂烯", "aliases": [] },
+    { "english": "isoprene", "zh": "异戊二烯", "aliases": [] },
+    { "english": "caryophyllene", "zh": "石竹烯", "aliases": [] },
+    { "english": "humulene", "zh": "葎草烯", "aliases": [] },
+    { "english": "bisabolol", "zh": "没药醇", "aliases": [] },
+    { "english": "geranyllinalool", "zh": "香叶基芳樟醇", "aliases": [] },
+    { "english": "geranyl diphosphate", "zh": "香叶基二磷酸", "aliases": ["香叶基焦磷酸"] },
+    { "english": "farnesyl diphosphate", "zh": "法呢基二磷酸", "aliases": ["法呢基焦磷酸", "金合欢基二磷酸"] },
+    { "english": "geranylgeranyl diphosphate", "zh": "香叶基香叶基二磷酸", "aliases": ["香叶基香叶基焦磷酸"] },
+    { "english": "isopentenyl diphosphate", "zh": "异戊烯基二磷酸", "aliases": ["异戊烯基焦磷酸"] },
+    { "english": "dimethylallyl diphosphate", "zh": "二甲基烯丙基二磷酸", "aliases": ["二甲基烯丙基焦磷酸"] }
+  ],
+  "organisms": [
+    { "english": "Mus musculus", "zh": "小鼠", "aliases": [] },
+    { "english": "Homo sapiens", "zh": "人", "aliases": ["人类"] },
+    { "english": "Escherichia coli", "zh": "大肠杆菌", "aliases": ["大肠埃希菌"] },
+    { "english": "Saccharomyces cerevisiae", "zh": "酿酒酵母", "aliases": [] },
+    { "english": "Arabidopsis thaliana", "zh": "拟南芥", "aliases": [] },
+    { "english": "Oryza sativa", "zh": "水稻", "aliases": [] },
+    { "english": "Zea mays", "zh": "玉米", "aliases": [] },
+    { "english": "Solanum lycopersicum", "zh": "番茄", "aliases": [] },
+    { "english": "Cucumis melo", "zh": "甜瓜", "aliases": [] },
+    { "english": "Thymus vulgaris", "zh": "百里香", "aliases": [] },
+    { "english": "Artemisia annua", "zh": "黄花蒿", "aliases": ["青蒿"] }
+  ]
+}

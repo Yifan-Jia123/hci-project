@@ -6,7 +6,8 @@ import type { BlastHit, BlastSession, TableEnzymeRow } from '../api'
 import { SearchSetControl } from '../components/SearchSetControl'
 import { sourceLabel, sourceOptions } from '../lib/sourceLabels'
 import type { Entity } from '../types'
-import { useT } from '../lib/i18n'
+import { useLang, useT } from '../lib/i18n'
+import { organismLabel, organismMatches } from '../lib/chineseNames'
 
 /**
  * Table-form search results page ("Table" half of the home Map/Table toggle).
@@ -278,6 +279,7 @@ export function SearchResultsPage({
   onSearchSetChange: (next: string[]) => void
 }) {
   const t = useT()
+  const { lang } = useLang()
   const [draft, setDraft] = useState(query)
   const [payload, setPayload] = useState<{ items: TableEnzymeRow[]; total: number } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -509,7 +511,7 @@ export function SearchResultsPage({
   const visibleOrganisms = useMemo(() => {
     const needle = organismQuery.trim().toLowerCase()
     if (!needle) return organismCounts
-    return organismCounts.filter(([name]) => name.toLowerCase().includes(needle))
+    return organismCounts.filter(([name]) => organismMatches(name, needle))
   }, [organismCounts, organismQuery])
 
   const anyFilterActive = selectedSources.length > 0 || selectedOrganisms.length > 0 || ecFilter.prefixes.length > 0
@@ -644,7 +646,7 @@ export function SearchResultsPage({
         <div className="search-table-card-head">
           <div className="search-table-card-titles">
             <h3>{row.primaryName}</h3>
-            <p>{row.organismName || 'Unknown organism'}</p>
+            <p>{row.organismName ? organismLabel(row.organismName, lang) : t('Unknown organism')}</p>
           </div>
           <button
             type="button"
@@ -824,7 +826,7 @@ export function SearchResultsPage({
                     return (
                       <button key={organism} type="button" className={`search-table-org-item ${checked ? 'is-checked' : ''}`} onClick={() => toggleOrganism(organism)} title={checked ? `Remove ${organism}` : `Filter by ${organism}`}>
                         <span className={`search-table-check ${checked ? 'checked' : ''}`}>{checked && <Check size={11} />}</span>
-                        <span className="search-table-org-name">{organism}</span>
+                        <span className="search-table-org-name">{organismLabel(organism, lang)}</span>
                         <span className="search-table-org-count">{count}</span>
                       </button>
                     )

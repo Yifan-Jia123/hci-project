@@ -15,6 +15,7 @@ from app.schemas.enzyme import EnzymeCard, TableEnzymeCard
 from app.schemas.common import Pagination
 from app.utils.query_parser import parse_query, SearchClause, SearchCondition, detect_input_type
 from app.utils.compound_filters import EXCLUDED_COMMON_COMPOUND_IDS
+from app.utils.chinese_names import resolve_chinese_name
 
 
 # Fields sorted by weight (exact ID match → text match)
@@ -576,7 +577,7 @@ def _normalized_search_value(cond: SearchCondition, input_type: Optional[str]) -
         and re.fullmatch(r"\d+", value)
     ):
         return f"CHEBI:{value}"
-    return value
+    return resolve_chinese_name(value, cond.field or input_type)
 
 
 def _index_hash(value: str) -> str:

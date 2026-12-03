@@ -7291,6 +7291,9 @@ body:has(.home-map-page) {
 .home-map-page .live-compound-popover {
   min-height: 0;
   padding: 18px 18px 16px;
+  max-height: min(640px, calc(100dvh - 230px));
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .home-map-page .popover-heading,
@@ -7389,8 +7392,8 @@ body:has(.home-map-page) {
 .home-map-page .popover-fields {
   display: grid;
   gap: 7px;
-  font-family: "Times New Roman", Georgia, serif;
-  font-size: 20px;
+  font-family: inherit;
+  font-size: 14px;
   color: #0e1726;
 }
 
@@ -7406,6 +7409,53 @@ body:has(.home-map-page) {
   font-weight: 400;
   text-align: right;
   overflow-wrap: anywhere;
+}
+
+.home-map-page .popover-fields p > span {
+  color: #46536a;
+  background: transparent;
+}
+
+.compound-smiles {
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid #cbd5e1;
+}
+
+.compound-smiles summary {
+  cursor: pointer;
+}
+
+.compound-smiles textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100px;
+  max-height: 240px;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #0e1726;
+  font: 13px/1.6 ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+  resize: vertical;
+}
+
+.compound-smiles button {
+  padding: 6px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background: #e8eef5;
+  color: #0e1726;
+  cursor: pointer;
+}
+
+.compound-smiles [role="status"] {
+  display: block;
+  margin-top: 6px;
+  color: #46536a;
 }
 
 .home-map-page .popover-smiles-row {
@@ -7455,11 +7505,11 @@ body:has(.home-map-page) {
 }
 
 .home-map-page .enzyme-card {
-  grid-template-columns: 38px minmax(0, 1fr) 112px;
-  align-items: start;
-  gap: 12px;
-  min-height: 104px;
-  padding: 12px;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px;
   border-radius: 6px;
   background: rgba(8, 26, 58, 0.92);
   color: #ffffff;
@@ -7495,7 +7545,7 @@ body:has(.home-map-page) {
 }
 
 .home-map-page .enzyme-card-meta {
-  align-content: start;
+  align-content: center;
 }
 
 .home-map-page .enzyme-card.selected {
@@ -7545,10 +7595,21 @@ body:has(.home-map-page) {
 }
 
 .home-map-page .enzyme-card h3 {
-  margin: 0 0 7px;
-  font-size: 18px;
+  margin: 0 0 4px;
+  font-size: 16px;
   line-height: 1.18;
   font-weight: 700;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.home-map-page .enzyme-card-copy p {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .home-map-page .enzyme-card p,
@@ -7709,11 +7770,11 @@ body:has(.home-map-page) {
   }
 
   .home-map-page .enzyme-card {
-    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-columns: 26px minmax(0, 1fr) auto;
   }
 
   .home-map-page .enzyme-card-meta {
-    grid-column: 2;
+    grid-column: auto;
     text-align: left;
   }
 

@@ -50,7 +50,8 @@ import { fileNameFromUrl, saveFile } from './lib/saveFile'
 import { sourceLabel, sourceOptionsFromUnits } from './lib/sourceLabels'
 import type { Entity, EntityKind, PathwayEnzymeChoice, PathwayQueueStep } from './types'
 import type { MapSearchRoute } from './lib/routes'
-import { useT } from './lib/i18n'
+import { useLang, useT } from './lib/i18n'
+import { compoundSearchNames, organismLabel, organismMatches } from './lib/chineseNames'
 
 const HOME_EXPANSION_LIMIT = 36
 const HOME_VIEWBOX_WIDTH = 100
@@ -656,6 +657,24 @@ export function CompoundGraphHome({
   const [enzymeScopeHitIds, setEnzymeScopeHitIds] = useState<Set<string> | null>(null)
   const [blastLoading, setBlastLoading] = useState(false)
   const [controlsOpen, setControlsOpen] = useState(false)
+  const { lang } = useLang()
+  const [copiedSmiles, setCopiedSmiles] = useState<string | null>(null)
+  const [smilesCopyError, setSmilesCopyError] = useState(false)
+  const scopeFeedbackRef = useRef<HTMLDivElement | null>(null)
+  const [scopeFeedbackHeight, setScopeFeedbackHeight] = useState(0)
+
+  useEffect(() => {
+    const feedback = scopeFeedbackRef.current
+    if (!feedback) {
+      setScopeFeedbackHeight(0)
+      return
+    }
+    const updateHeight = () => setScopeFeedbackHeight(feedback.getBoundingClientRect().height + 12)
+    updateHeight()
+    const observer = new ResizeObserver(updateHeight)
+    observer.observe(feedback)
+    return () => observer.disconnect()
+  }, [scopeSearch, blastScope, enzymeSearchLoading, blastLoading, searchMode])
   const [searchValue, setSearchValue] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const [searchFilter, setSearchFilter] = useState<HomeSearchFilter>('all')
@@ -2331,7 +2350,10 @@ export function CompoundGraphHome({
     selectedNeighborIds.add(selectedPair.targetId)
   }
 
-  const homeMapStyle = { ['--home-label-scale' as string]: String(labelFontScale) } as CSSProperties
+  const homeMapStyle = {
+    ['--home-label-scale' as string]: String(labelFontScale),
+    ['--home-feedback-height' as string]: `${scopeFeedbackHeight}px`,
+  } as CSSProperties
   const adjustZoom = (next: number) => {
     const clamped = Math.min(2.5, Math.max(0.6, next))
     zoomScaleRef.current = clamped
@@ -2450,16 +2472,17 @@ export function CompoundGraphHome({
                   <input value={speciesQuery} onChange={(event) => setSpeciesQuery(event.target.value)} placeholder={t("Search organisms…")} autoFocus />
                 </div>
                 <div className="home-filter-list">
-                  {speciesSelectOptions.filter((species) => species.toLowerCase().includes(speciesQuery.trim().toLowerCase())).map((species) => {
+                  {speciesSelectOptions.filter((species) => organismMatches(species, speciesQuery)).map((species) => {
                     const checked = activeFilters.species.includes(species)
                     return (
-                      <button key={species} type="button" className={checked ? 'is-checked' : ''} onClick={() => toggleSpeciesFilter(species)}>
+                      <button key={species} type="button" className={checked ? 'is-checked' : ''} onClick={() => toggleSpeciesFilter(species)} aria-pressed={checked} title={organismLabel(species, lang)}>
                         <span className={`home-filter-check ${checked ? 'checked' : ''}`}>{checked && <Check size={11} />}</span>
-                        <span className="home-filter-option-label">{species}</span>
+                        <span className="home-filter-option-label">{organismLabel(species, lang)}</span>
                       </button>
                     )
                   })}
                   {speciesSelectOptions.length === 0 && <div className="home-filter-empty">{t("No organism data yet.")}</div>}
+                  {speciesSelectOptions.length > 0 && !speciesSelectOptions.some((species) => organismMatches(species, speciesQuery)) && <div className="home-filter-empty">{t('No matching organisms.')}</div>}
                 </div>
               </div>
             )}
@@ -2467,7 +2490,7 @@ export function CompoundGraphHome({
               <div className="home-chip-row home-species-chips">
                 {activeFilters.species.map((species) => (
                   <button key={species} type="button" className="home-chip on" onClick={() => toggleSpeciesFilter(species)} title={`Remove ${species}`}>
-                    {species} <X size={11} />
+                    {organismLabel(species, lang)} <X size={11} />
                   </button>
                 ))}
               </div>
@@ -2582,7 +2605,7 @@ export function CompoundGraphHome({
           </div>
 
           <div className={`floating-pill mapping-pill ${controlsOpen ? 'is-open' : ''}`}>
-            <button type="button" onClick={() => setControlsOpen((open) => !open)}>
+            <button type="button" onClick={() => setControlsOpen((open) => !open)} aria-expanded={controlsOpen}>
               <span>{t("Graph controls")}</span>
               <ChevronDown size={16} />
             </button>
@@ -2660,7 +2683,7 @@ export function CompoundGraphHome({
         {searchFeedback && !loading && !error && <div className="home-search-feedback">{searchFeedback}</div>}
         {enzymeSearchLoading && !loading && (
           <div className="home-scope-feedback scope-loading">
-            <Loader2 size={15} className="spin" /> Searching the library…
+            <Loader2 size={15} className="spin" /> {t('Searching the library…')}
           </div>
         )}
         {blastLoading && !loading && (
@@ -2669,16 +2692,16 @@ export function CompoundGraphHome({
           </div>
         )}
         {searchMode === 'enzyme' && scopeSearch && !enzymeSearchLoading && (
-          <div className="home-scope-feedback">
+          <div ref={scopeFeedbackRef} className="home-scope-feedback" role="status">
             <strong className="scope-query">“{scopeSearch.query}”</strong>
             {scopeSearch.kind === 'compound' ? (
               <span className="scope-count">
-                compound scope{scopeSearch.shown > 0 && scopeSearch.total > 0 ? ` · ${scopeSearch.shown}/${scopeSearch.total} family compound${scopeSearch.total === 1 ? '' : 's'}` : ''}
-                {scopeSearch.reactionCount ? ` · ${scopeSearch.reactionCount} reaction${scopeSearch.reactionCount === 1 ? '' : 's'}` : ''}
+                {t('Compound scope')}{scopeSearch.shown > 0 && scopeSearch.total > 0 ? ` · ${t('Family compounds')}: ${scopeSearch.shown}/${scopeSearch.total}` : ''}
+                {scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}
               </span>
             ) : (
               <span className="scope-count">
-                {scopeSearch.total} enzyme hit{scopeSearch.total === 1 ? '' : 's'} · top {scopeSearch.shown} on the map{scopeSearch.total > scopeSearch.shown ? ` · ${scopeSearch.total - scopeSearch.shown} more in the table` : ''}
+                {t('Enzyme hits')}: {scopeSearch.total} · {t('Shown on map')}: {scopeSearch.shown}{scopeSearch.total > scopeSearch.shown ? ` · ${t('More in table')}: ${scopeSearch.total - scopeSearch.shown}` : ''}
               </span>
             )}
             {scopeSearch.kind === 'enzyme' && (
@@ -2688,7 +2711,7 @@ export function CompoundGraphHome({
           </div>
         )}
         {searchMode === 'enzyme' && blastScope && !blastLoading && (
-          <div className="home-scope-feedback blast-scope-feedback">
+          <div ref={scopeFeedbackRef} className="home-scope-feedback blast-scope-feedback" role="status">
             <strong className="scope-query">BLASTp</strong>
             <span className="scope-count">
               {blastScope.hits} hit{blastScope.hits === 1 ? '' : 's'} · query {blastScope.queryLength} aa · threshold E-value ≤ {blastScope.threshold === 10 ? '10' : blastScope.threshold.toExponential(0)} · {blastScope.searchedSubjects} subjects
@@ -3036,7 +3059,22 @@ export function CompoundGraphHome({
               <p><span>{t("ID :")}</span><strong>{selectedNode.compoundId}</strong></p>
               {selectedNode.averageMass && <p><span>{t("Mass :")}</span><strong>{selectedNode.averageMass}</strong></p>}
               {selectedNode.formula && <p><span>{t("Formula :")}</span><strong>{selectedNode.formula}</strong></p>}
-              {selectedNode.smiles && <p className="popover-smiles-row"><span>{t("Smiles :")}</span><strong>{selectedNode.smiles}</strong></p>}
+              {selectedNode.smiles && (
+                <details className="compound-smiles">
+                  <summary>{t('Show SMILES')}</summary>
+                  <textarea readOnly aria-label="SMILES" value={selectedNode.smiles} spellCheck={false} />
+                  <button type="button" onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(selectedNode.smiles!)
+                      setCopiedSmiles(selectedNode.compoundId)
+                      setSmilesCopyError(false)
+                    } catch {
+                      setSmilesCopyError(true)
+                    }
+                  }}>{t('Copy SMILES')}</button>
+                  <span role="status">{smilesCopyError ? t('Copy failed. Select the text to copy manually.') : copiedSmiles === selectedNode.compoundId ? t('Copied') : ''}</span>
+                </details>
+              )}
             </div>
             {/* Compounds are not queueable: both Downloading-table pages export
                 enzymes, and a compound has no enzyme to export. Compounds still
@@ -3063,41 +3101,22 @@ export function CompoundGraphHome({
               const blastHit = blastHitMap.get(enzymeId)
               const queued = isQueued(enzymeId)
               const queueEntity = homeEnzymeToEntity(edge, enzymeId, compoundName(edge.sourceCompoundId), compoundName(edge.targetCompoundId))
-              // 合并卡：一张卡代表「某来源的全部酶」。它不是「一堆同名酶」——
-              // 里面可能有几十个物种、几十个 EC，所以那两行报的是**计数**而不是第一个成员的值。
               if (group.merged) {
                 const members = group.members ?? []
-                const organisms = new Set<string>()
-                const ecNumbers = new Set<string>()
-                members.forEach((member) => {
-                  const card = member.representative.card
-                  if (card?.organismName) organisms.add(card.organismName)
-                  if (card?.ecNumber) ecNumbers.add(card.ecNumber)
-                })
                 const singleMember = members.length === 1 ? members[0] : null
                 return (
                   <article
                     key={group.key}
                     className={`enzyme-card enzyme-card-merged src-${group.sourceType} ${group.edgeIds.includes(selectedEdgeId || '') ? 'selected' : ''}`}
                   >
-                    {/* 不是 Download 图标：一下载 3,595 条不是这里该暗示的动作。
-                        底部有写明数字的「Queue all」。 */}
                     <button className="card-check" type="button" onClick={() => openMergedUnit(group)} title={`Show all ${members.length.toLocaleString()} entries`}>
                       <Layers size={18} />
                     </button>
                     <button className="enzyme-card-copy" type="button" onClick={() => openMergedUnit(group)}>
-                      <h3>{singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : `${sourceLabel(group.sourceType || '')} entries`}</h3>
-                      <span className={`search-table-source-tag ${group.sourceType}`}>{sourceLabel(group.sourceType || '')}</span>
-                      {/* 只有单成员时才显示分数 —— 合并卡片聚合了几千条，标一个分数是误导。 */}
-                      {singleMember && <EnzymeScoreChip score={singleMember.representative.card?.deepSolnetScore} membrane={singleMember.representative.card?.membrane} />}
-                      <p>{organisms.size} organism{organisms.size === 1 ? '' : 's'}</p>
-                      <p>{group.reactionIds.length === 1 ? '1 reaction' : `${group.reactionIds.length} reactions`}</p>
-                      {singleMember && <p>{singleMember.representative.card?.organismName || 'Unknown organism'}</p>}
+                      <h3 title={singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : sourceLabel(group.sourceType || '')}>{singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : `${sourceLabel(group.sourceType || '')} · ${members.length.toLocaleString()} ${t('entries')}`}</h3>
+                      {singleMember && <p title={singleMember.representative.card?.organismName || undefined}>{singleMember.representative.card?.organismName || t('Unknown organism')}</p>}
                     </button>
                     <div className="enzyme-card-meta">
-                      <strong>{group.label}</strong>
-                      <span>{ecNumbers.size === 0 ? 'EC n/a' : `${ecNumbers.size} EC`}</span>
-                      <small>{members.length.toLocaleString()} entries</small>
                       <button type="button" onClick={() => openMergedUnit(group)}>{t("Show all")}</button>
                     </div>
                   </article>
@@ -3109,20 +3128,14 @@ export function CompoundGraphHome({
                     {queued ? <Check size={18} /> : <Download size={18} />}
                   </button>
                   <button className="enzyme-card-copy" type="button" onClick={() => setSelectedEdgeId(group.representative.edgeId)}>
-                    <h3>{edge.card?.primaryName || edge.label}</h3>
+                    <h3 title={edge.card?.primaryName || edge.label}>{edge.card?.primaryName || edge.label}</h3>
                     {blastHit && (
                       <span className="enzyme-card-blast-chip" title={t("BLAST E-value")}>E-value {formatScopeEValue(blastHit.eValue)}</span>
                     )}
-                    <EnzymeScoreChip score={edge.card?.deepSolnetScore} membrane={edge.card?.membrane} />
-                    <p>{edge.card?.organismName || 'Unknown organism'}</p>
-                    <p>{group.reactionIds.length > 1 ? `${group.reactionIds.length} reactions` : edge.card?.reactionEquation || edge.label}</p>
-                    {group.reactionIds.length > 1 && <p>{group.reactionIds.slice(0, 4).join(', ')}{group.reactionIds.length > 4 ? '...' : ''}</p>}
+                    <p title={edge.card?.organismName || undefined}>{edge.card?.organismName || t('Unknown organism')}</p>
                   </button>
                   <div className="enzyme-card-meta">
-                    <strong>{group.label}</strong>
-                    <span>{edge.card?.ecNumber || 'EC n/a'}</span>
-                    <small>{edge.card?.databaseCode || enzymeId}</small>
-                    <button type="button" onClick={() => onOpenEnzyme(enzymeId)}>{t("Open detail")}</button>
+                    <button type="button" onClick={() => onOpenEnzyme(enzymeId)}>{t("Detail")}</button>
                   </div>
                 </article>
               )
@@ -3173,15 +3186,13 @@ export function CompoundGraphHome({
                       className="pathway-card-main"
                       onClick={() => selectPathwayCard(card)}
                       aria-pressed={isActive}
-                      title={t("Highlight this pathway on the map")}
+                      title={`${t("Highlight this pathway on the map")}: ${card.summary}`}
                     >
                       <span className="pathway-row-index">{index + 1}</span>
                       <span className="pathway-row-main">
-                        <span className="pathway-row-summary">{card.summary}</span>
+                        <span className="pathway-row-summary">{compoundName(firstId)} → {compoundName(lastId)}</span>
                         <span className="pathway-row-meta">
-                          {card.stepCount} step{card.stepCount === 1 ? '' : 's'}
-                          {/* segments (each source/target + edge/group id) are the
-                              extension point for the upcoming pathway detail page. */}
+                          {card.stepCount} {t('steps')}
                         </span>
                       </span>
                       <ChevronRight size={14} className="pathway-row-chevron" />
@@ -3299,19 +3310,19 @@ export function CompoundGraphHome({
             ) : scopeSearch ? (
               <>
                 <span className="home-stats-scope">
-                  Scope · “{scopeSearch.query}”
+                  {t('Scope')} · “{scopeSearch.query}”
                   {scopeSearch.kind === 'compound'
-                    ? ` · compound${scopeSearch.reactionCount ? ` · ${scopeSearch.reactionCount} reactions` : ''}`
-                    : ` · ${scopeSearch.total} hit(s) · top ${scopeSearch.shown}`}
+                    ? ` · ${t('Compound scope')}${scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}`
+                    : ` · ${t('Enzyme hits')}: ${scopeSearch.total} · ${t('Shown on map')}: ${scopeSearch.shown}`}
                 </span>
-                <span>Compounds in scope: {graph?.nodes.length ?? 0}</span>
-                <span>Enzyme edges in scope: {graph?.edges.length ?? 0}</span>
+                <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
+                <span>{t('Enzyme edges in scope')}: {graph?.edges.length ?? 0}</span>
               </>
             ) : (
               <>
                 <span className="home-stats-scope">Scope · BLASTp · {blastScope?.hits} hit{blastScope?.hits === 1 ? '' : 's'} · query {blastScope?.queryLength} aa</span>
-                <span>Compounds in scope: {graph?.nodes.length ?? 0}</span>
-                <span>Enzyme edges in scope: {graph?.edges.length ?? 0}</span>
+                <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
+                <span>{t('Enzyme edges in scope')}: {graph?.edges.length ?? 0}</span>
               </>
             )}
           </div>
@@ -5298,7 +5309,7 @@ function buildHomeSearchSuggestions(query: string, graph: HomeGraphData | null, 
 
   if (includeKind('compound')) {
     graph.nodes.forEach((node) => {
-      const values = [node.name, node.compoundId, node.chebiId, node.formula, node.smiles]
+      const values = [node.name, ...compoundSearchNames(node.name), node.compoundId, node.chebiId, node.formula, node.smiles]
       if (!homeValuesMatch(normalizedQuery, values)) return
       suggestions.push({
         id: `compound:${node.compoundId}`,
@@ -5681,6 +5692,7 @@ function wrapCompoundLabel(name: string) {
     appendPart(part)
   })
   pushCurrent()
+  if (rows.length > 3) return [...rows.slice(0, 2), `${rows[2].slice(0, maxLineLength - 1)}…`]
   return rows.length > 0 ? rows : [clean]
 }
 
