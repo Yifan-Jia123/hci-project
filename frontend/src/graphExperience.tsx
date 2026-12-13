@@ -51,12 +51,41 @@ import { sourceLabel, sourceOptionsFromUnits } from './lib/sourceLabels'
 import type { Entity, EntityKind, PathwayEnzymeChoice, PathwayQueueStep } from './types'
 import type { MapSearchRoute } from './lib/routes'
 import { useLang, useT } from './lib/i18n'
-import { compoundSearchNames, organismLabel, organismMatches } from './lib/chineseNames'
+import { displayName, normalizeLookup, type DisplayOrder, compoundSearchNames, organismMatches } from './lib/chineseNames'
+import organismDomainData from './lib/organism-domains.json'
+
+// UniProt taxonomy IDs 2 and 2157 (Bacteria and Archaea), and 2759 (Eukaryota).
+const ORGANISM_DOMAINS = new Map(Object.entries(organismDomainData))
+const ORGANISM_DOMAIN_OPTIONS = [
+  ['prokaryote', 'Prokaryotes'],
+  ['eukaryote', 'Eukaryotes'],
+  ['unknown', 'Other organism classifications'],
+] as const
+type OrganismDomain = typeof ORGANISM_DOMAIN_OPTIONS[number][0]
+
+const atlasTerms = [
+  ['EC', '按催化反应分类的酶学编号。同一个编号可对应多种蛋白质。', 'A classification of enzyme activity shared by proteins that catalyse the same reaction.'],
+  ['RHEA', '生化反应数据库的记录编号。可直接搜索 RHEA:54512。', 'A biochemical reaction identifier. Try RHEA:54512.'],
+  ['ChEBI', '化学实体数据库编号，可用于区分结构或电荷状态。', 'A chemical entity identifier that can distinguish structures and charge states.'],
+  ['SMILES', '用字符串表示分子的原子和连接关系。', 'A text representation of molecular structure.'],
+  ['Swiss-Prot / TrEMBL', 'UniProt 中的人工审核记录与尚未人工审核的记录。', 'Reviewed and unreviewed UniProt entries, respectively.'],
+  ['DeepSolNet', '0 到 1 的模型参考分，供筛选使用。判断实际溶解性还需实验依据。', 'A model score from 0 to 1 for filtering. Experimental evidence is needed to establish solubility.'],
+  ['E-value', '在同样大小的数据库中随机得到同等或更好比对结果的预期次数。越小通常越显著。', 'Expected number of chance matches this good or better. Lower values usually indicate stronger significance.'],
+] as const
+
+function TermHelp({ term }: { term: string }) {
+  const { lang } = useLang()
+  const entry = atlasTerms.find(([key]) => key === term)
+  if (!entry) return null
+  return <span className="atlas-term"><button type="button" aria-label={term + (lang === 'zh' ? ' 释义' : ' definition')}>?</button>
+    <span role="tooltip">{lang === 'zh' ? entry[1] : entry[2]}</span></span>
+}
 
 const HOME_EXPANSION_LIMIT = 36
+const HOME_INITIAL_ZOOM = 1.5
 const HOME_VIEWBOX_WIDTH = 100
 const HOME_VIEWBOX_HEIGHT = 118
-const HOME_LAYOUT_BASE_SCALE = 4
+const HOME_LAYOUT_BASE_SCALE = 3.2
 const HOME_LAYOUT_MARGIN = 12
 const HOME_LAYOUT_REFERENCE_COUNT = 120
 
@@ -70,7 +99,7 @@ const HOME_LAYOUT_REFERENCE_COUNT = 120
  * at the whole ~730-compound graph it is 2.47x.
  *
  * Growing the box does not shrink the drawing. Nothing fits the box to the viewport:
- * the box maps to the screen at a fixed scale (zoomScale 1 by default), so a larger
+ * the box maps to the screen at a fixed scale (zoomScale 1.5 by default), so a larger
  * box simply means a larger, pannable canvas. That is already how the map works — the
  * box is 2.8x the viewBox — and it is why the pan and zoom controls earn their place.
  *
@@ -200,7 +229,7 @@ const HOME_HOP_SENTINEL = 255
  * This target holds at every size because homeLayoutBoxFor grows the box with the
  * compound count: the packing limit stays near 27.5 instead of falling to 11.1 once
  * the whole graph is drawn, so the pass always has room to settle on 14. */
-const HOME_FINAL_COLLISION_DISTANCE = 14
+const HOME_FINAL_COLLISION_DISTANCE = 11.2
 const HOME_FINAL_COLLISION_ITERATIONS = 420
 const homeSearchFilters = [
   { id: 'all', label: 'All' },
@@ -212,6 +241,7 @@ type HomeSearchFilter = (typeof homeSearchFilters)[number]['id']
 
 type HomeActiveFilters = {
   species: string[]
+  organismDomain: OrganismDomain | null
   sourceTypes: string[]
   /** 模型参考分阈值，0 = 不过滤。**只作用于「非膜蛋白」这一档**，膜蛋白豁免。 */
   minScore: number
@@ -371,7 +401,7 @@ type GraphSearchMatch =
 
 function homeFiltersActive(filters: HomeActiveFilters) {
   // 两档默认都亮、阈值默认 0，所以「都亮 + 阈值 0」就是默认态，不算有筛选。
-  return filters.species.length > 0 || filters.sourceTypes.length > 0
+  return filters.species.length > 0 || filters.organismDomain !== null || filters.sourceTypes.length > 0
     || filters.minScore > 0 || !filters.showMembrane || !filters.showNonMembrane
 }
 
@@ -386,6 +416,7 @@ function homeUnitPasses(
   filters: HomeActiveFilters,
 ) {
   if (filters.species.length > 0 && (!unit.organismName || !filters.species.includes(unit.organismName))) return false
+  if (filters.organismDomain && (ORGANISM_DOMAINS.get(unit.organismName ?? '') ?? 'unknown') !== filters.organismDomain) return false
   if (filters.sourceTypes.length > 0 && (!unit.sourceType || !filters.sourceTypes.includes(unit.sourceType))) return false
 
   // 层级：膜蛋白 / 非膜蛋白 是平级两档；分数阈值是「非膜蛋白」的下级，只约束它。
@@ -425,7 +456,7 @@ function homePairPassingUnits(pair: PairEntry, groupItemMap: Map<string, HomeGra
   }
   pair.edgeGroupIds.forEach((groupId) => { (groupItemMap.get(groupId) ?? []).forEach(push) })
   if (pair.reverseSourceId) pair.edges.forEach(push)
-  if (units.length > 0) return units.filter((unit) => homeUnitPasses(unit, filters))
+  if (units.length > 0) return units.filter((unit) => 'card' in unit ? homeEdgePasses(unit, filters) : homeUnitPasses(unit, filters))
   return pair.edges.filter((edge) => homeEdgePasses(edge, filters))
 }
 
@@ -563,10 +594,11 @@ export function CompoundGraphHome({
   const [error, setError] = useState<string | null>(null)
   const [graphRetryNonce, setGraphRetryNonce] = useState(0)
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
+  const pairSelectionRequest = useRef(0)
   const [failedStructureIds, setFailedStructureIds] = useState<Set<string>>(new Set())
   const [positions, setPositions] = useState<Record<string, Point>>({})
   const [camera, setCamera] = useState<Point>({ x: 0, y: 0 })
-  const [zoomScale, setZoomScale] = useState(1)
+  const [zoomScale, setZoomScale] = useState(HOME_INITIAL_ZOOM)
   const [selectedPairKey, setSelectedPairKey] = useState<string | null>(null)
   const [expandedEdges, setExpandedEdges] = useState<HomeGraphEdge[]>([])
   const [expandedLoading, setExpandedLoading] = useState(false)
@@ -658,6 +690,26 @@ export function CompoundGraphHome({
   const [blastLoading, setBlastLoading] = useState(false)
   const [controlsOpen, setControlsOpen] = useState(false)
   const { lang } = useLang()
+  const [order, setOrder] = useState<DisplayOrder | null>(null)
+  const displayOrder = order ?? (lang === 'zh' ? 'zh' : 'original')
+  const [focus, setFocus] = useState<'dim' | 'only' | 'all'>('dim')
+  const [overviewOpen, setOverviewOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [intro, setIntro] = useState(() => {
+    try { return !localStorage.getItem('atlas.guideSeen') } catch { return false }
+  })
+  const dismissIntro = () => {
+    setIntro(false)
+    try { localStorage.setItem('atlas.guideSeen', '1') } catch { /* session only */ }
+  }
+  const zh = lang === 'zh'
+  const [panelCollapsed, setPanelCollapsed] = useState(false)
+  const [singleLine, setSingleLine] = useState(false)
+  const [edgeLoadFailed, setEdgeLoadFailed] = useState(false)
+  useEffect(() => {
+    setPanelCollapsed(false)
+    setSingleLine(false)
+  }, [selectedPairKey, selectedNodeId])
   const [copiedSmiles, setCopiedSmiles] = useState<string | null>(null)
   const [smilesCopyError, setSmilesCopyError] = useState(false)
   const scopeFeedbackRef = useRef<HTMLDivElement | null>(null)
@@ -684,9 +736,21 @@ export function CompoundGraphHome({
   const [nodeSize, setNodeSize] = useState(1.8)
   const [edgeThickness, setEdgeThickness] = useState(1)
   const [labelFontScale, setLabelFontScale] = useState(1)
+  const [nodeLabelSize, setNodeLabelSize] = useState(1.7)
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      const pixelsPerUnit = Math.min(width / HOME_VIEWBOX_WIDTH, height / HOME_VIEWBOX_HEIGHT) * zoomScale
+      if (pixelsPerUnit > 0) setNodeLabelSize(1.7 + 5 / pixelsPerUnit)
+    })
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [loading, error, graph, zoomScale])
   // 两档 chip 默认都亮、阈值默认 0 —— 打开就是全显示，与加筛选器之前的默认视图一致。
   const [activeFilters, setActiveFilters] = useState<HomeActiveFilters>({
-    species: [], sourceTypes: [], minScore: 0, showMembrane: true, showNonMembrane: true,
+    species: [], organismDomain: null, sourceTypes: [], minScore: 0, showMembrane: true, showNonMembrane: true,
   })
   const [speciesOptions, setSpeciesOptions] = useState<string[]>([])
   /** 后端 sourceTypes 枚举; 拉不到就退回内置的 4 个值。 */
@@ -727,7 +791,7 @@ export function CompoundGraphHome({
   /** 相机/缩放的真值。拖拽和滚轮每帧只改这两个 ref + 直接写 DOM transform，
       不进 React state —— 否则每次 pointermove 都重渲染整张 SVG(几百上千个节点)，
       图越大越闪。手势结束才 commit 回 state(见 finishMapPan / handleMapWheel)。 */
-  const zoomScaleRef = useRef(1)
+  const zoomScaleRef = useRef(HOME_INITIAL_ZOOM)
   const cameraLayerRef = useRef<SVGGElement | null>(null)
   const cameraFrameRef = useRef<number | null>(null)
   const zoomCommitTimerRef = useRef<number | null>(null)
@@ -977,6 +1041,7 @@ export function CompoundGraphHome({
     return sourceOptionsFromUnits(sourceTypesFromApi, seen, searchSet.length > 0 ? searchSet : null)
   }, [viewModel, groupItemMap, sourceTypesFromApi, searchSet])
   const compoundName = (compoundId: string) => viewModel.nodes.find((node) => node.compoundId === compoundId)?.name || compoundId
+  const compoundTitle = (id: string) => displayName(compoundName(id), displayOrder)
   // ---- 连星 support data -------------------------------------------------
   // Every server-returned card begins at the session start compound and ends at
   // the session end compound, so those anchor the trace. Legal hops come from the
@@ -1053,68 +1118,113 @@ export function CompoundGraphHome({
     }
   }
   const sameCompoundChain = (a: string[], b: string[]) => a.length === b.length && a.every((id, index) => id === b[index])
-  const importantLabelIds = useMemo(() => pickImportantHomeLabelIds(viewModel.nodes), [viewModel.nodes])
   const selectedEdge = selectedExpandedGroup?.representative || pairEdges.find((edge) => edge.edgeId === selectedEdgeId) || pairEdges[0] || null
-  const trimmedSearchValue = searchValue.trim()
+  const trimmedSearchValue = normalizeLookup(searchValue)
+  const [history, setHistory] = useState<string[]>(() => {
+    try {
+      const items = JSON.parse(localStorage.getItem('atlas.recent') || '[]')
+      return Array.isArray(items) ? items.filter((item) => typeof item === 'string').slice(0, 6) : []
+    } catch { return [] }
+  })
+  const remember = (query: string) => {
+    const next = query ? [query, ...history.filter((item) => item !== query)].slice(0, 6) : []
+    setHistory(next)
+    try { localStorage.setItem('atlas.recent', JSON.stringify(next)) } catch { /* session only */ }
+  }
+  const [suggestionError, setSuggestionError] = useState(false)
+  const [retrySuggestions, setRetrySuggestions] = useState(0)
+  const [activeSuggestion, setActiveSuggestion] = useState(-1)
+  const kindLabels = zh ? { compound: '化合物', enzyme: '酶', reaction: '反应', pathway: '通路' }
+    : { compound: 'Compounds', enzyme: 'Enzymes', reaction: 'Reactions', pathway: 'Pathways' }
   const localSearchSuggestions = useMemo(
     () => buildHomeSearchSuggestions(trimmedSearchValue, graph, viewModel.pairs, searchFilter),
     [trimmedSearchValue, graph, viewModel.pairs, searchFilter],
   )
   const visibleSearchSuggestions = useMemo(() => {
-    const localKeys = new Set(localSearchSuggestions.map((item) => item.id))
-    const remoteItems = librarySuggestions.filter((item) => {
-      if (searchFilter !== 'all' && item.kind !== searchFilter) return false
-      return !localKeys.has(item.id)
+    const all = [...localSearchSuggestions, ...librarySuggestions]
+    return (['compound', 'enzyme', 'reaction'] as const).flatMap((kind) => {
+      if (searchFilter !== 'all' && searchFilter !== kind) return []
+      const unique = new Map<string, HomeSearchSuggestion>()
+      for (const item of all) {
+        if (item.kind !== kind) continue
+        const key = item.nodeId || item.enzymeId || item.reactionId || item.id
+        if (!unique.has(key)) unique.set(key, item)
+      }
+      return [...unique.values()].slice(0, searchFilter === 'all' ? 4 : 10)
     })
-    return [...localSearchSuggestions, ...remoteItems].slice(0, 10)
   }, [localSearchSuggestions, librarySuggestions, searchFilter])
-  const showSearchSuggestions = searchFocused && trimmedSearchValue.length > 0
+  const spellingHint = useMemo(() => {
+    const word = trimmedSearchValue.toLowerCase()
+    if (visibleSearchSuggestions.length || !/^[a-z-]{4,40}$/.test(word)) return
+    return viewModel.nodes.find(({ name }) => {
+      const candidate = name.toLowerCase()
+      if (Math.abs(candidate.length - word.length) > 1) return false
+      let index = 0
+      while (index < word.length && word[index] === candidate[index]) index++
+      return word.slice(index + 1) === candidate.slice(index + 1)
+        || word.slice(index) === candidate.slice(index + 1)
+        || word.slice(index + 1) === candidate.slice(index)
+    })?.name
+  }, [trimmedSearchValue, visibleSearchSuggestions, viewModel.nodes])
+  const showSearchSuggestions = searchFocused && (trimmedSearchValue.length > 0 || history.length > 0)
   const panelStyle: CSSProperties | undefined = panelPosition
     ? { left: panelPosition.x, top: panelPosition.y, right: 'auto', bottom: 'auto' }
     : undefined
 
   useEffect(() => {
-    if ((searchFilter !== 'all' && searchFilter !== 'enzyme') || trimmedSearchValue.length < 2) {
-      setLibrarySuggestions([])
+    setLibrarySuggestions([])
+    setSuggestionError(false)
+    setActiveSuggestion(-1)
+    if (!searchFocused || !trimmedSearchValue) {
       setLibrarySearchLoading(false)
       return
     }
-
     let cancelled = false
     setLibrarySearchLoading(true)
-    const timer = window.setTimeout(() => {
-      searchApiEntries({ q: trimmedSearchValue, pageSize: 8, sourceTypes: searchSet })
-        .then((items) => {
-          if (cancelled) return
-          setLibrarySuggestions(
-            items
-              .filter((item) => item.kind === 'enzyme')
-              .map((item) => ({
-                id: `library:enzyme:${item.id}`,
-                kind: 'enzyme' as const,
-                title: item.name,
-                subtitle: [item.subtitle, item.species].filter(Boolean).join(' · ') || item.id,
-                enzymeId: item.id,
-                entity: item,
-              })),
-          )
-        })
-        .catch(() => {
-          if (!cancelled) setLibrarySuggestions([])
-        })
-        .finally(() => {
-          if (!cancelled) setLibrarySearchLoading(false)
-        })
-    }, 180)
-
+    const timer = window.setTimeout(async () => {
+      const rhea = asRheaId(trimmedSearchValue.toLowerCase())
+      const compounds = !rhea && ['all', 'compound'].includes(searchFilter)
+      const enzymes = ['all', 'enzyme'].includes(searchFilter) || Boolean(rhea)
+      const [names, records] = await Promise.allSettled([
+        compounds ? suggestCompounds(trimmedSearchValue, 8) : Promise.resolve([]),
+        enzymes ? searchApiEntries({ q: trimmedSearchValue, pageSize: 8, sourceTypes: searchSet }) : Promise.resolve([]),
+      ])
+      if (cancelled) return
+      const results: HomeSearchSuggestion[] = []
+      if (names.status === 'fulfilled') {
+        for (const item of names.value) {
+          results.push({ kind: 'compound', title: item.name, id: 'compound:' + item.compoundId,
+            nodeId: item.compoundId, subtitle: item.chebiId || item.compoundId })
+        }
+      }
+      if (records.status === 'fulfilled') {
+        if (rhea && records.value.length) {
+          results.push({ kind: 'reaction', id: rhea, reactionId: rhea.toUpperCase(),
+            title: rhea.toUpperCase(), subtitle: zh ? '查看关联酶' : 'View associated enzymes' })
+        }
+        for (const item of records.value) {
+          if (item.kind !== 'enzyme') continue
+          results.push({ id: 'library:enzyme:' + item.id, kind: 'enzyme', title: item.name,
+            subtitle: [item.subtitle, item.species].filter(Boolean).join(' · ') || item.id,
+            enzymeId: item.id, entity: item })
+        }
+      }
+      setSuggestionError(names.status === 'rejected' || records.status === 'rejected')
+      setLibrarySuggestions(results)
+      setLibrarySearchLoading(false)
+    }, 220)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [searchFilter, trimmedSearchValue])
+  }, [searchFilter, trimmedSearchValue, searchSet, searchFocused, retrySuggestions])
 
   const focusCameraOnPoint = (point: Point, target: Point = { x: 58, y: 56 }) => {
-    const nextCamera = { x: target.x - point.x, y: target.y - point.y }
+    const zoom = zoomScaleRef.current
+    const nextCamera = {
+      x: target.x - HOME_VIEWBOX_WIDTH / 2 - zoom * (point.x - HOME_VIEWBOX_WIDTH / 2),
+      y: target.y - HOME_VIEWBOX_HEIGHT / 2 - zoom * (point.y - HOME_VIEWBOX_HEIGHT / 2),
+    }
     setCamera(nextCamera)
     cameraRef.current = nextCamera
   }
@@ -1143,7 +1253,8 @@ export function CompoundGraphHome({
     setMapExpanding(true)
     try {
       const payload = await loadHomeGraph({ centerCompoundId: nodeId, depth: 1, limitNodes: HOME_EXPANSION_LIMIT, sourceTypes: searchSet })
-      const merged = mergeHomeGraph(graphRef.current, payload)
+      if (graphRef.current !== currentGraph) return
+      const merged = mergeHomeGraph(currentGraph, payload)
       const previousPositionCount = Object.keys(positionsRef.current).length
       const nextPositions = addExpansionPositions(positionsRef.current, payload, nodeId, direction)
       const addedCount = Object.keys(nextPositions).length - previousPositionCount
@@ -1151,8 +1262,7 @@ export function CompoundGraphHome({
       positionsRef.current = nextPositions
       setGraph(merged)
       setPositions(nextPositions)
-      setHighlightedNodeIds(new Set([nodeId]))
-      setSearchFeedback(addedCount > 0 ? `Expanded around ${compoundName(nodeId)} (+${addedCount})` : `No new compounds beyond ${compoundName(nodeId)}`)
+      setSearchFeedback(zh ? (addedCount ? `已新增 ${addedCount} 个化合物` : '附近没有更多化合物') : addedCount > 0 ? `Expanded around ${compoundName(nodeId)} (+${addedCount})` : `No new compounds beyond ${compoundName(nodeId)}`)
     } catch (err) {
       setSearchFeedback(err instanceof Error ? err.message : 'Unable to expand this map area.')
     } finally {
@@ -1245,16 +1355,6 @@ export function CompoundGraphHome({
   const handleNodePointerDown = (event: ReactPointerEvent<SVGCircleElement>, node: NodeCard, point: Point) => {
     if (event.button !== 0) return
     event.stopPropagation()
-    // While tracing, taps route through handleTraceTap which owns what stays
-    // selected; do not drop the live partial-chain highlight on pointer-down.
-    if (!traceChain) {
-      setSelectedNodeId(null)
-      setSelectedPairKey(null)
-      setExpandedEdges([])
-      setSelectedEdgeId(null)
-      setActivePathway(null)
-      setSelectedLibraryItem(null)
-    }
     nodeDragRef.current = {
       pointerId: event.pointerId,
       nodeId: node.compoundId,
@@ -1272,7 +1372,17 @@ export function CompoundGraphHome({
     const svg = svgRef.current
     if (!dragState || dragState.pointerId !== pointerId || !svg) return false
     const delta = svgPointerDelta(svg, dragState.startClientX, dragState.startClientY, clientX, clientY, zoomScaleRef.current)
-    if (Math.abs(delta.x) > 0.35 || Math.abs(delta.y) > 0.35) dragState.moved = true
+    if (!dragState.moved && (Math.abs(delta.x) > 0.35 || Math.abs(delta.y) > 0.35)) {
+      dragState.moved = true
+      if (!traceChain && !selectedPairKey) {
+        setSelectedNodeId(null)
+        setSelectedPairKey(null)
+        setExpandedEdges([])
+        setSelectedEdgeId(null)
+        setActivePathway(null)
+        setSelectedLibraryItem(null)
+      }
+    }
     const nextPoint = {
       x: dragState.originPoint.x + delta.x,
       y: dragState.originPoint.y + delta.y,
@@ -1381,12 +1491,18 @@ export function CompoundGraphHome({
   }, [pairEdges, selectedEdgeId])
 
   const selectPair = async (pair: PairEntry, targetEdge?: { edgeId?: string; enzymeId?: string; reactionId?: string }) => {
+    const request = ++pairSelectionRequest.current
+    setEdgeLoadFailed(false)
+    setPanelCollapsed(false)
     setSelectedPairKey(pair.key)
+    setExpandedEdges([])
+    setExpandedLoading(false)
+    setSelectedEdgeId(null)
+    setMergedUnit(null)
     setSelectedNodeId(null)
     setActivePathway(null)
     setSelectedLibraryItem(null)
-    setHighlightedNodeIds(new Set([pair.sourceId, pair.targetId]))
-    setHighlightedEdgeGroupIds(new Set(pair.edgeGroupIds.length > 0 ? pair.edgeGroupIds : [pair.key]))
+    setHighlightedNodeIds(new Set())
     setSearchFeedback(null)
     focusCameraOnPair(pair)
     let nextEdges: HomeGraphEdge[]
@@ -1403,13 +1519,16 @@ export function CompoundGraphHome({
           ? Array.from(new Map([...pair.edges, ...expanded].map((edge) => [edge.edgeId, edge])).values())
           : expanded
         nextEdges = edges.length > 0 ? edges : pair.edges
+      } catch {
+        if (request === pairSelectionRequest.current) setEdgeLoadFailed(true)
+        return
       } finally {
-        setExpandedLoading(false)
+        if (request === pairSelectionRequest.current) setExpandedLoading(false)
       }
     } else {
       nextEdges = pair.edges
     }
-    commitPairEdges(nextEdges, targetEdge)
+    if (request === pairSelectionRequest.current) commitPairEdges(nextEdges, targetEdge)
   }
 
   const commitPairEdges = (nextEdges: HomeGraphEdge[], targetEdge?: { edgeId?: string; enzymeId?: string; reactionId?: string }) => {
@@ -1421,7 +1540,6 @@ export function CompoundGraphHome({
     const selected = pickTargetEdge(filteredEdges, targetEdge) || filteredEdges[0] || null
     setExpandedEdges(filteredEdges)
     setSelectedEdgeId(selected?.edgeId ?? null)
-    setHighlightedEdgeIds(new Set(selected ? [selected.edgeId] : filteredEdges.map((edge) => edge.edgeId)))
   }
 
   const handlePairClick = async (pair: PairEntry) => {
@@ -1447,6 +1565,8 @@ export function CompoundGraphHome({
   }
 
   const clearPairSelection = () => {
+    pairSelectionRequest.current += 1
+    setExpandedLoading(false)
     setSelectedPairKey(null)
     setExpandedEdges([])
     setSelectedEdgeId(null)
@@ -1507,7 +1627,7 @@ export function CompoundGraphHome({
 
   const resetActiveFilters = () => {
     setActiveFilters({
-      species: [], sourceTypes: [], minScore: 0, showMembrane: true, showNonMembrane: true,
+      species: [], organismDomain: null, sourceTypes: [], minScore: 0, showMembrane: true, showNonMembrane: true,
     })
     setSpeciesQuery('')
     setSpeciesMenuOpen(false)
@@ -1637,13 +1757,16 @@ export function CompoundGraphHome({
       handleTraceTap(compoundId)
       return
     }
+    pairSelectionRequest.current += 1
+    setExpandedLoading(false)
+    setPanelCollapsed(false)
     setSelectedNodeId(compoundId)
     setSelectedPairKey(null)
     setExpandedEdges([])
     setSelectedEdgeId(null)
     setActivePathway(null)
     setSelectedLibraryItem(null)
-    setHighlightedNodeIds(new Set([compoundId]))
+    setHighlightedNodeIds(new Set())
     setHighlightedEdgeIds(new Set())
     setHighlightedEdgeGroupIds(new Set())
     setSearchFeedback(null)
@@ -1668,12 +1791,19 @@ export function CompoundGraphHome({
   }
 
   const handleSearchSuggestionSelect = async (suggestion: HomeSearchSuggestion) => {
+    const query = suggestion.kind === 'reaction' ? suggestion.reactionId ?? suggestion.title
+      : suggestion.nodeId ?? suggestion.enzymeId ?? suggestion.title
+    remember(suggestion.title)
     setSearchValue(suggestion.title)
+    if (resultMode === 'table' || (suggestion.nodeId && !positions[suggestion.nodeId]) || (suggestion.kind === 'reaction' && !suggestion.pairKey)) {
+      await handleSearchSubmit(query)
+      return
+    }
     setSearchFocused(false)
     setSelectedLibraryItem(null)
     if (suggestion.kind === 'compound' && suggestion.nodeId) {
       handleNodeSelect(suggestion.nodeId)
-      setSearchFeedback(`Focused compound: ${suggestion.title}`)
+      setSearchFeedback(null)
       return
     }
 
@@ -1681,7 +1811,7 @@ export function CompoundGraphHome({
       const pair = viewModel.pairs.find((item) => item.key === suggestion.pairKey)
       if (pair) {
         await selectPair(pair, { edgeId: suggestion.edgeId, enzymeId: suggestion.enzymeId, reactionId: suggestion.reactionId })
-        setSearchFeedback(`Focused ${suggestion.kind}: ${suggestion.title}`)
+        setSearchFeedback(null)
         return
       }
     }
@@ -1691,7 +1821,7 @@ export function CompoundGraphHome({
       return
     }
 
-    setSearchFeedback('This result is not connected to the loaded map yet.')
+    setSearchFeedback(zh ? '此记录暂时没有可展示的关联边。' : 'This result is not connected to the loaded map yet.')
   }
 
   const focusLibraryEnzymeSuggestion = async (suggestion: HomeSearchSuggestion) => {
@@ -1860,7 +1990,10 @@ export function CompoundGraphHome({
         setScopeSearch(null)
         setNoResult(true)
         setNoResultMessage(
-          kind === 'compound'
+          zh ? (kind === 'compound' || kind === 'enzyme'
+            ? '已找到记录，但缺少可绘制的反应边。请在表格中查看详情。'
+            : searchSet.length ? '当前检索范围内未找到记录，可切换到全部来源后重试。' : '未找到匹配记录，请检查名称、编号或尝试英文别名。')
+          : kind === 'compound'
             ? `Compound "${query}" is in the library, but none of its reactions currently have a usable enzyme edge to draw on the map.`
             : kind === 'enzyme'
               ? `${scope.total} enzyme hit(s), but none currently have a usable reaction edge to draw on the map.`
@@ -1899,9 +2032,17 @@ export function CompoundGraphHome({
       // isoenzymes when a composite edge is expanded. Compound scopes have none.
       setEnzymeScopeHitIds(kind === 'enzyme' ? new Set((scope.enzymeIds || []).filter(Boolean)) : null)
       if (kind === 'compound' && focusId) {
-        setHighlightedNodeIds(new Set([focusId]))
+        setHighlightedNodeIds(new Set(scope.anchorIds.filter((id) => scope.graph.nodes.some((node) => node.compoundId === id))))
         setHighlightedEdgeIds(new Set())
         setHighlightedEdgeGroupIds(new Set())
+      } else {
+        const hitEnzymes = new Set(scope.enzymeIds || [])
+        const hitEdges = scope.graph.edges.filter((edge) => hitEnzymes.has(edge.card?.enzymeId || edge.enzymeId))
+        const hitGroups = scope.graph.edgeGroups.filter((group) => group.items?.some((item) => hitEnzymes.has(item.enzymeId))
+          || group.edgeIds.some((edgeId) => hitEdges.some((edge) => edge.edgeId === edgeId)))
+        setHighlightedEdgeIds(new Set(hitEdges.map((edge) => edge.edgeId)))
+        setHighlightedEdgeGroupIds(new Set(hitGroups.map((group) => group.edgeGroupId)))
+        setHighlightedNodeIds(new Set([...hitEdges, ...hitGroups].flatMap((edge) => [edge.sourceCompoundId, edge.targetCompoundId])))
       }
     } catch (err) {
       setSearchFeedback(err instanceof Error ? err.message : 'Map search failed')
@@ -1978,8 +2119,10 @@ export function CompoundGraphHome({
     if (onMapSearch) onMapSearch(null)
   }
 
-  const handleSearchSubmit = async () => {
-    const trimmed = searchValue.trim()
+  const handleSearchSubmit = async (value = searchValue) => {
+    const trimmed = normalizeLookup(value)
+    setSearchFocused(false)
+    if (trimmed) remember(value.trim())
     if (!trimmed) {
       if (scopeActive) clearSearchEverywhere()
       return
@@ -2341,6 +2484,7 @@ export function CompoundGraphHome({
   if (selectedNodeId) {
     selectedNeighborIds.add(selectedNodeId)
     viewModel.pairs.forEach((pair) => {
+      if (anyFilterActive && !pairFilterMeta.get(pair.key)?.visible) return
       if (pair.sourceId === selectedNodeId) selectedNeighborIds.add(pair.targetId)
       if (pair.targetId === selectedNodeId) selectedNeighborIds.add(pair.sourceId)
     })
@@ -2350,8 +2494,35 @@ export function CompoundGraphHome({
     selectedNeighborIds.add(selectedPair.targetId)
   }
 
+  const focused = Boolean((selectedNodeId || selectedPair) && !traceChain && !pickerOpen && focus !== 'all')
+  const visibleLabelIds = pickVisibleHomeLabelIds(
+    viewModel.nodes, positions, nodeSize, nodeLabelSize * labelFontScale,
+    (id) => id === selectedNodeId || id === selectedPair?.sourceId || id === selectedPair?.targetId || id === traceEndId
+      ? 2
+      : Number(highlightedNodeIds.has(id) || Boolean(activePathway?.compoundIds.includes(id)) || selectedNeighborIds.has(id) || Boolean(traceNextIds?.has(id))),
+  )
+
+  const overview = useMemo(() => {
+    if (!overviewOpen) return null
+    const points = Object.values(positions)
+    if (!points.length) return null
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    const left = Math.min(...xs) - 12
+    const top = Math.min(...ys) - 12
+    return [left, top, Math.max(...xs) - left + 12, Math.max(...ys) - top + 12].join(' ')
+  }, [positions, overviewOpen])
+  const panelToggle = (
+    <button type="button" className="atlas-tool" onClick={() => setPanelCollapsed(true)}>
+      {zh ? '收起' : 'Collapse'}
+    </button>
+  )
+  const drawnUnits = singleLine
+    ? expandedRenderUnits.filter((unit) => unit.edgeIds.includes(selectedEdgeId ?? ''))
+    : expandedRenderUnits
   const homeMapStyle = {
     ['--home-label-scale' as string]: String(labelFontScale),
+    ['--home-node-label-size' as string]: `${nodeLabelSize}px`,
     ['--home-feedback-height' as string]: `${scopeFeedbackHeight}px`,
   } as CSSProperties
   const adjustZoom = (next: number) => {
@@ -2361,7 +2532,14 @@ export function CompoundGraphHome({
     setZoomScale(clamped)
   }
   const handleMapWheel = (event: React.WheelEvent<SVGSVGElement>) => {
-    event.preventDefault()
+    if (!event.ctrlKey && (event.deltaX !== 0 || (event.deltaMode === 0 && Math.abs(event.deltaY) < 40))) {
+      const svg = event.currentTarget
+      const delta = svgPointerDelta(svg, 0, 0, event.deltaX, event.deltaY)
+      cameraRef.current = { x: cameraRef.current.x - delta.x, y: cameraRef.current.y - delta.y }
+      scheduleCameraTransform()
+      setCamera(cameraRef.current)
+      return
+    }
     // 滚轮是高频事件:与拖动同一套打法 —— 先写 ref + 直接改 DOM,
     // 停下来 140ms 再 commit 一次 state(缩放百分比标签随之刷新)。
     zoomScaleRef.current = Math.min(2.5, Math.max(0.6, zoomScaleRef.current * (event.deltaY < 0 ? 1.12 : 0.89)))
@@ -2391,12 +2569,26 @@ export function CompoundGraphHome({
                 <input
                   value={searchValue}
                   onFocus={() => setSearchFocused(true)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.closest('.home-search-bar')?.contains(event.relatedTarget)) setSearchFocused(false)
+                  }}
                   onChange={(event) => {
                     setSearchValue(event.target.value)
                     setSearchFocused(true)
                   }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter') void handleSearchSubmit()
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                      event.preventDefault()
+                      setSearchFocused(true)
+                      const count = visibleSearchSuggestions.length
+                      if (count) setActiveSuggestion((activeSuggestion + (event.key === 'ArrowDown' ? 1 : -1) + count) % count)
+                    }
+                    if (event.key === 'Enter') {
+                      const item = visibleSearchSuggestions[activeSuggestion]
+                      if (searchFocused && item) void handleSearchSuggestionSelect(item)
+                      else void handleSearchSubmit()
+                    }
                     if (event.key === 'Escape') setSearchFocused(false)
                   }}
                   placeholder={searchPlaceholder}
@@ -2418,25 +2610,39 @@ export function CompoundGraphHome({
                           className={searchFilter === filter.id ? 'is-active' : ''}
                           onClick={() => setSearchFilter(filter.id)}
                         >
-                          {filter.label}
+                          {filter.id === 'all' ? (zh ? '全部' : 'All') : kindLabels[filter.id]}
                         </button>
                       ))}
                     </div>
                     <div className="home-search-result-list">
-                      {visibleSearchSuggestions.map((suggestion) => (
-                        <button key={suggestion.id} type="button" onClick={() => void handleSearchSuggestionSelect(suggestion)}>
-                          <span className={`home-result-kind ${suggestion.kind}`}>{suggestion.kind}</span>
-                          <span>
-                            <strong>{suggestion.title}</strong>
-                            <small>{suggestion.subtitle}</small>
-                          </span>
-                        </button>
-                      ))}
-                      {visibleSearchSuggestions.length === 0 && (
-                        <div className="home-search-empty">
-                          {librarySearchLoading ? 'Searching...' : 'No matching entries in the current map.'}
+                      {!trimmedSearchValue ? (
+                        <div className="atlas-history">
+                          <strong>{zh ? '最近搜索' : 'Recent searches'}</strong>
+                          <button onClick={() => remember('')}>{zh ? '清空' : 'Clear'}</button>
+                          {history.map((query) => <button key={query} onClick={() => { setSearchValue(query); void handleSearchSubmit(query) }}>{query}</button>)}
                         </div>
+                      ) : visibleSearchSuggestions.map((item, index) => (
+                        <div key={item.id}>
+                          {visibleSearchSuggestions[index - 1]?.kind !== item.kind && <div className="atlas-kind">{kindLabels[item.kind]}</div>}
+                          <button type="button" className={index === activeSuggestion ? 'is-current' : ''}
+                            ref={(element) => { if (element && index === activeSuggestion) element.scrollIntoView({ block: 'nearest' }) }}
+                            onClick={() => void handleSearchSuggestionSelect(item)}>
+                            <span>
+                              <strong>{item.kind === 'compound' ? displayName(item.title, displayOrder) : item.title}</strong>
+                              <small>{item.subtitle}</small>
+                            </span>
+                          </button>
+                        </div>
+                      ))}
+                      {trimmedSearchValue && librarySearchLoading && <div className="home-search-empty" role="status">{zh ? '正在检索…' : 'Searching…'}</div>}
+                      {spellingHint && !librarySearchLoading && (
+                        <button onClick={() => setSearchValue(spellingHint)}>{zh ? '你是否想找 ' : 'Did you mean '}{spellingHint}?</button>
                       )}
+                      {suggestionError && <button onClick={() => setRetrySuggestions((n) => n + 1)}>{zh ? '部分联想加载失败，点击重试' : 'Suggestions unavailable. Retry'}</button>}
+                      {trimmedSearchValue && !librarySearchLoading && !suggestionError && !visibleSearchSuggestions.length && (
+                        <div className="home-search-empty">{zh ? '此类别暂无匹配，请尝试其他类别、英文名或数据库编号。' : 'Try a different category, alias or database ID.'}</div>
+                      )}
+                      {trimmedSearchValue && <button type="button" onClick={() => void handleSearchSubmit()}>{zh ? '搜索全部结果' : 'Search all results'}</button>}
                     </div>
                   </div>
                 )}
@@ -2475,9 +2681,9 @@ export function CompoundGraphHome({
                   {speciesSelectOptions.filter((species) => organismMatches(species, speciesQuery)).map((species) => {
                     const checked = activeFilters.species.includes(species)
                     return (
-                      <button key={species} type="button" className={checked ? 'is-checked' : ''} onClick={() => toggleSpeciesFilter(species)} aria-pressed={checked} title={organismLabel(species, lang)}>
+                      <button key={species} type="button" className={checked ? 'is-checked' : ''} onClick={() => toggleSpeciesFilter(species)} aria-pressed={checked} title={displayName(species, displayOrder, true)}>
                         <span className={`home-filter-check ${checked ? 'checked' : ''}`}>{checked && <Check size={11} />}</span>
-                        <span className="home-filter-option-label">{organismLabel(species, lang)}</span>
+                        <span className="home-filter-option-label">{displayName(species, displayOrder, true)}</span>
                       </button>
                     )
                   })}
@@ -2490,18 +2696,38 @@ export function CompoundGraphHome({
               <div className="home-chip-row home-species-chips">
                 {activeFilters.species.map((species) => (
                   <button key={species} type="button" className="home-chip on" onClick={() => toggleSpeciesFilter(species)} title={`Remove ${species}`}>
-                    {organismLabel(species, lang)} <X size={11} />
+                    {displayName(species, displayOrder, true)} <X size={11} />
                   </button>
                 ))}
               </div>
             )}
           </div>
 
+          <div className="home-filter-group">
+            <p className="home-filter-label">{t('Organism classification')}</p>
+            <div className="home-chip-row">
+              {ORGANISM_DOMAIN_OPTIONS.map(([domain, label]) => (
+                <button
+                  key={domain}
+                  type="button"
+                  className={`home-chip ${activeFilters.organismDomain === domain ? 'on' : ''}`}
+                  aria-pressed={activeFilters.organismDomain === domain}
+                  onClick={() => setActiveFilters((previous) => ({
+                    ...previous,
+                    organismDomain: previous.organismDomain === domain ? null : domain,
+                  }))}
+                >
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* 没有可筛的来源时整组不渲染 —— 空的 chip 行只是个视觉噪声。
               搜索集生效但图上一个来源都没有时会走到这里。 */}
           {sourceFilterOptions.length > 0 && (
           <div className="home-filter-group">
-            <p className="home-filter-label">{t("Data source")}</p>
+            <p className="home-filter-label">{t("Data source")} <TermHelp term="Swiss-Prot / TrEMBL" /></p>
             <div className="home-chip-row home-source-chips">
               {sourceFilterOptions.map((key) => {
                 const checked = activeFilters.sourceTypes.includes(key)
@@ -2671,6 +2897,59 @@ export function CompoundGraphHome({
           {anyFilterActive && <span className="home-sidebar-reopen-dot" aria-hidden="true" />}
         </button>
 
+        <div className="atlas-tools">
+          {(selectedNode || selectedPair) && !pickerOpen && !traceChain && (
+            <select aria-label={zh ? '聚焦范围' : 'Focus'} value={focus} onChange={event => setFocus(event.target.value as typeof focus)}>
+              <option value="dim">{zh ? '突出关联' : 'Highlight related'}</option>
+              <option value="only">{zh ? '仅看关联' : 'Related only'}</option>
+              <option value="all">{zh ? '恢复全图' : 'Full graph'}</option>
+            </select>
+          )}
+          <button className="atlas-tool" aria-expanded={overviewOpen} onClick={() => {
+            setGuideOpen(false)
+            dismissIntro()
+            setOverviewOpen(!overviewOpen)
+          }}>{zh ? '缩略图' : 'Overview'}</button>
+          {overview && <svg className="atlas-overview" viewBox={overview} aria-label={zh ? '点击缩略图定位' : 'Click to navigate'}
+            onClick={(event) => {
+              const matrix = event.currentTarget.getScreenCTM()
+              if (!matrix) return
+              const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+              const next = { x: (50 - point.x) * zoomScale, y: (59 - point.y) * zoomScale }
+              cameraRef.current = next
+              setCamera(next)
+            }}>
+            {viewModel.nodes.map(({ compoundId }) => {
+              const point = positions[compoundId]
+              return point && <circle key={compoundId} cx={point.x} cy={point.y} r={4} fill={selectedNeighborIds.has(compoundId) ? '#e88b3a' : '#426480'} />
+            })}
+            <rect x={50 - (camera.x + 50) / zoomScale} y={59 - (camera.y + 59) / zoomScale}
+              width={100 / zoomScale} height={118 / zoomScale} stroke="#d56822" strokeWidth={4} fill="#ffa73333" />
+          </svg>}
+          <button className="atlas-tool" aria-expanded={guideOpen} onClick={() => { dismissIntro(); setOverviewOpen(false); setGuideOpen(!guideOpen) }}>
+            {zh ? '图例与操作' : 'Graph guide'}
+          </button>
+          {intro && !guideOpen && !selectedPair && !selectedNode && (
+            <div className="atlas-intro">
+              {zh ? '点圆点查看化合物，点连线查看酶，再点「详情」打开记录。' : 'Select a dot for a compound, then a line and Details for an enzyme.'}
+              <button className="atlas-tool" onClick={dismissIntro}>{zh ? '知道了' : 'Got it'}</button>
+            </div>
+          )}
+          {guideOpen && <aside className="atlas-guide">
+            <button className="atlas-tool" style={{ float: 'right' }} onClick={() => setGuideOpen(false)}>{zh ? '关闭' : 'Close'}</button>
+            <strong>{zh ? '图例与操作' : 'Graph guide'}</strong>
+            <p>{zh ? '● 圆点表示化合物，浅橙色表示当前选择。橙色粗线表示选中的酶边，虚线表示合并的记录。' : 'Dots are compounds. Peach dots and a thick orange line mark the selection. Dashed lines represent grouped records.'}</p>
+            <p>{zh ? '酶 × 22 表示有 22 种不同的酶。点连线展开列表，按 Esc 收起。' : 'Enzyme × 22 means 22 distinct enzymes. Select a line to expand. Esc closes the selection.'}</p>
+            <p>{zh ? '拖动圆点排布节点，拖动空白处移动图谱。滚轮缩放，键盘聚焦图谱后可用方向键和 + / −。' : 'Drag nodes or the background. Zoom with the wheel. Focus the map for arrows and + / −.'}</p>
+            <label>{zh ? '名称显示' : 'Names'} <select value={displayOrder} onChange={event => setOrder(event.target.value as DisplayOrder)}>
+              <option value="zh">中文 · English</option>
+              <option value="en">English · 中文</option>
+              <option value="original">{zh ? '仅英文原名' : 'Original only'}</option>
+            </select></label>
+            <h4>{zh ? '术语速查' : 'Glossary'}</h4>
+            {atlasTerms.map(([term, cn, en]) => <details key={term}><summary>{term}</summary>{zh ? cn : en}</details>)}
+          </aside>}
+        </div>
         {loading && <div className="home-map-feedback" role="status"><Loader2 size={18} className="spin" /> {t('Loading graph…')}</div>}
         {error && !loading && (
           <div className="home-map-feedback error-state" role="alert">
@@ -2679,7 +2958,7 @@ export function CompoundGraphHome({
             <button className="home-map-retry" type="button" onClick={() => setGraphRetryNonce((value) => value + 1)}>{t('Retry')}</button>
           </div>
         )}
-        {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><Loader2 size={18} className="spin" /> Expanding map...</div>}
+        {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><Loader2 size={18} className="spin" /> {zh ? '正在扩展图谱…' : 'Expanding map…'}</div>}
         {searchFeedback && !loading && !error && <div className="home-search-feedback">{searchFeedback}</div>}
         {enzymeSearchLoading && !loading && (
           <div className="home-scope-feedback scope-loading">
@@ -2688,7 +2967,7 @@ export function CompoundGraphHome({
         )}
         {blastLoading && !loading && (
           <div className="home-scope-feedback scope-loading">
-            <Loader2 size={15} className="spin" /> Drawing BLAST hits on the map…
+            <Loader2 size={15} className="spin" /> {zh ? '正在绘制 BLAST 命中结果…' : 'Drawing BLAST hits on the map…'}
           </div>
         )}
         {searchMode === 'enzyme' && scopeSearch && !enzymeSearchLoading && (
@@ -2700,8 +2979,8 @@ export function CompoundGraphHome({
                 {scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}
               </span>
             ) : (
-              <span className="scope-count">
-                {t('Enzyme hits')}: {scopeSearch.total} · {t('Shown on map')}: {scopeSearch.shown}{scopeSearch.total > scopeSearch.shown ? ` · ${t('More in table')}: ${scopeSearch.total - scopeSearch.shown}` : ''}
+              <span className="scope-count" title={t('Map searches inspect up to 200 candidates and show up to 12 representative enzymes after grouping equivalent reactions. Open the table for the full search results.')}>
+                {t('Map candidates')}: {scopeSearch.total} · {t('Representative enzymes')}: {scopeSearch.shown} · {t('Full results in table')}
               </span>
             )}
             {scopeSearch.kind === 'enzyme' && (
@@ -2722,7 +3001,7 @@ export function CompoundGraphHome({
         )}
         {noResult && !enzymeSearchLoading && (
           <div className="home-noresult-panel" role="status">
-            <h3>{searchMode === 'pathway' ? 'No pathway found' : 'Nothing matched on the map'}</h3>
+            <h3>{zh ? (searchMode === 'pathway' ? '未找到通路' : '图谱暂无匹配结果') : searchMode === 'pathway' ? 'No pathway found' : 'Nothing matched on the map'}</h3>
             <p>{noResultMessage || (searchMode === 'pathway' ? 'Try different start/end compounds or fewer intermediate steps.' : 'Try a different compound name, enzyme name, EC number, or organism.')}</p>
             <div className="home-noresult-actions">
               {searchMode === 'pathway' ? (
@@ -2820,7 +3099,23 @@ export function CompoundGraphHome({
             ref={svgRef}
             className={`home-map-svg home-live-map ${mapDragging ? 'is-dragging' : ''}`}
             viewBox={`0 0 ${HOME_VIEWBOX_WIDTH} ${HOME_VIEWBOX_HEIGHT}`}
-            role="img"
+            tabIndex={0}
+            role="group"
+            onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return
+              const directions: Record<string, Point> = {
+                ArrowLeft: { x: 6, y: 0 }, ArrowRight: { x: -6, y: 0 },
+                ArrowUp: { x: 0, y: 6 }, ArrowDown: { x: 0, y: -6 },
+              }
+              const delta = directions[event.key]
+              if (delta) {
+                event.preventDefault()
+                cameraRef.current = { x: cameraRef.current.x + delta.x, y: cameraRef.current.y + delta.y }
+                setCamera(cameraRef.current)
+              } else if (['+', '=', '-'].includes(event.key)) {
+                adjustZoom(zoomScaleRef.current + (event.key === '-' ? -0.1 : 0.1))
+              }
+            }}
             aria-label={t("Draggable compound graph")}
             onPointerDown={handleMapPointerDown}
             onPointerMove={handleMapPointerMove}
@@ -2833,12 +3128,6 @@ export function CompoundGraphHome({
               <marker id="home-map-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse">
                 <path d="M0,0 L8,4 L0,8 z" fill="rgba(249, 238, 201, 0.82)" />
               </marker>
-              <filter id="home-node-glow" x="-60%" y="-60%" width="220%" height="220%">
-                <feDropShadow dx="0" dy="0" stdDeviation="0.62" floodColor="rgba(247, 240, 214, 0.54)" />
-              </filter>
-              <filter id="selected-node-glow" x="-80%" y="-80%" width="260%" height="260%">
-                <feDropShadow dx="0" dy="0" stdDeviation="0.95" floodColor="rgba(250, 214, 242, 0.72)" />
-              </filter>
             </defs>
             <rect className="home-map-pan-layer" x="0" y="0" width={HOME_VIEWBOX_WIDTH} height={HOME_VIEWBOX_HEIGHT} />
 
@@ -2851,12 +3140,14 @@ export function CompoundGraphHome({
                   const source = (nodeDragRef.current ? positionsRef.current : positions)[pair.sourceId]
                   const target = (nodeDragRef.current ? positionsRef.current : positions)[pair.targetId]
                   if (!source || !target) return null
+                  const distant = focused && (selectedPair ? pair.key !== selectedPair.key : pair.sourceId !== selectedNodeId && pair.targetId !== selectedNodeId)
+                  if (distant && focus === 'only') return null
                   const pairMeta = anyFilterActive ? pairFilterMeta.get(pair.key) : undefined
                   if (pairMeta && !pairMeta.visible) return null
                   // 折叠对可能挂着两个 group，高亮要认全部（单元素时与原逻辑等价）。
                   const pairGroupIds = pair.edgeGroupIds.length > 0 ? pair.edgeGroupIds : [pair.key]
                   const isExpanded = selectedPairKey === pair.key && pairEdges.length > 0
-                  const expandedItems = expandedRenderUnits
+                  const expandedItems = drawnUnits
                   const offsets = expandedItems.length > 1 ? expandedItems.map((_, index) => (index - (expandedItems.length - 1) / 2) * 5.2) : [0]
                   const displayCount = pairMeta ? pairMeta.passing : pair.count
                   // 这行字写的是 `enzyme*N`，N 必须是**不同的酶**数而不是记录数：同一个酶用两条
@@ -2875,12 +3166,12 @@ export function CompoundGraphHome({
                   const singleUnitName = anyFilterActive
                     ? (singleUnit ? homeUnitLabel(singleUnit) : null)
                     : (pair.edges[0]?.card?.primaryName || pair.label)
-                  const pairLineLabel = labelCount > 1 ? `enzyme*${labelCount}` : (singleUnitAccession || singleUnitName || 'enzyme')
-                  const highlightedPair = pairGroupIds.some((groupId) => highlightedEdgeGroupIds.has(groupId)) || pair.edgeIds.some((edgeId) => highlightedEdgeIds.has(edgeId))
+                  const pairLineLabel = labelCount > 1 ? (zh ? `酶 × ${labelCount}` : `enzyme × ${labelCount}`) : (singleUnitAccession || singleUnitName || 'enzyme')
+                  const highlightedPair = !selectedPairKey && (pairGroupIds.some((groupId) => highlightedEdgeGroupIds.has(groupId)) || pair.edgeIds.some((edgeId) => highlightedEdgeIds.has(edgeId)))
                   const pathwayPair = Boolean(activePathway && activePathwayStepKeys?.has(pair.key))
                   const pairActive = selectedPairKey === pair.key
-                  const showPairLabel = pairActive || highlightedPair || pathwayPair
-                  const collapsedStroke = (pairActive || highlightedPair || pathwayPair ? 0.42 : 0.28) * edgeThickness
+                  const showPairLabel = pairActive || highlightedPair || pathwayPair || zoomScale >= 1.8
+                  const collapsedStroke = (pairActive ? 2.2 : highlightedPair ? 2.6 : pathwayPair ? 1.7 : 0.85) * edgeThickness
                   // In a scoped result, expanding a composite can surface background
                   // isoenzymes alongside the enzymes that were actually searched. Tag
                   // each expanded line as retrieved (the searched enzymes) or not so
@@ -2904,7 +3195,7 @@ export function CompoundGraphHome({
                     })
                   }
                   return (
-                    <g key={pair.key} className="home-map-edge-group" ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
+                    <g key={pair.key} className={distant ? 'home-map-edge-group is-distant' : 'home-map-edge-group'} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
                       {!isExpanded && (
                         <>
                           <path
@@ -2921,7 +3212,6 @@ export function CompoundGraphHome({
                       )}
                       {isExpanded && expandedItems.map((edge, index) => {
                         const offset = offsets[index] ?? 0
-                        const highlightedEdge = highlightedPair || edge.edgeIds.some((edgeId) => highlightedEdgeIds.has(edgeId))
                         const pathwayEdge = Boolean(activePathway && activePathwayStepKeys?.has(pair.key))
                         // 合并单元的 edgeIds 是全体成员的**并集**，所以展开后选中其中
                         // 任何一个成员，这条汇总线都会高亮 —— 期望行为（它就是那些边的线）。
@@ -2941,15 +3231,9 @@ export function CompoundGraphHome({
                           : scopedRender
                             ? (retrieved ? `reaction-color-${retrievedColorOf![index]}` : 'scope-background')
                             : (expandedItems.length === 1 ? 'single-reaction' : `reaction-color-${index % 10}`)
-                        const edgeEmphasized = selectedEdgeGroup || highlightedEdge || pathwayEdge
-                        const expandedStroke = edge.merged
-                          // 一条线代表 N 条边，加粗一档（与「检索命中」同档）。
-                          ? (edgeEmphasized ? 0.72 : 0.6) * edgeThickness
-                          : !scopedRender
-                            ? (edgeEmphasized ? 0.52 : 0.46) * edgeThickness
-                            : retrieved
-                              ? (edgeEmphasized ? 0.72 : 0.6) * edgeThickness
-                              : (edgeEmphasized ? 0.5 : 0.34) * edgeThickness
+                        const edgeEmphasized = selectedEdgeGroup || pathwayEdge
+                        const baseStroke = edge.merged || (scopedRender && retrieved) ? 1.3 : isBackground ? 0.8 : 1.05
+                        const expandedStroke = (selectedEdgeGroup ? 2.2 : pathwayEdge ? 1.7 : baseStroke) * edgeThickness
                         const openUnit = () => {
                           if (edge.merged) openMergedUnit(edge)
                           else setSelectedEdgeId(edge.representative.edgeId)
@@ -2958,7 +3242,7 @@ export function CompoundGraphHome({
                           <g key={edge.key} className={isBackground ? 'scope-miss-edge' : (scopedRender ? 'scope-hit-edge' : undefined)}>
                             <path
                               data-offset={offset} d={edgePath(source, target, offset)}
-                              className={`expanded-edge live-expanded-edge ${reactionColorClass} ${scopedRender && retrieved ? 'scope-retrieved' : ''} ${isBackground ? 'scope-background' : ''} ${selectedEdgeGroup ? 'selected' : ''} ${highlightedEdge ? 'highlighted' : ''} ${pathwayEdge ? 'pathway' : ''}`}
+                              className={`expanded-edge live-expanded-edge ${reactionColorClass} ${isBackground ? 'scope-background' : ''} ${selectedEdgeGroup ? 'selected' : ''} ${pathwayEdge ? 'pathway' : ''}`}
                               style={{ strokeWidth: expandedStroke }}
                               markerStart={edge.directionMode === 'reverse' || edge.directionMode === 'bidirectional' ? 'url(#home-map-arrow)' : undefined}
                               markerEnd={edge.directionMode === 'forward' || edge.directionMode === 'bidirectional' ? 'url(#home-map-arrow)' : undefined}
@@ -2966,7 +3250,8 @@ export function CompoundGraphHome({
                               onClick={(event) => { event.stopPropagation(); openUnit() }}
                             />
                             <path data-offset={offset} d={edgePath(source, target, offset)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); openUnit() }} />
-                            <text data-offset={offset} data-label-gap={1.4} x={(source.x + target.x) / 2 + offset * 0.34} y={(source.y + target.y) / 2 + offset * 0.45 - 1.4} className="expanded-edge-label">{edge.label}</text>
+                            <title>{edge.label}</title>
+                            <text data-offset={offset} data-label-gap={1.4} x={(source.x + target.x) / 2 + offset * 0.34} y={(source.y + target.y) / 2 + offset * 0.45 - 1.4} className={`expanded-edge-label ${edgeEmphasized || expandedItems.length === 1 ? 'is-visible' : ''}`}>{edge.label}</text>
                           </g>
                         )
                       })}
@@ -2977,22 +3262,25 @@ export function CompoundGraphHome({
 
               <g className="home-map-nodes">
                 {viewModel.nodes.map((node) => {
+                  const distant = focused && !selectedNeighborIds.has(node.compoundId)
+                  if (distant && focus === 'only') return null
+                  const nodeLabel = displayName(node.name, displayOrder)
                   const pairEndpoint = selectedPair?.sourceId === node.compoundId || selectedPair?.targetId === node.compoundId
-                  const selected = node.compoundId === selectedNodeId
-                  const highlighted = highlightedNodeIds.has(node.compoundId)
+                  const selected = pairEndpoint || node.compoundId === selectedNodeId
+                  const highlighted = !selected && highlightedNodeIds.has(node.compoundId)
                   const pathway = Boolean(activePathway?.compoundIds.includes(node.compoundId))
-                  const neighbor = selectedNeighborIds.has(node.compoundId) && !selected && !pairEndpoint
+                  const neighbor = selectedNeighborIds.has(node.compoundId) && !selected
                   const pos = (nodeDragRef.current ? positionsRef.current : positions)[node.compoundId]
                   if (!pos) return null
                   const traceCurrent = Boolean(traceChain && node.compoundId === traceCurrentId)
                   const traceReachable = Boolean(traceChain && traceNextIds?.has(node.compoundId))
                   const traceGoal = Boolean(traceChain && node.compoundId === traceEndId)
-                  const emphasized = selected || highlighted || pathway || pairEndpoint
-                  const displayNodeSize = nodeSize * (emphasized ? 1.14 : neighbor ? 1.06 : 1)
-                  const showNodeLabel = importantLabelIds.has(node.compoundId) || emphasized || neighbor || Boolean(traceChain && (traceReachable || traceGoal))
+                  const emphasized = selected || highlighted || pathway
+                  const displayNodeSize = nodeSize * (emphasized ? 1.07 : neighbor ? 1.04 : 1)
+                  const showNodeLabel = visibleLabelIds.has(node.compoundId)
                   return (
-                    <g key={node.compoundId} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${selected || pairEndpoint ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
-                      {emphasized && (
+                    <g key={node.compoundId} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
+                      {emphasized && !selected && (
                         <circle
                           className="selected-ring"
                           cx={0}
@@ -3001,10 +3289,17 @@ export function CompoundGraphHome({
                         />
                       )}
                       <circle
+                        className="home-map-node-dot"
+                        role="button" tabIndex={0} aria-label={node.name}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            handleNodeSelect(node.compoundId)
+                          }
+                        }}
                         cx={0}
                         cy={0}
                         r={displayNodeSize}
-                        filter={emphasized ? 'url(#selected-node-glow)' : 'url(#home-node-glow)'}
                         onPointerDown={(event) => handleNodePointerDown(event, node, pos)}
                         onPointerMove={handleNodePointerMove}
                         onPointerUp={finishNodeDrag}
@@ -3020,9 +3315,9 @@ export function CompoundGraphHome({
                       {traceReachable && !traceGoal && (
                         <circle className="trace-candidate-ring" cx={0} cy={0} r={displayNodeSize + 0.92} />
                       )}
-                      <title>{node.name}</title>
-                      <text x={0} y={displayNodeSize + 6.3} className={`home-map-node-name ${showNodeLabel ? 'is-visible' : ''}`}>
-                        {wrapCompoundLabel(node.name).map((line, lineIndex) => (
+                      <title>{nodeLabel}</title>
+                      <text x={0} y={displayNodeSize + 3} className={`home-map-node-name ${showNodeLabel ? 'is-visible' : ''}`}>
+                        {wrapCompoundLabel(nodeLabel.split(' · ')[0]).map((line, lineIndex) => (
                           <tspan key={`${node.compoundId}:label:${lineIndex}`} x={0} dy={lineIndex === 0 ? 0 : '1.2em'}>{line}</tspan>
                         ))}
                       </text>
@@ -3034,11 +3329,15 @@ export function CompoundGraphHome({
           </svg>
         )}
 
-        {!selectedPair && selectedNode && (
+        {panelCollapsed && (selectedNode || (selectedPair && !pickerOpen)) && (
+          <button className="atlas-tool atlas-restore" onClick={() => setPanelCollapsed(false)}>{zh ? '展开详情' : 'Show details'}</button>
+        )}
+        {!panelCollapsed && !selectedPair && selectedNode && (
           <div className="compound-popover live-compound-popover map-draggable-panel" style={panelStyle}>
             <div className="popover-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
-              <strong>{selectedNode.name}</strong>
+              <strong title={selectedNode.name}>{displayName(selectedNode.name, displayOrder)}</strong>
               <div className="popover-heading-actions">
+                {panelToggle}
                 {selectedNode.chebiUrl ? (
                   <a className="popover-open-link" href={selectedNode.chebiUrl} target="_blank" rel="noreferrer" title={t("Open in ChEBI")}>
                     <ArrowUpRight size={20} />
@@ -3049,7 +3348,7 @@ export function CompoundGraphHome({
                 </button>
               </div>
             </div>
-            <div className="popover-id">ChEBI ID : {selectedNode.chebiId || selectedNode.compoundId}</div>
+            <div className="popover-id">ChEBI ID <TermHelp term="ChEBI" /> {selectedNode.chebiId || selectedNode.compoundId}</div>
             <div className="compound-structure">
               {compoundImageUrl(selectedNode) && !failedStructureIds.has(selectedNode.compoundId)
                 ? <img src={compoundImageUrl(selectedNode) || undefined} alt={`${selectedNode.name} structure`} onError={() => setFailedStructureIds((current) => new Set(current).add(selectedNode.compoundId))} />
@@ -3062,7 +3361,7 @@ export function CompoundGraphHome({
               {selectedNode.smiles && (
                 <details className="compound-smiles">
                   <summary>{t('Show SMILES')}</summary>
-                  <textarea readOnly aria-label="SMILES" value={selectedNode.smiles} spellCheck={false} />
+                  <TermHelp term="SMILES" /><textarea readOnly aria-label="SMILES" value={selectedNode.smiles} spellCheck={false} />
                   <button type="button" onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(selectedNode.smiles!)
@@ -3082,19 +3381,29 @@ export function CompoundGraphHome({
           </div>
         )}
 
-        {selectedPair && !pickerOpen && (
+        {!panelCollapsed && selectedPair && !pickerOpen && (
           <div className="enzyme-card-stack live-enzyme-stack map-draggable-panel" style={panelStyle}>
             <div className="stack-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <div>
-                <strong>{compoundName(selectedPair.sourceId)} <ChevronRight size={14} /> {compoundName(selectedPair.targetId)}</strong>
+                <strong>{compoundTitle(selectedPair.sourceId)} <ChevronRight size={14} /> {compoundTitle(selectedPair.targetId)}</strong>
                 {/* 折叠后仍报**真实酶数**，后面补一段渲染数 —— 否则 3,595 变成 61，
                     看起来像酶丢了。没有折叠时后半段不显示。 */}
-                <span>{expandedLoading ? 'Loading enzyme paths...' : `${expandedEdgeGroups.length} enzymes${expandedRenderUnits.length < expandedEdgeGroups.length ? ` · ${expandedRenderUnits.length} shown` : ''} · ${pairEdges.length || selectedPairTotal} edge${(pairEdges.length || selectedPairTotal) === 1 ? '' : 's'}`}</span>
+                <span>{expandedLoading ? (zh ? '正在加载酶…' : 'Loading enzymes…') : zh ? `${expandedEdgeGroups.length} 种酶 · ${pairEdges.length || selectedPairTotal} 条边` : `${expandedEdgeGroups.length} enzymes${expandedRenderUnits.length < expandedEdgeGroups.length ? ` · ${expandedRenderUnits.length} shown` : ''} · ${pairEdges.length || selectedPairTotal} edge${(pairEdges.length || selectedPairTotal) === 1 ? '' : 's'}`}</span>
               </div>
+              {panelToggle}
+              <TermHelp term="EC" />
               <button className="stack-close-button" type="button" onClick={clearPairSelection} title={t("Close enzyme list")}>
                 <X size={18} />
               </button>
             </div>
+            {edgeLoadFailed && <button className="atlas-tool" onClick={() => void selectPair(selectedPair)}>
+              {zh ? '加载失败，点击重试' : 'Loading failed. Retry'}
+            </button>}
+            {expandedRenderUnits.length > 1 && (
+              <button className="atlas-tool" aria-pressed={singleLine} onClick={() => setSingleLine(!singleLine)}>
+                {singleLine ? (zh ? '展开全部连线' : 'Show all lines') : (zh ? '只看选中连线' : 'Only selected line')}
+              </button>
+            )}
             {expandedRenderUnits.map((group) => {
               const edge = group.representative
               const enzymeId = edge.card?.enzymeId || edge.enzymeId
@@ -3114,7 +3423,7 @@ export function CompoundGraphHome({
                     </button>
                     <button className="enzyme-card-copy" type="button" onClick={() => openMergedUnit(group)}>
                       <h3 title={singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : sourceLabel(group.sourceType || '')}>{singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : `${sourceLabel(group.sourceType || '')} · ${members.length.toLocaleString()} ${t('entries')}`}</h3>
-                      {singleMember && <p title={singleMember.representative.card?.organismName || undefined}>{singleMember.representative.card?.organismName || t('Unknown organism')}</p>}
+                      {singleMember && <p title={singleMember.representative.card?.organismName || undefined}>{singleMember.representative.card?.organismName ? displayName(singleMember.representative.card.organismName, displayOrder, true) : t('Unknown organism')}</p>}
                     </button>
                     <div className="enzyme-card-meta">
                       <button type="button" onClick={() => openMergedUnit(group)}>{t("Show all")}</button>
@@ -3132,7 +3441,7 @@ export function CompoundGraphHome({
                     {blastHit && (
                       <span className="enzyme-card-blast-chip" title={t("BLAST E-value")}>E-value {formatScopeEValue(blastHit.eValue)}</span>
                     )}
-                    <p title={edge.card?.organismName || undefined}>{edge.card?.organismName || t('Unknown organism')}</p>
+                    <p title={edge.card?.organismName || undefined}>{edge.card?.organismName ? displayName(edge.card.organismName, displayOrder, true) : t('Unknown organism')}</p>
                   </button>
                   <div className="enzyme-card-meta">
                     <button type="button" onClick={() => onOpenEnzyme(enzymeId)}>{t("Detail")}</button>
@@ -3313,7 +3622,7 @@ export function CompoundGraphHome({
                   {t('Scope')} · “{scopeSearch.query}”
                   {scopeSearch.kind === 'compound'
                     ? ` · ${t('Compound scope')}${scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}`
-                    : ` · ${t('Enzyme hits')}: ${scopeSearch.total} · ${t('Shown on map')}: ${scopeSearch.shown}`}
+                    : ` · ${t('Map candidates')}: ${scopeSearch.total} · ${t('Representative enzymes')}: ${scopeSearch.shown}`}
                 </span>
                 <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
                 <span>{t('Enzyme edges in scope')}: {graph?.edges.length ?? 0}</span>
@@ -4611,13 +4920,37 @@ function buildHomeDegreeScore(graph: HomeGraphData) {
   return score
 }
 
-function pickImportantHomeLabelIds(nodes: NodeCard[]) {
-  return new Set(
-    [...nodes]
-      .sort((a, b) => b.degree - a.degree || a.name.localeCompare(b.name))
-      .slice(0, HOME_IMPORTANT_LABEL_COUNT)
-      .map((node) => node.compoundId),
-  )
+function pickVisibleHomeLabelIds(
+  nodes: NodeCard[], positions: Record<string, Point>, nodeSize: number, font: number,
+  priority: (id: string) => number,
+) {
+  const candidates = nodes.flatMap((node) => {
+    const point = positions[node.compoundId]
+    return point ? [{ node, point, priority: priority(node.compoundId) }] : []
+  })
+  candidates.sort((a, b) => b.priority - a.priority || b.node.degree - a.node.degree || a.node.name.localeCompare(b.node.name))
+  const labels = new Set<string>()
+  const occupied: Array<{ left: number; right: number; top: number; bottom: number }> = []
+  let defaultLabels = 0
+  for (const { node, point, priority: rank } of candidates) {
+    if (rank === 0 && defaultLabels >= HOME_IMPORTANT_LABEL_COUNT) break
+    const lines = wrapCompoundLabel(node.name)
+    const halfWidth = Math.max(...lines.map((line) => line.length)) * font * 0.34 + 0.6
+    const baseline = point.y + nodeSize + 3
+    const box = { left: point.x - halfWidth, right: point.x + halfWidth, top: baseline - font, bottom: baseline + lines.length * font * 1.2 }
+    const overlapsNode = candidates.some(({ node: other, point: center }) =>
+      other.compoundId !== node.compoundId
+      && center.x + nodeSize >= box.left && center.x - nodeSize <= box.right
+      && center.y + nodeSize >= box.top && center.y - nodeSize <= box.bottom,
+    )
+    if (rank < 2 && (overlapsNode || occupied.some((other) =>
+      box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top,
+    ))) continue
+    occupied.push(box)
+    labels.add(node.compoundId)
+    if (rank === 0) defaultLabels += 1
+  }
+  return labels
 }
 
 /** Seed the home map from the graph's own tree, instead of a golden-angle spiral.
@@ -5303,11 +5636,12 @@ function buildHomeSearchSuggestions(query: string, graph: HomeGraphData | null, 
   if (!graph) return []
   const normalizedQuery = normalizeSearchText(query)
   if (!normalizedQuery) return []
+  const rheaId = asRheaId(normalizedQuery)
   const suggestions: HomeSearchSuggestion[] = []
   const includeKind = (kind: EntityKind) => filter === 'all' || filter === kind
   const compoundNames = new Map(graph.nodes.map((node) => [node.compoundId, node.name]))
 
-  if (includeKind('compound')) {
+  if (!rheaId && includeKind('compound')) {
     graph.nodes.forEach((node) => {
       const values = [node.name, ...compoundSearchNames(node.name), node.compoundId, node.chebiId, node.formula, node.smiles]
       if (!homeValuesMatch(normalizedQuery, values)) return
@@ -5328,11 +5662,13 @@ function buildHomeSearchSuggestions(query: string, graph: HomeGraphData | null, 
       // 折进来的另一个方向的 group id 也应当搜得到（否则搜 `GROUP_B_A` 会搜不到
       // 已经合并成一条的那对化合物）。
       const pairValues = [pair.label, ...pair.edgeGroupIds, pair.sourceId, pair.targetId, sourceName, targetName]
-      const representativeEdge = pair.edges[0]
+      const representativeEdge = rheaId
+        ? pair.edges.find((edge) => normalizeSearchText(edge.reactionId) === rheaId)
+        : pair.edges[0]
       const edgeValues = representativeEdge
         ? [representativeEdge.reactionId, representativeEdge.card?.reactionEquation, representativeEdge.direction, representativeEdge.sourceType, representativeEdge.reviewStatus]
         : []
-      if (homeValuesMatch(normalizedQuery, [...pairValues, ...edgeValues])) {
+      if (rheaId ? representativeEdge : homeValuesMatch(normalizedQuery, [...pairValues, ...edgeValues])) {
         suggestions.push({
           id: `reaction:${pair.edgeGroupId || pair.key}`,
           kind: 'reaction',
@@ -5357,7 +5693,7 @@ function buildHomeSearchSuggestions(query: string, graph: HomeGraphData | null, 
           edge.reactionId,
           edge.card?.reactionEquation,
         ]
-        if (!homeValuesMatch(normalizedQuery, values)) return
+        if (rheaId ? normalizeSearchText(edge.reactionId) !== rheaId : !homeValuesMatch(normalizedQuery, values)) return
         suggestions.push({
           id: `enzyme:${edge.enzymeId}:${edge.edgeId}`,
           kind: 'enzyme',
@@ -5375,7 +5711,7 @@ function buildHomeSearchSuggestions(query: string, graph: HomeGraphData | null, 
   const unique = new Map(suggestions.map((item) => [item.id, item]))
   return [...unique.values()]
     .sort((a, b) => searchSuggestionScore(b, normalizedQuery) - searchSuggestionScore(a, normalizedQuery) || a.title.localeCompare(b.title))
-    .slice(0, 8)
+    .slice(0, 48)
 }
 
 function homeValuesMatch(normalizedQuery: string, values: Array<string | number | null | undefined>) {
@@ -5452,8 +5788,8 @@ function addExpansionPositions(current: Record<string, Point>, payload: HomeGrap
     const rowStart = row * laneCount
     const rowItems = Math.min(laneCount, incomingNodes.length - rowStart)
     const slot = index - rowStart
-    const lateral = (slot - (rowItems - 1) / 2) * 25
-    const depth = 48 + row * 42 + Math.abs(slot - (rowItems - 1) / 2) * 2.2
+    const lateral = (slot - (rowItems - 1) / 2) * 20
+    const depth = 38.4 + row * 33.6 + Math.abs(slot - (rowItems - 1) / 2) * 1.76
     const jitter = stableJitter(node.compoundId)
     next[node.compoundId] = {
       x: seed.x + normal.x * depth + tangent.x * lateral + jitter.x,
@@ -5555,7 +5891,14 @@ function findGraphSearchMatch(query: string, graph: HomeGraphData, pairs: PairEn
   return { kind: 'none' }
 }
 
+function asRheaId(query: string) {
+  const match = /^(?:rhea:([0-9]+)|([0-9]{4,6}))$/.exec(query)
+  return match ? `rhea:${match[1] ?? match[2]}` : null
+}
+
 function homeEdgeMatches(edge: HomeGraphEdge, normalizedQuery: string) {
+  const rheaId = asRheaId(normalizedQuery)
+  if (rheaId) return normalizeSearchText(edge.reactionId) === rheaId
   const values = [
     edge.edgeId,
     edge.edgeGroupId,
@@ -5625,10 +5968,11 @@ function edgePath(source: Point, target: Point, offset = 0) {
 }
 function svgPointerDelta(svg: SVGSVGElement, startClientX: number, startClientY: number, clientX: number, clientY: number, scale = 1) {
   const rect = svg.getBoundingClientRect()
-  const safeScale = Math.max(scale, 0.001)
+  // SVG's default xMidYMid meet uses one scale for both axes.
+  const pixelsPerUnit = Math.max(0.001, Math.min(rect.width / HOME_VIEWBOX_WIDTH, rect.height / HOME_VIEWBOX_HEIGHT) * scale)
   return {
-    x: (((clientX - startClientX) / Math.max(rect.width, 1)) * HOME_VIEWBOX_WIDTH) / safeScale,
-    y: (((clientY - startClientY) / Math.max(rect.height, 1)) * HOME_VIEWBOX_HEIGHT) / safeScale,
+    x: (clientX - startClientX) / pixelsPerUnit,
+    y: (clientY - startClientY) / pixelsPerUnit,
   }
 }
 function getNodeExpansionDirection(point: Point, camera: Point, scale = 1): ExpansionDirection | null {
@@ -5662,7 +6006,7 @@ function clamp(value: number, min: number, max: number) { return Math.min(max, M
 function wrapCompoundLabel(name: string) {
   const clean = name.replace(/\s+/g, ' ').trim()
   if (!clean) return ['Unknown compound']
-  const maxLineLength = 20
+  const maxLineLength = 16
   const rows: string[] = []
   let current = ''
   const pushCurrent = () => {
@@ -5692,7 +6036,7 @@ function wrapCompoundLabel(name: string) {
     appendPart(part)
   })
   pushCurrent()
-  if (rows.length > 3) return [...rows.slice(0, 2), `${rows[2].slice(0, maxLineLength - 1)}…`]
+  if (rows.length > 2) return [rows[0], `${rows[1].slice(0, maxLineLength - 1)}…`]
   return rows.length > 0 ? rows : [clean]
 }
 

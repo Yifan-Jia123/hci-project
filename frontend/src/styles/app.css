@@ -2994,14 +2994,12 @@ body:has(.graph-home-page) {
   fill: url("#home-node-gradient");
   stroke: rgba(255, 255, 255, 0.28);
   stroke-width: 0.1;
-  filter: url("#home-node-glow");
   cursor: pointer;
 }
 
 .home-map-node.selected circle {
   stroke: #ff3131;
   stroke-width: 0.58;
-  filter: url("#selected-node-glow");
 }
 
 .home-map-node.neighbor circle {
@@ -5232,8 +5230,10 @@ body:has(.home-map-page) {
   fill: transparent;
 }
 
-.home-map-camera {
-  will-change: transform;
+/* Keep the large SVG camera in the viewport paint layer. Promoting the entire
+   off-screen graph can leave missing raster tiles during pan and zoom. */
+.home-map-page .home-live-map {
+  overflow: hidden;
 }
 
 .home-map-path.highlighted,
@@ -5358,7 +5358,6 @@ body:has(.home-map-page) {
   stroke-width: 0.42;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
-  filter: url("#selected-node-glow");
 }
 
 .home-map-node-name {
@@ -7155,7 +7154,7 @@ body:has(.home-map-page) {
 }
 
 .home-map-page .home-map-node-name {
-  font-size: calc(1.7px * var(--home-label-scale, 1)) !important;
+  font-size: calc(var(--home-node-label-size, 1.7px) * var(--home-label-scale, 1)) !important;
   stroke-width: 0.42px;
 }
 
@@ -7179,7 +7178,6 @@ body:has(.home-map-page) {
   fill: rgba(237, 227, 175, 0.84);
   stroke: rgba(166, 138, 73, 0.42);
   stroke-width: 0.16;
-  filter: url("#home-node-glow");
   cursor: grab;
 }
 
@@ -7227,13 +7225,13 @@ body:has(.home-map-page) {
   pointer-events: none;
 }
 
-.home-map-page .home-map-node text,
 .home-map-page .home-map-node text.is-visible,
-.home-map-page .home-map-node:hover text,
-.home-map-page .home-map-node.selected text,
-.home-map-page .home-map-node.highlighted text,
-.home-map-page .home-map-node.pathway text {
+.home-map-page .home-map-node:hover text {
   opacity: 0.94;
+}
+
+.home-map-page .home-map-node:not(:hover) text:not(.is-visible) {
+  opacity: 0;
 }
 
 .home-map-page .home-map-feedback {

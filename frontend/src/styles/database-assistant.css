@@ -107,6 +107,8 @@
   border-radius: 12px 12px 2px 12px;
   background: #e9e1bd;
   color: #182740;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .database-assistant-answer {
@@ -182,15 +184,23 @@
   border: 1px solid #c7d5e0;
   border-radius: 9px;
   color: #182740;
+  -webkit-text-fill-color: #182740;
+  caret-color: #182740;
   background: #fff;
   font: inherit;
   font-size: 15px;
 }
 
+.database-assistant-form textarea::placeholder {
+  -webkit-text-fill-color: #607086;
+  opacity: 1;
+}
+
 .database-assistant-form button {
-  display: grid;
-  place-items: center;
-  width: 35px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
   height: 35px;
   border: 0;
   border-radius: 9px;

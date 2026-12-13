@@ -31,7 +31,7 @@ class SearchClause:
 ID_PATTERNS = [
     (r"^ENZ\d+$", "enzyme_id"),
     (r"^EDGE\d+$", "edge_id"),
-    (r"^RHEA:\d+$", "rhea_id"),
+    (r"^(?:RHEA:[0-9]+|[0-9]{4,6})$", "rhea_id"),
     (r"^CHEBI:\d+$", "compound_id"),
     (r"^\d+\.\d+\.\d+\.\d+$", "ec_number"),
     (r"^\d+\.\d+\.\d+\.-$", "ec_number"),
@@ -148,6 +148,8 @@ def _parse_factor(tokens: List[str], pos: int) -> Tuple[Optional[SearchCondition
     if ":" in token and not token.startswith(":"):
         parts = token.split(":", 1)
         field = parts[0].lower()
+        if field == "rhea":
+            field = "rhea_id"
         value = parts[1]
         return SearchCondition(field=field, value=value), pos
 

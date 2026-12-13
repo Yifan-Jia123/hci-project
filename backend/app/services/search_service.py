@@ -571,6 +571,10 @@ async def _search_single(
 def _normalized_search_value(cond: SearchCondition, input_type: Optional[str]) -> str:
     value = cond.value.strip()
     field = (cond.field or "").lower()
+    if input_type == "rhea_id" or field == "rhea_id":
+        match = re.fullmatch(r"(?:RHEA:)?([0-9]+)", value, re.IGNORECASE)
+        if match:
+            return f"RHEA:{match[1]}"
     if (
         input_type in {"compound_id", "chebi_id"}
         and field in {"chebi", "chebi_id", "compound_id"}
@@ -697,14 +701,8 @@ async def _search_single_index(
     # 实测(2GB 缓冲池, 热): 裸扫描 4.1s -> 段内圈定 0.57s; 冷态 7.9s -> 2.5s。
     # 唯一代价: 搜索集很宽时无东西可剪(如 trembl, 98.4%), 三段各多做一次半连接, 约 +8%。
 
-    aggregated = f"""
-        SELECT enzyme_id, MAX(score) AS score
-        FROM (
-            SELECT enzyme_id, weight * 4 AS score
-            FROM search_index
-            WHERE enzyme_id IS NOT NULL
-              {scan_filter}
-              AND field_value_hash = :exact_hash
+    exact_rhea = fields_to_search == ["rhea_id"] and re.fullmatch(r"RHEA:[0-9]+", value)
+    partial_matches = "" if exact_rhea else f"""
             UNION ALL
             SELECT enzyme_id, weight * 2 AS score
             FROM search_index
@@ -717,6 +715,16 @@ async def _search_single_index(
             WHERE enzyme_id IS NOT NULL
               {scan_filter}
               AND field_value LIKE :contains_value
+    """
+    aggregated = f"""
+        SELECT enzyme_id, MAX(score) AS score
+        FROM (
+            SELECT enzyme_id, weight * 4 AS score
+            FROM search_index
+            WHERE enzyme_id IS NOT NULL
+              {scan_filter}
+              AND field_value_hash = :exact_hash
+            {partial_matches}
         ) t
         GROUP BY enzyme_id
     """
@@ -788,6 +796,9 @@ async def _search_single_legacy(
             f"SELECT e.enzyme_id, {weight} AS score FROM enzyme e {join_sql} "
             f"WHERE {alias}.{col} = :{p}{filter_sql}"
         )
+
+        if field == "rhea_id" and re.fullmatch(r"RHEA:[0-9]+", value):
+            continue
 
         # Prefix match
         p = f"v{idx}"; idx += 1

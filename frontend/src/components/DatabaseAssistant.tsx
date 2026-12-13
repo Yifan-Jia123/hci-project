@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowRight, Bot, Loader2, Send, X } from 'lucide-react'
 import { askDatabaseAssistant } from '../api'
 import type { AssistantReply } from '../api'
@@ -62,7 +63,7 @@ export function DatabaseAssistant({
     ? (lang === 'zh' ? ['这个酶催化什么反应？', '这个酶的物种和分数是什么？'] : ['What reactions does this enzyme catalyze?', 'What is its organism and score?'])
     : (lang === 'zh' ? ['查找 limonene synthase', '查找 CHEBI:15384', '从 CHEBI:58057 到 CHEBI:15384 有通路吗？'] : ['Find limonene synthase', 'Find CHEBI:15384', 'From CHEBI:58057 to CHEBI:15384'])
 
-  return (
+  return createPortal(
     <div className="database-assistant">
       {open && (
         <section className="database-assistant-panel" role="dialog" aria-label={lang === 'zh' ? '数据库助手' : 'Database assistant'}>
@@ -126,13 +127,19 @@ export function DatabaseAssistant({
               ref={inputRef}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void ask(draft) } }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || !event.ctrlKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+                event.preventDefault()
+                if (!event.repeat) void ask(draft)
+              }}
               placeholder={lang === 'zh' ? '询问酶、反应或化合物…' : 'Ask about enzymes, reactions or compounds…'}
               aria-label={lang === 'zh' ? '输入数据库问题' : 'Enter a database question'}
               rows={2}
               maxLength={500}
             />
-            <button type="submit" disabled={busy || draft.trim().length < 2} aria-label={lang === 'zh' ? '发送问题' : 'Send question'}><Send size={17} /></button>
+            <button type="submit" disabled={busy || draft.trim().length < 2} title="Ctrl+Enter" aria-keyshortcuts="Control+Enter">
+              <Send size={16} aria-hidden="true" />{lang === 'zh' ? '发送' : 'Send'}
+            </button>
           </form>
         </section>
       )}
@@ -140,6 +147,7 @@ export function DatabaseAssistant({
         {open ? <X size={21} /> : <Bot size={23} />}
         {!open && <span>{lang === 'zh' ? '问数据库' : 'Ask Atlas'}</span>}
       </button>
-    </div>
+    </div>,
+    document.body,
   )
 }

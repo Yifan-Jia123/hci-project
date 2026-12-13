@@ -1196,16 +1196,55 @@
   stroke-width: 0.3;
   opacity: 0.72;
 }
+
+.home-map-page .home-map-path.highlighted,
+.home-map-page .live-expanded-edge.highlighted:not(.scope-background),
+.home-map-page .live-expanded-edge.scope-retrieved {
+  stroke: #e64b18;
+  opacity: 1;
+  filter: drop-shadow(0 0 2px rgba(230, 75, 24, 0.45));
+}
+
+.home-map-page .home-map-node.highlighted circle:not(.selected-ring) {
+  fill: #ffce55;
+  stroke: #d84213;
+  stroke-width: 2.4;
+}
+
+.home-map-page .home-map-node.highlighted .selected-ring {
+  fill: rgba(255, 158, 56, 0.18);
+  stroke: #e64b18;
+  stroke-width: 2;
+}
+
+.home-map-page .home-map-node .home-map-node-dot {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.home-map-page .home-map-node.selected .home-map-node-dot:not(.selected-ring),
+.home-map-page .home-map-node.dragging .home-map-node-dot:active:not(.selected-ring) {
+  fill: #ffdfbc;
+  stroke: #b87845;
+  stroke-width: 0.2;
+  filter: none;
+  transition: none;
+}
 /* A background line that is individually selected still reads as "active" (and
  * its labels unhide), but the whole-bundle "highlighted" state must NOT wash it
  * back to the retrieved hue — that is the contrast this scope is about. */
-.home-map-page .live-expanded-edge.scope-background.selected,
 .home-map-page .live-expanded-edge.scope-background.pathway {
   stroke: #a8687d;
   opacity: 1;
 }
-.home-map-page .scope-miss-edge .expanded-edge-label {
-  opacity: 0.45;
+
+.home-map-page .home-map-path.active,
+.home-map-page .live-expanded-edge.selected,
+.home-map-page .live-expanded-edge.scope-background.selected {
+  stroke: #e88b3a;
+  opacity: 1;
+}
+.home-map-page g:not(:hover) > .expanded-edge-label:not(.is-visible) {
+  opacity: 0;
 }
 /* Picking a background line brings its label back up with the rose stroke. */
 .home-map-page .scope-miss-edge:has(.live-expanded-edge.selected) .expanded-edge-label {
@@ -2582,3 +2621,117 @@
 .home-map-page.map-hidden {
   display: none !important;
 }
+.atlas-tools, .atlas-restore {
+  position: absolute;
+  right: 20px;
+  bottom: 86px;
+  display: flex;
+  gap: 6px;
+  z-index: 11;
+}
+.atlas-restore { bottom: auto; top: 160px; }
+.home-map-page .atlas-tool, .atlas-tools select {
+  background: #fff;
+  border: 1px solid #bacbdb;
+  color: #081a3a;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.home-map-page .atlas-tool:hover, .home-map-page .atlas-tool[aria-pressed=true] {
+  background: #f8edc4;
+}
+.atlas-guide, .atlas-intro {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(340px, calc(100vw - 40px));
+  max-height: calc(100dvh - 260px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #cbd6de;
+  border-radius: 12px;
+  color: #102749;
+  background: #fff;
+  box-shadow: 0 12px 32px #081a3a22;
+  font: 15px/1.6 system-ui, sans-serif;
+}
+.atlas-intro { display: flex; align-items: center; gap: 8px; }
+.atlas-guide h4 { margin: 14px 0 4px; }
+.atlas-guide summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.atlas-guide details { border-top: 1px solid #e1e8ee; }
+.atlas-term { position: relative; display: inline-flex; }
+.home-map-page .atlas-term button {
+  color: #0b2148;
+  background: #f7ebba;
+  border-radius: 50%;
+  border: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  cursor: help;
+}
+.home-map-page .atlas-term [role=tooltip] {
+  position: absolute;
+  top: 24px;
+  left: -45px;
+  z-index: 15;
+  display: none;
+  width: 178px;
+  padding: 10px;
+  color: white;
+  background: #0b2148;
+  border-radius: 8px;
+  white-space: normal;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.stack-heading .atlas-term [role=tooltip] { left: auto; right: 0; }
+.home-map-page .atlas-term:is(:hover,:focus-within) [role=tooltip] { display: block; }
+.home-map-page .is-distant { opacity: .16; }
+.home-map-page .is-distant:hover { opacity: .85; }
+.home-map-page .home-map-edge-group:not(:hover) .home-edge-label:not(.is-visible) { opacity: 0; }
+.home-map-page .home-map-node-dot:focus { outline: none; }
+.home-map-page .home-map-node-dot:focus-visible {
+  outline: 0.18px solid #b87845;
+  outline-offset: 0.35px;
+}
+.home-map-page .live-enzyme-stack, .home-map-page .live-compound-popover {
+  resize: horizontal;
+  min-width: min(290px, 85vw);
+  max-width: min(600px, 94vw);
+}
+.home-map-page .home-search-result-list button {
+  display: flex;
+  width: 100%;
+  padding: 9px 14px;
+  color: #081a3a;
+  text-align: left;
+  background: white;
+}
+.home-map-page .home-search-result-list :is(strong,small,.home-search-empty) { color: #183257; }
+.home-map-page .home-search-result-list button:is(.is-current,:hover,:focus-visible) { background: #f9f0cf; }
+.atlas-kind, .atlas-history strong {
+  display: block;
+  padding: 6px 14px;
+  color: #304a66;
+  background: #edf3f7;
+  font-weight: 700;
+}
+
+.atlas-overview {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 208px;
+  height: 160px;
+  border-radius: 10px;
+  border: 1px solid #bacbdb;
+  background: #fff;
+  cursor: crosshair;
+}
+.home-map-page .atlas-tools { max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: flex-end; }
+.home-map-page .atlas-tools select { min-width: 0; }
+.home-map-page .home-search-result-list button > span { min-width: 0; }
+.home-map-page .live-expanded-edge.selected { stroke-linecap: round; }

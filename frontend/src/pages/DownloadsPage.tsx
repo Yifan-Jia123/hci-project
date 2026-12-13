@@ -21,7 +21,7 @@ import type {
   DownloadResult,
 } from '../api'
 import { fileNameFromUrl, saveFile } from '../lib/saveFile'
-import { useT } from '../lib/i18n'
+import { useT, useLang } from '../lib/i18n'
 
 type Tab = 'enzymes' | 'pathways'
 
@@ -140,6 +140,7 @@ export function DownloadsPage({
   onOpenPathwaySearch: () => void
 }) {
   const t = useT()
+  const { lang } = useLang()
   const [activeTab, setActiveTab] = useState<Tab>('enzymes')
   const [catalog, setCatalog] = useState<DownloadFieldCatalog | null>(null)
   const [catalogError, setCatalogError] = useState<string | null>(null)
@@ -495,7 +496,7 @@ export function DownloadsPage({
 
           <div className="downloads-option-group">
             <div className="downloads-option-label">
-              Will produce
+              {t("Export preview")} · {format?.toUpperCase()}
               {previewStale && <Loader2 size={11} className="spin" />}
             </div>
             {previewError ? (
@@ -516,18 +517,17 @@ export function DownloadsPage({
                     table's length. */}
                 <p className="downloads-preview-summary">
                   <strong>{preview.rowCount}</strong>
-                  {activeTab === 'pathways' ? ' enzyme rows in the archive' : ` row${preview.rowCount === 1 ? '' : 's'}`}
+                  {lang === 'zh' ? (activeTab === 'pathways' ? ' 条酶记录' : ' 行') : activeTab === 'pathways' ? ' enzyme rows in the archive' : ` row${preview.rowCount === 1 ? '' : 's'}`}
                   <span>·</span>
-                  <strong>{preview.columns.length}</strong> column
-                  {preview.columns.length === 1 ? '' : 's'}
+                  <strong>{preview.columns.length}</strong>{lang === 'zh' ? ' 列' : preview.columns.length === 1 ? ' column' : ' columns'}
                 </p>
                 <p className="downloads-preview-file">{preview.estimatedFileName}</p>
                 {/* The picker already shows the selection, so the column list is
                     only worth the room when the file's header disagrees with it
                     — which is what a format like FASTA does. */}
-                {headerDiffers && (
-                  <details className="downloads-preview-columns" open>
-                    <summary>{t("Adds columns of its own")}</summary>
+                {preview.columns.length > 0 && (
+                  <details className="downloads-preview-columns" open={headerDiffers}>
+                    <summary>{t("Exported columns")}</summary>
                     <div className="downloads-preview-chip-list">
                       {preview.columns.map((column) => (
                         <span key={column} className="downloads-preview-chip">
