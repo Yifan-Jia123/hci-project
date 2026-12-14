@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   ChevronRight,
   CircleHelp,
@@ -14,14 +14,12 @@ import {
 import { entities as mockEntities, filterOptions as mockFilterOptions, graphEdges as mockGraphEdges, graphNodes as mockGraphNodes } from './data'
 import { loadApiDataset } from './api'
 import type { BlastPayload, BlastSession } from './api'
-import { EnzymeDetailView } from './graphExperience'
 import { BlastDrawer } from './components/BlastDrawer'
 import { GlobalNav } from './components/GlobalNav'
 import { StructureSearchDrawer } from './components/StructureSearchDrawer'
 import { DatabaseAssistant } from './components/DatabaseAssistant'
 import { useT } from './lib/i18n'
 import { DownloadsPage } from './pages/DownloadsPage'
-import { HomePage } from './pages/HomePage'
 import { SearchResultsPage } from './pages/SearchResultsPage'
 import { getExternalRecordUrl, isExportableKind, looksLikeProteinSequence, matchesFilters } from './lib/entities'
 import type { FilterState, SearchKind, View } from './lib/entities'
@@ -29,6 +27,9 @@ import type { Entity } from './types'
 import { isBlastSession, isEntity, isRecord, isString, isStringArray, useCachedState } from './lib/browserCache'
 import { useAppRoute } from './lib/routes'
 import type { MapSearchRoute } from './lib/routes'
+
+const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage }) => ({ default: HomePage })))
+const EnzymeDetailView = lazy(() => import('./graphExperience').then(({ EnzymeDetailView }) => ({ default: EnzymeDetailView })))
 
 let entities = mockEntities
 let filterOptions = mockFilterOptions
@@ -48,6 +49,12 @@ function App() {
   const t = useT()
   const { route, navigate, goBack } = useAppRoute()
   const view = route.view
+  // Skip the graph on direct table/detail visits. After first use keep it mounted
+  // across navigation so Back restores the camera, selections and active scope.
+  const [visitedMap, setVisitedMap] = useState(view === 'home')
+  useEffect(() => {
+    if (view === 'home') setVisitedMap(true)
+  }, [view])
   const [cachedQuery, setQuery] = useCachedState('query', '', isString)
   const query = view === 'search' ? route.query ?? '' : cachedQuery
   const [searchKind, setSearchKind] = useCachedState<SearchKind>('searchKind', 'all', (value): value is SearchKind => isString(value) && ['all', 'compound', 'enzyme', 'reaction', 'pathway'].includes(value))
@@ -94,6 +101,33 @@ function App() {
     setBlastOpen(false)
     if (route.view === 'search') setQuery(route.query ?? '')
   }, [route, setQuery])
+
+  // Only toolbar menus float above the page. Leave inline record details open.
+  useEffect(() => {
+    const menuSelector = 'details.global-nav-menu[open], details[name="table-filters"][open]'
+    const dismissOutside = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      document.querySelectorAll<HTMLDetailsElement>(menuSelector).forEach(menu => {
+        if (!menu.contains(target)) menu.open = false
+      })
+    }
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return
+      const menu = document.querySelector<HTMLDetailsElement>(menuSelector)
+      if (!menu) return
+      menu.open = false
+      menu.querySelector('summary')?.focus()
+    }
+    document.addEventListener('pointerdown', dismissOutside)
+    document.addEventListener('focusin', dismissOutside)
+    document.addEventListener('keydown', dismissOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside)
+      document.removeEventListener('focusin', dismissOutside)
+      document.removeEventListener('keydown', dismissOnEscape)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -490,55 +524,56 @@ function App() {
           </div>
         </header>}
 
-        {/* The map is mounted for the whole session and merely hidden off-home.
-            Unmounting it used to throw away everything the user had set up —
-            the pathway results they were reading, the camera, the selections —
-            so coming back from an enzyme page landed on a blank map. */}
-        <HomePage
-          hidden={view !== 'home'}
-          resetNonce={mapResetNonce}
-          queueCount={queueCount}
-          entityCount={entities.length}
-          nodeCount={visibleNodeCount}
-          edgeCount={visibleEdgeCount}
-          downloadedItems={downloadedItems}
-          onOpenSearch={(nextQuery) => openLibrarySearch(nextQuery || '')}
-          onOpenDownloads={() => goTo('downloads')}
-          onOpenEnzyme={(id) => goTo('enzyme', id)}
-          onOpenBlast={openBlast}
-          onOpenBlastTable={openBlastTable}
-          onToggleQueue={toggleQueue}
-          onQueueMany={queueEntities}
-          openRecord={openRecord}
-          isQueued={(id) => queuedIds.has(id)}
-          mapSearch={mapSearch}
-          mapSearchNonce={mapSearchNonce}
-          onMapSearch={runMapSearch}
-          blastSession={blastSession}
-          autoBlastScope={autoBlastScope}
-          onAutoBlastScopeConsumed={consumeBlastScope}
-          onResetHome={resetHome}
-          searchSet={searchSet}
-          onSearchSetChange={handleSearchSetChange}
-        />
+        <Suspense fallback={<p role="status">{t(view === 'enzyme' ? 'Loading enzyme detail...' : 'Loading graph…')}</p>}>
+          {(view === 'home' || visitedMap) && (
+            <HomePage
+              hidden={view !== 'home'}
+              resetNonce={mapResetNonce}
+              queueCount={queueCount}
+              entityCount={entities.length}
+              nodeCount={visibleNodeCount}
+              edgeCount={visibleEdgeCount}
+              downloadedItems={downloadedItems}
+              onOpenSearch={(nextQuery) => openLibrarySearch(nextQuery || '')}
+              onOpenDownloads={() => goTo('downloads')}
+              onOpenEnzyme={(id) => goTo('enzyme', id)}
+              onOpenBlast={openBlast}
+              onOpenBlastTable={openBlastTable}
+              onToggleQueue={toggleQueue}
+              onQueueMany={queueEntities}
+              openRecord={openRecord}
+              isQueued={(id) => queuedIds.has(id)}
+              mapSearch={mapSearch}
+              mapSearchNonce={mapSearchNonce}
+              onMapSearch={runMapSearch}
+              blastSession={blastSession}
+              autoBlastScope={autoBlastScope}
+              onAutoBlastScopeConsumed={consumeBlastScope}
+              onResetHome={resetHome}
+              searchSet={searchSet}
+              onSearchSetChange={handleSearchSetChange}
+            />
+          )}
 
-        {view === 'enzyme' && (
-          <EnzymeDetailView
-            enzymeId={selectedId}
-            onBack={goHomeFromBack}
-            onToggleQueue={toggleQueue}
-            isQueued={(id) => queuedIds.has(id)}
-            queueCount={queueCount}
-            onOpenDownloads={() => goTo('downloads')}
-            onOpenBlast={openBlast}
-            onOpenSearch={openLibrarySearch}
-            onOpenMapScoped={openMapSearch}
-            onOpenMap={(nextQuery) => openMapSearch(nextQuery)}
-            onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
-            searchSet={searchSet}
-            onSearchSetChange={handleSearchSetChange}
-          />
-        )}
+          {view === 'enzyme' && (
+            <EnzymeDetailView
+              enzymeId={selectedId}
+              showReferences={route.references}
+              onBack={goHomeFromBack}
+              onToggleQueue={toggleQueue}
+              isQueued={(id) => queuedIds.has(id)}
+              queueCount={queueCount}
+              onOpenDownloads={() => goTo('downloads')}
+              onOpenBlast={openBlast}
+              onOpenSearch={openLibrarySearch}
+              onOpenMapScoped={openMapSearch}
+              onOpenMap={(nextQuery) => openMapSearch(nextQuery)}
+              onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
+              searchSet={searchSet}
+              onSearchSetChange={handleSearchSetChange}
+            />
+          )}
+        </Suspense>
 
         {view === 'search' && (
           <SearchResultsPage
@@ -547,7 +582,7 @@ function App() {
             onOpenMap={(nextQuery) => openMapSearch(nextQuery)}
             onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
             onOpenDownloads={() => goTo('downloads')}
-            onOpenEnzyme={(id) => goTo('enzyme', id)}
+            onOpenEnzyme={(enzymeId, references) => navigate({ view: 'enzyme', enzymeId, references })}
             onOpenBlast={openBlast}
             onToggleQueue={toggleQueue}
             isQueued={(id) => queuedIds.has(id)}

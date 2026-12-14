@@ -21,6 +21,7 @@ export type MapSearchRoute = {
 export type AppRoute = {
   view: Exclude<View, 'structure'>
   enzymeId?: string
+  references?: boolean
   query?: string
   blast?: boolean
   /**
@@ -71,7 +72,7 @@ export function parseRoute(url: URL): AppRoute {
   if (match) {
     try {
       const enzymeId = decodeURIComponent(match[1])
-      if (enzymeId.trim()) return { view: 'enzyme', enzymeId }
+      if (enzymeId.trim()) return { view: 'enzyme', enzymeId, references: url.searchParams.get('section') === 'references' }
     } catch {
       return { view: 'home' }
     }
@@ -81,7 +82,7 @@ export function parseRoute(url: URL): AppRoute {
 
 export function routeUrl(route: AppRoute): string {
   if (route.view === 'downloads') return '/downloads'
-  if (route.view === 'enzyme' && route.enzymeId) return `/enzymes/${encodeURIComponent(route.enzymeId)}`
+  if (route.view === 'enzyme' && route.enzymeId) return `/enzymes/${encodeURIComponent(route.enzymeId)}${route.references ? '?section=references' : ''}`
   if (route.view === 'search') {
     const params = new URLSearchParams()
     if (route.query) params.set('q', route.query)

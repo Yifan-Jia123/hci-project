@@ -744,7 +744,7 @@ export function DownloadsPage({
                                           {/* 分数来自 `dedupeEnzymeChoices` 抄下来的 card 字段；
                                               导出时的真实数值由后端按 enzymeId 从库里取。 */}
                                           {enzyme.deepSolnetScore != null ? (
-                                            <em>DeepSolNet Score {enzyme.deepSolnetScore.toFixed(3)}{enzyme.membrane === 'membrane' ? ' · membrane' : ''}</em>
+                                            <em>{t('DeepSolNet prediction score')} {enzyme.deepSolnetScore.toFixed(3)}{enzyme.membrane === 'membrane' ? ` · ${t('Membrane')}` : ''}</em>
                                           ) : null}
                                         </span>
                                       ))

@@ -7,7 +7,9 @@ from typing import Optional, List, Tuple
 from app.deps import get_db
 from app.schemas.common import ApiResponse
 from app.schemas.search import PathwaySearchRequest, TableByIdsRequest
-from app.services.search_service import search_entries, search_enzyme_table, search_enzyme_table_by_ids
+from app.services.search_service import (
+    search_entries, search_enzyme_table, search_enzyme_table_by_ids, table_organism_counts,
+)
 from app.services.pathway_service import search_pathways as do_pathway_search, PathwayInputError
 
 router = APIRouter()
@@ -131,6 +133,27 @@ async def search_table_endpoint(
         "items": [c.model_dump(by_alias=True) for c in items],
         "total": total,
     })
+
+
+@router.get("/search/table/organisms")
+async def table_organisms_endpoint(
+    q: str,
+    input_type: Optional[str] = None,
+    source_types: Optional[List[str]] = Query(None),
+    display_source_types: Optional[List[str]] = Query(None),
+    display_ec_prefixes: Optional[List[str]] = Query(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Organism options for the whole result set, including taxa beyond the first page."""
+    prefixes, invalid = _parse_ec_prefixes(display_ec_prefixes)
+    if invalid is not None:
+        return ApiResponse(success=False, error={
+            "code": "invalid_ec_prefix", "message": f'Invalid EC prefix "{invalid}".',
+        })
+    counts = await table_organism_counts(
+        db, q, input_type, source_types, display_source_types, prefixes,
+    )
+    return ApiResponse(data=counts)
 
 
 @router.post("/search/table/by-ids")

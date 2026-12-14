@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isString, isStringArray, useCachedState } from '../lib/browserCache'
 import { ArrowUpRight, Check, Download, Loader2, Search, X } from 'lucide-react'
-import { loadMetadataFilters, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
+import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
 import type { BlastHit, BlastSession, TableEnzymeRow } from '../api'
-import { SearchSetControl } from '../components/SearchSetControl'
 import { sourceLabel, sourceOptions } from '../lib/sourceLabels'
 import type { Entity } from '../types'
 import { useLang, useT } from '../lib/i18n'
@@ -39,6 +38,14 @@ const EC_DEBOUNCE_MS = 400
 const UNKNOWN_ORGANISM_LABEL = 'Unknown organism'
 const UNKNOWN_ORGANISM_SENTINEL = '__unknown__'
 
+// Preserve the source spelling, including any strain or alias in parentheses.
+function OrganismName({ name, lang }: { name: string; lang: string }) {
+  const label = organismLabel(name, lang)
+  const separator = name.indexOf(' (')
+  const primary = separator < 0 ? name : name.slice(0, separator)
+  return <>{label.slice(0, -name.length)}<strong>{primary}</strong>{name.slice(primary.length)}</>
+}
+
 function organismOptionKey(row: TableEnzymeRow) {
   return row.organismName || UNKNOWN_ORGANISM_LABEL
 }
@@ -53,7 +60,7 @@ function countOrganisms(rows: TableEnzymeRow[]): Array<[string, number]> {
     const name = organismOptionKey(row)
     counts.set(name, (counts.get(name) || 0) + 1)
   })
-  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  return [...counts.entries()]
 }
 
 /** Stable dependency key for a set-valued filter: sorts and joins, so re-rendering
@@ -84,7 +91,7 @@ function rowToEntity(row: TableEnzymeRow): Entity {
       entityField('EC numbers', ecs.join(', ') || null),
       entityField('Data source', row.sourceTypes.map(sourceLabel).join(', ')),
       entityField('Reactions', row.reactionCount > 0 ? `${row.reactionCount} reaction(s)` : null),
-      entityField('DeepSolNet Score', row.deepSolnetScore != null ? row.deepSolnetScore.toFixed(3) : null),
+      entityField('DeepSolNet prediction score', row.deepSolnetScore != null ? row.deepSolnetScore.toFixed(3) : null),
       entityField('Membrane', row.membrane ? MEMBRANE_LABELS[row.membrane] ?? row.membrane : null),
     ].filter(Boolean) as Array<{ label: string; value: string }>,
     related: [],
@@ -225,14 +232,16 @@ function cardFallbackRow(hit: BlastHit): TableEnzymeRow {
 /** Batch control under the result grid. `limit` can now be 2000, and each card is
  *  ~35–50 DOM nodes, so painting the whole page synchronously would be ~80k nodes. */
 function ShowMore({ shown, visible, onMore }: { shown: number; visible: number; onMore: () => void }) {
+  const { lang } = useLang()
+  const next = Math.min(RESULT_PAGE, shown - visible)
   if (visible >= shown) return null
   return (
     <div className="search-table-more-row">
       <span>
-        Showing {visible} of {shown}
+        {lang === 'zh' ? `已显示 ${visible} / ${shown} 条` : `Showing ${visible} of ${shown}`}
       </span>
       <button type="button" onClick={onMore}>
-        Show {Math.min(RESULT_PAGE, shown - visible)} more
+        {lang === 'zh' ? `再显示 ${next} 条` : `Show ${next} more`}
       </button>
     </div>
   )
@@ -261,7 +270,7 @@ export function SearchResultsPage({
   onOpenMap: (query: string) => void
   onOpenPathwaySearch: () => void
   onOpenDownloads: () => void
-  onOpenEnzyme: (enzymeId: string) => void
+  onOpenEnzyme: (enzymeId: string, references?: boolean) => void
   onOpenBlast: () => void
   onToggleQueue: (entry: string | Entity) => void
   isQueued: (id: string) => boolean
@@ -295,11 +304,12 @@ export function SearchResultsPage({
   const [sourceTypesFromApi, setSourceTypesFromApi] = useState<string[]>([])
   const [selectedOrganisms, setSelectedOrganisms] = useCachedState<string[]>('table.organisms', [], isStringArray)
   const [organismQuery, setOrganismQuery] = useState('')
-  /** Organism options captured from a response that had **no** organism filter.
-   *  Once one is selected the server only returns that organism, so deriving the
-   *  options from the current rows would collapse the dropdown to a single entry
-   *  and the user could not undo their own choice. */
+  // Counts cover the whole query and all other filters, regardless of the selected species.
   const [organismPool, setOrganismPool] = useState<Array<[string, number]>>([])
+  const [organismPoolScopeKey, setOrganismPoolScopeKey] = useState('')
+  const [organismsOpen, setOrganismsOpen] = useState(false)
+  const [organismError, setOrganismError] = useState(false)
+  const [organismLimit, setOrganismLimit] = useState(RESULT_PAGE)
   const [ecText, setEcText] = useCachedState('table.ec', '', isString)
   /** `ecText` after its own (longer) debounce — only this drives the fetch. */
   const [ecCommitted, setEcCommitted] = useState(ecText)
@@ -316,9 +326,7 @@ export function SearchResultsPage({
     setDraft(query)
   }, [query])
 
-  // Source enum for the filter dropdown. `module=table` = full-domain organisms,
-  // which this page does not use (it derives organism options from its own rows)
-  // — only the source list is taken from here.
+  // Only use the source list here. Organisms must match the current query.
   useEffect(() => {
     let cancelled = false
     loadMetadataFilters('table')
@@ -369,6 +377,15 @@ export function SearchResultsPage({
   const sourceFilterKey = useMemo(() => listKey(selectedSources), [selectedSources])
   const organismFilterKey = useMemo(() => listKey(selectedOrganisms), [selectedOrganisms])
   const ecFilterKey = useMemo(() => ecRequestPrefixes.join(','), [ecRequestPrefixes])
+  const organismScopeKey = useMemo(
+    () => JSON.stringify([
+      query.trim(),
+      [...searchSet].sort(),
+      [...selectedSources].sort(),
+      [...ecRequestPrefixes].sort(),
+    ]),
+    [query, searchSet, selectedSources, ecRequestPrefixes],
+  )
 
   // Keyword table search — suspended while a BLAST session is being shown.
   //
@@ -409,7 +426,10 @@ export function SearchResultsPage({
           setPayload(result)
           setVisibleCount(RESULT_PAGE)
           // Freeze the option list from a response that had no organism filter.
-          if (selectedOrganisms.length === 0) setOrganismPool(countOrganisms(result.items))
+          if (selectedOrganisms.length === 0 && result.items.length === result.total) {
+            setOrganismPool(countOrganisms(result.items))
+            setOrganismPoolScopeKey(organismScopeKey)
+          }
         })
         .catch((err) => {
           if (cancelled) return
@@ -431,7 +451,32 @@ export function SearchResultsPage({
     // `*FilterKey` 是三个筛选的**序列化**形式，不是数组本身：数组每次 toggle 都是
     // 新身份，直接用会无谓重查。body 里读的是当次的 `selectedSources` /
     // `selectedOrganisms` / `ecRequestPrefixes`，与这三个 key 一一对应。
-  }, [query, runNonce, blastSession, searchSet, sourceFilterKey, organismFilterKey, ecFilterKey])
+  }, [query, runNonce, blastSession, searchSet, sourceFilterKey, organismFilterKey, ecFilterKey, organismScopeKey])
+
+  // Reuse complete, unfiltered pages. For a restored filter or truncated page
+  // request counts only when the dropdown is open, once per query/source/EC.
+  const needOrganisms = !blastSession && !error && !!activeQuery && organismPoolScopeKey !== organismScopeKey
+  useEffect(() => {
+    if (!organismsOpen || !needOrganisms || loading || !payload) return
+    const controller = new AbortController()
+    setOrganismError(false)
+    loadTableOrganisms(activeQuery, searchSet, selectedSources, ecRequestPrefixes, controller.signal)
+      .then((counts) => {
+        if (controller.signal.aborted) return
+        setOrganismPool(Object.entries(counts).map(([name, count]) => [
+          name === UNKNOWN_ORGANISM_SENTINEL ? UNKNOWN_ORGANISM_LABEL : name, count,
+        ]))
+        setOrganismPoolScopeKey(organismScopeKey)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOrganismError(true)
+      })
+    return () => controller.abort()
+  }, [organismsOpen, needOrganisms, loading, payload, activeQuery, searchSet, sourceFilterKey, ecFilterKey, organismScopeKey])
+
+  useEffect(() => {
+    setOrganismLimit(RESULT_PAGE)
+  }, [organismQuery, organismScopeKey, organismsOpen])
 
   // Fetch the rich per-enzyme rows for the BLAST hits (same aggregation the
   // keyword table filters on), merged with per-hit E-value / alignment metrics.
@@ -490,31 +535,31 @@ export function SearchResultsPage({
 
   const baseRows = blastSession ? (blastRows ?? []) : (payload?.items ?? [])
 
-  /**
-   * Organism options. In BLAST mode they come straight from the hits (the filters
-   * are client-side there, so the rows are the whole domain). In keyword mode they
-   * come from `organismPool`, captured from the last response that had no organism
-   * filter — see the state comment. Currently-selected names are always unioned in
-   * so a selection can never vanish from the list.
-   */
   const organismCounts = useMemo(() => {
-    if (blastSession) return countOrganisms(blastRows ?? [])
-    const counts = new Map(organismPool)
-    const addIfMissing = (name: string) => {
-      if (!counts.has(name)) counts.set(name, 0)
+    const complete = !blastSession && !!activeQuery && organismPoolScopeKey === organismScopeKey
+    const counts = new Map<string, number | null>(complete ? organismPool : countOrganisms(loading ? [] : baseRows))
+    // A partial page can identify a species, but cannot establish its full count.
+    if (!complete && payload && payload.total > baseRows.length) {
+      for (const name of counts.keys()) counts.set(name, null)
     }
-    baseRows.forEach((row) => addIfMissing(organismOptionKey(row)))
-    selectedOrganisms.forEach(addIfMissing)
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-  }, [blastSession, blastRows, organismPool, baseRows, selectedOrganisms])
+    const selected = new Set(selectedOrganisms)
+    for (const name of selected) {
+      if (!counts.has(name)) counts.set(name, complete ? 0 : null)
+    }
+    const entries = [...counts.entries()].sort(([a], [b]) => a.localeCompare(b))
+    // Keep restored choices reachable even when the list spans hundreds of pages.
+    if (entries.length <= RESULT_PAGE || !selected.size) return entries
+    return [...entries.filter(([name]) => selected.has(name)), ...entries.filter(([name]) => !selected.has(name))]
+  }, [blastSession, activeQuery, organismPool, organismPoolScopeKey, organismScopeKey, baseRows, selectedOrganisms, loading, payload])
 
   const visibleOrganisms = useMemo(() => {
     const needle = organismQuery.trim().toLowerCase()
     if (!needle) return organismCounts
-    return organismCounts.filter(([name]) => organismMatches(name, needle))
-  }, [organismCounts, organismQuery])
+    return organismCounts.filter(([name]) => organismMatches(name, needle)
+      || (name === UNKNOWN_ORGANISM_LABEL && t(name).toLowerCase().includes(needle)))
+  }, [organismCounts, organismQuery, t])
 
-  const anyFilterActive = selectedSources.length > 0 || selectedOrganisms.length > 0 || ecFilter.prefixes.length > 0
+  const anyFilterActive = selectedSources.length > 0 || selectedOrganisms.length > 0 || !!ecText.trim()
 
   /**
    * Data-source filter options. Taken from the backend's own `sourceTypes` list
@@ -558,11 +603,11 @@ export function SearchResultsPage({
     const organismSet = new Set(selectedOrganisms)
     return baseRows.filter((row) => {
       if (selectedSources.length > 0 && !row.sourceTypes.some((source) => sourceSet.has(source))) return false
-      if (selectedOrganisms.length > 0 && !(row.organismName && organismSet.has(row.organismName))) return false
-      if (!rowMatchesEc(row, ecFilter.prefixes)) return false
+      if (selectedOrganisms.length > 0 && !organismSet.has(organismOptionKey(row))) return false
+      if (!rowMatchesEc(row, ecFilter.invalid ? [] : ecFilter.prefixes)) return false
       return true
     })
-  }, [baseRows, selectedSources, selectedOrganisms, ecFilter.prefixes])
+  }, [baseRows, selectedSources, selectedOrganisms, ecFilter])
 
   const displayedRows: DisplayRow[] = blastSession ? filteredItems : (payload?.items ?? [])
   const shownCount = displayedRows.length
@@ -646,13 +691,13 @@ export function SearchResultsPage({
         <div className="search-table-card-head">
           <div className="search-table-card-titles">
             <h3>{row.primaryName}</h3>
-            <p>{row.organismName ? organismLabel(row.organismName, lang) : t('Unknown organism')}</p>
+            <p title={row.organismName || undefined}>{row.organismName ? <OrganismName name={row.organismName} lang={lang} /> : t('Unknown organism')}</p>
           </div>
           <button
             type="button"
             className={`search-table-card-check ${queued ? 'checked' : ''}`}
             onClick={() => onToggleQueue(queued ? row.enzymeId : displayRowToEntity(row))}
-            title={queued ? 'Remove from download list' : 'Add to download list'}
+            title={t(queued ? 'Remove from download list' : 'Add to download list')}
           >
             {queued ? <Check size={18} /> : <Download size={18} />}
           </button>
@@ -678,7 +723,7 @@ export function SearchResultsPage({
           </div>
           {row.geneName ? (
             <div>
-              <small>Gene</small>
+              <small>{t('Gene name')}</small>
               <strong>{row.geneName}</strong>
             </div>
           ) : null}
@@ -700,16 +745,22 @@ export function SearchResultsPage({
         <div className="search-table-card-foot">
           <span className="search-table-card-meta">
             {row.sourceTypes.length > 0 && row.sourceTypes.map((source) => <span key={source} className={`search-table-source-tag ${source}`}>{sourceLabel(source)}</span>)}
-            {row.reactionCount > 0 && <span className="search-table-reaction-count">{row.reactionCount} reaction{row.reactionCount === 1 ? '' : 's'}</span>}
+            {row.reviewStatus && <span className="search-table-reaction-count">{t('Review status')}: {t(row.reviewStatus)}</span>}
+            {row.reactionCount > 0 && <span className="search-table-reaction-count">{t('Reactions')} {row.reactionCount}</span>}
             {row.deepSolnetScore != null && (
               <span className="search-table-reaction-count" title={t("DeepSolNet model reference score — not a solubility label")}>
-                DeepSolNet Score {row.deepSolnetScore.toFixed(3)}{row.membrane === 'membrane' ? ' · membrane' : ''}
+                {t('DeepSolNet prediction score')} {row.deepSolnetScore.toFixed(3)}{row.membrane === 'membrane' ? ` · ${t('Membrane')}` : ''}
               </span>
             )}
           </span>
-          <button type="button" className="search-table-open-link" onClick={() => onOpenEnzyme(row.enzymeId)}>
-            Open detail <ArrowUpRight size={13} />
-          </button>
+          <div className="search-table-card-actions">
+            {row.evidenceCount != null && (row.evidenceCount > 0
+              ? <button type="button" className="search-table-open-link" onClick={() => onOpenEnzyme(row.enzymeId, true)}>{t('References')} ({row.evidenceCount})</button>
+              : <span>{t('References')} (0)</span>)}
+            <button type="button" className="search-table-open-link" onClick={() => onOpenEnzyme(row.enzymeId)}>
+              {t('Open detail')} <ArrowUpRight size={13} />
+            </button>
+          </div>
         </div>
       </article>
     )
@@ -735,9 +786,10 @@ export function SearchResultsPage({
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || event.keyCode === 229) return
                   if (event.key === 'Enter') submitKeywordSearch(draft)
                 }}
-                placeholder={HOME_SEARCH_PLACEHOLDER}
+                placeholder={t(HOME_SEARCH_PLACEHOLDER)}
                 aria-label={t("Search the enzyme library")}
               />
               <div className="home-result-toggle" role="group" aria-label={t("Search result view")}>
@@ -753,10 +805,11 @@ export function SearchResultsPage({
 
         <div className="search-table-body">
           <section className="search-table-filter" aria-label={t("Table result filters")}>
-            <details className="search-table-filter-dropdown">
+            {!blastSession && <span className="table-search-scope">{t('Search scope')} · {searchSet.map(sourceLabel).join(', ') || t('All sources')}</span>}
+            <details name="table-filters" className="search-table-filter-dropdown">
               <summary>
-                <span>{t("Data source")}</span>
-                <small>{selectedSources.length === 0 ? 'All' : `${selectedSources.length} selected`}</small>
+                <span>{t("Result source")}</span>
+                <small>{selectedSources.map(sourceLabel).join(', ') || t('All')}</small>
               </summary>
               <div className="search-table-filter-popover">
               <div className="search-table-source-row">
@@ -772,14 +825,14 @@ export function SearchResultsPage({
                       key={value}
                       type="button"
                       disabled={disabled}
+                      aria-pressed={active}
                       className={`search-table-chip ${active ? 'on' : ''}`}
                       onClick={() => setSelectedSources((current) => (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]))}
                       title={disabled
-                        ? `Not in the current search set (${searchSet.map(sourceLabel).join(', ')})`
+                        ? `${t('Outside search scope')} (${searchSet.map(sourceLabel).join(', ')})`
                         : active ? `Remove ${label}` : `Filter by ${label}`}
                     >
                       {label}
-                      <small>{value === 'trembl' ? 'unreviewed' : 'reviewed'}</small>
                     </button>
                   )
                 })}
@@ -790,8 +843,7 @@ export function SearchResultsPage({
                 // the user set on a different control.
                 <p className="search-table-filter-conflict">
                   <span>
-                    Data source filter ({sourcesOutsideSearchSet.map(sourceLabel).join(', ')}) is outside the
-                    current search set ({searchSet.map(sourceLabel).join(', ')}) — no rows can match.
+                    {t('Outside search scope')} · {sourcesOutsideSearchSet.map(sourceLabel).join(', ')}
                   </span>
                   <button
                     type="button"
@@ -804,55 +856,67 @@ export function SearchResultsPage({
               </div>
             </details>
 
-            <details className="search-table-filter-dropdown">
+            <details name="table-filters" className="search-table-filter-dropdown" onToggle={(event) => {
+              setOrganismsOpen(event.currentTarget.open)
+              if (!event.currentTarget.open) setOrganismError(false)
+            }}>
               <summary>
                 <span>{t("Organism")}</span>
-                <small>{selectedOrganisms.length === 0 ? 'All' : `${selectedOrganisms.length} selected`}</small>
+                <small>{selectedOrganisms.length ? lang === 'zh' ? `已选 ${selectedOrganisms.length} 项` : `${selectedOrganisms.length} selected` : t('All')}</small>
               </summary>
               <div className="search-table-filter-popover">
               <div className="search-table-org-search">
                 <Search size={13} />
-                <input value={organismQuery} onChange={(event) => setOrganismQuery(event.target.value)} placeholder={t("Search organisms…")} />
+                <input aria-label={t("Search organisms…")} value={organismQuery} onChange={(event) => setOrganismQuery(event.target.value)} placeholder={t("Search organisms…")} />
                 {organismQuery && (
                   <button type="button" onClick={() => setOrganismQuery('')} title={t("Clear organism search")}>
                     <X size={12} />
                   </button>
                 )}
               </div>
+              {organismsOpen && needOrganisms && <div className="search-table-org-status" role="status">
+                {organismError ? t('Showing available counts. Reopen to retry.') : t('Loading organism counts…')}
+              </div>}
               <div className="search-table-org-list">
                 {visibleOrganisms.length > 0 ? (
-                  visibleOrganisms.map(([organism, count]) => {
+                  visibleOrganisms.slice(0, organismLimit).map(([organism, count]) => {
                     const checked = selectedOrganisms.includes(organism)
                     return (
-                      <button key={organism} type="button" className={`search-table-org-item ${checked ? 'is-checked' : ''}`} onClick={() => toggleOrganism(organism)} title={checked ? `Remove ${organism}` : `Filter by ${organism}`}>
+                      <button key={organism} type="button" aria-pressed={checked} className={`search-table-org-item ${checked ? 'is-checked' : ''}`} onClick={() => toggleOrganism(organism)} title={checked ? `Remove ${organism}` : `Filter by ${organism}`}>
                         <span className={`search-table-check ${checked ? 'checked' : ''}`}>{checked && <Check size={11} />}</span>
-                        <span className="search-table-org-name">{organismLabel(organism, lang)}</span>
-                        <span className="search-table-org-count">{count}</span>
+                        <span className="search-table-org-name">{organism === UNKNOWN_ORGANISM_LABEL ? t(organism) : organismLabel(organism, lang)}</span>
+                        <span className="search-table-org-count">{count ?? '—'}</span>
                       </button>
                     )
                   })
                 ) : (
-                  <div className="search-table-filter-empty">No organisms in the current results.</div>
+                  !needOrganisms && !error && <div className="search-table-filter-empty">{t('No matching organisms.')}</div>
+                )}
+                {visibleOrganisms.length > organismLimit && (
+                  <button type="button" className="search-table-chip" onClick={() => setOrganismLimit((n) => n + RESULT_PAGE)}>
+                    {t('Show more organisms')} ({visibleOrganisms.length - organismLimit})
+                  </button>
                 )}
               </div>
               </div>
             </details>
 
-            <details className="search-table-filter-dropdown search-table-ec-group">
+            <details name="table-filters" className="search-table-filter-dropdown search-table-ec-group">
               <summary>
                 <span>{t("EC number")}</span>
-                <small>{ecFilter.prefixes.length === 0 ? 'Any' : ecFilter.prefixes.join(', ')}</small>
+                <small>{ecFilter.invalid ? t('Invalid EC number') : ecFilter.prefixes.length === 0 ? t('All') : ecFilter.prefixes.map((parts) => parts.join('.')).join(', ')}</small>
               </summary>
               <div className="search-table-filter-popover">
               <input
                 className={`search-table-ec-input ${ecFilter.invalid ? 'invalid' : ''}`}
+                aria-invalid={!!ecFilter.invalid}
                 value={ecText}
                 onChange={(event) => setEcText(event.target.value)}
                 placeholder={t("e.g. 4.2.3, 1.14.13.100")}
                 aria-label={t("EC number prefix filter")}
               />
-              <p className="search-table-ec-hint">Enter one or more 4-part EC numbers. Fill digits left to right; empty trailing positions do not filter.</p>
-              {ecFilter.invalid && <p className="search-table-ec-error">“{ecFilter.invalid}” is not a valid EC prefix (digits and dots only, up to 4 digits).</p>}
+              <p className="search-table-ec-hint">{t('Enter an EC number or prefix, such as 4.2.3. Separate multiple values with commas.')}</p>
+              {ecFilter.invalid && <p className="search-table-ec-error" role="alert">“{ecFilter.invalid}” · {t('Use one to four groups of digits separated by dots. EC filtering is paused.')}</p>}
               </div>
             </details>
 
@@ -895,7 +959,7 @@ export function SearchResultsPage({
                   <div className="search-table-summary-query">
                     <span>{t("BLAST hits")}</span>
                   </div>
-                  <div className="search-table-result-count">
+                  <div className="search-table-result-count" role="status">
                     {blastLoading && blastRows === null ? (
                       <>
                         <Loader2 size={14} className="spin" />
@@ -950,7 +1014,7 @@ export function SearchResultsPage({
                   <Search size={26} />
                 </div>
                 <h2>{t("Search the enzyme library")}</h2>
-                <p>Type a compound name, enzyme name, UniProt entry or EC number above and press Enter to list the matching enzymes as table cards.</p>
+                <p>{t('Enter a compound name, enzyme name, UniProt accession or EC number and press Enter.')}</p>
               </div>
             ) : (
               <>
@@ -959,30 +1023,21 @@ export function SearchResultsPage({
                     <span>{t("Results for")}</span>
                     <strong>“{activeQuery}”</strong>
                   </div>
-                  <div className="search-table-result-count">
-                    {loading && (
+                  <div className="search-table-result-count" role="status">
+                    {loading ? (
+                      <><Loader2 size={14} className="spin" />{t('Searching the library…')}</>
+                    ) : payload && (
                       <>
-                        <Loader2 size={14} className="spin" />
-                        Searching…
+                        {payload.total > shownCount && t('Loaded')}
+                        <strong>{shownCount}</strong>
+                        {payload.total > shownCount ? ` / ${payload.total}` : ''} {lang === 'zh' ? '条酶记录' : shownCount === 1 ? 'enzyme result' : 'enzyme results'}
                       </>
                     )}
-                    {/* `total` is the server's true hit count (COUNT(*) OVER (), i.e.
-                        computed before LIMIT) — NOT the number of rows on this page.
-                        Saying "2000 of 55712" is the honest reading: the page is
-                        showing a slice of that many matches.
-                        The `of` clause compares against `total` (same dimension),
-                        never against a client-side filtered count. */}
-                    <strong>{shownCount}</strong>
-                    {payload && payload.total > shownCount ? ` of ${payload.total}` : ''} enzyme
-                    result{shownCount === 1 ? '' : 's'}
                   </div>
                 </div>
 
-                {loading && !payload && (
-                  <div className="search-table-feedback">
-                    <Loader2 size={18} className="spin" />
-                    Searching the enzyme library…
-                  </div>
+                {!loading && payload && payload.total > shownCount && (
+                  <p className="search-table-limit-note">{t('Only the first matches are loaded. Use filters to search all matches.')}</p>
                 )}
 
                 {error && !loading && (
@@ -1002,13 +1057,15 @@ export function SearchResultsPage({
                       // actionable thing and offer the undo.
                       <>
                         <h3>{t("No enzymes match the current filters")}</h3>
-                        <p>{t("Try removing a filter.")}</p>
+                        <p>{sourcesOutsideSearchSet.length
+                          ? `${t('Outside search scope')} · ${sourcesOutsideSearchSet.map(sourceLabel).join(', ')}`
+                          : t('Try removing a filter.')}</p>
                         <button type="button" onClick={resetFilters}>{t("Reset filters")}</button>
                       </>
                     ) : (
                       <>
                         <h3>{t("No matching enzymes")}</h3>
-                        <p>Nothing in the database matches “{activeQuery}”. Try a compound name, enzyme name, UniProt entry or EC number.</p>
+                        <p>“{activeQuery}” · {t('Try a different name, UniProt accession or EC number.')}</p>
                       </>
                     )}
                   </div>

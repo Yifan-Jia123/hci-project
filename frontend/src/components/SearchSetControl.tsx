@@ -78,7 +78,14 @@ export function SearchSetControl({
 
   const pick = (next: string[]) => {
     // 原生 <details>（与页面上其它筛选下拉一致），选完手动收起。
-    if (detailsRef.current) detailsRef.current.open = false
+    if (detailsRef.current) {
+      detailsRef.current.open = false
+      const tools = detailsRef.current.closest<HTMLDetailsElement>('.global-nav-menu')
+      if (tools) {
+        tools.open = false
+        tools.querySelector('summary')?.focus()
+      }
+    }
     if (next[0] !== current || next.length !== value.length) onChange(next)
   }
 
@@ -92,7 +99,7 @@ export function SearchSetControl({
         }
       >
         <Layers size={13} />
-        <span>{t("Search set")}</span>
+        <span>{t("Search scope")}</span>
         <small className="search-set-current">
           {currentLabel}
           {currentCount ? ` (${currentCount.toLocaleString()})` : ''}
@@ -100,7 +107,7 @@ export function SearchSetControl({
       </summary>
 
       <div className="search-table-filter-popover search-set-popover">
-        <p className="search-set-title">{t("Search set")}</p>
+        <p className="search-set-title">{t("Search scope")}</p>
         <p className="search-set-hint">{t("Limits where every search looks. Downloads are not affected.")}</p>
         <div className="search-set-row">
           {choices.map((choice) => {

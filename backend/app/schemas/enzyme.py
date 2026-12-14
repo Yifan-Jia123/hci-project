@@ -43,6 +43,8 @@ class TableEnzymeCard(CamelModel):
     gene_name: Optional[str] = None
     ec_numbers: List[str] = []
     source_types: List[str] = []
+    review_status: Optional[str] = None
+    evidence_count: int = 0
     reaction_count: int = 0
     deep_solnet_score: Optional[float] = None
     membrane: Optional[str] = None

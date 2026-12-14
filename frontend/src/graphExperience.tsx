@@ -270,7 +270,7 @@ function EnzymeScoreChip({ score, membrane }: { score?: number | null; membrane?
       className="enzyme-card-score-chip"
       title={t("DeepSolNet model reference score — not a solubility label")}
     >
-      DeepSolNet Score {score.toFixed(3)}{isMembrane ? ' · membrane' : ''}
+      {t('DeepSolNet prediction score')} {score.toFixed(3)}{isMembrane ? ' · membrane' : ''}
     </span>
   )
 }
@@ -629,7 +629,13 @@ export function CompoundGraphHome({
    *  The aside stays mounted and is moved out with transform + visibility rather
    *  than display:none — the latter cannot be transitioned, and unmounting would
    *  drop the filter-menu open/closed state. */
-  const [filtersOpen, setFiltersOpen] = useState(true)
+  const [filtersOpen, setFiltersOpen] = useState(() => !window.matchMedia('(max-width: 760px)').matches)
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 760px)')
+    const sync = () => setFiltersOpen(!narrow.matches)
+    narrow.addEventListener('change', sync)
+    return () => narrow.removeEventListener('change', sync)
+  }, [])
   /** The composer unmounts every time it collapses (after a run, or by hand via
    *  the launcher), so its slot text has to live up here — otherwise backing out
    *  of a result reopens the composer blank and the chain just described is gone.
@@ -757,7 +763,7 @@ export function CompoundGraphHome({
   const [sourceTypesFromApi, setSourceTypesFromApi] = useState<string[]>([])
   const [speciesMenuOpen, setSpeciesMenuOpen] = useState(false)
   const [speciesQuery, setSpeciesQuery] = useState('')
-  /** 侧栏「Solubility score」旁边那个问号的说明卡。它要能点空白处/按 Esc 关掉 ——
+  /** 侧栏预测分数旁边那个问号的说明卡。它要能点空白处/按 Esc 关掉 ——
    *  同组的 `.home-filter-menu` 只能靠再点一次按钮关，弹一个盖住滑块的卡片不能那样。 */
   const [scoreHelpOpen, setScoreHelpOpen] = useState(false)
   const scoreHelpRef = useRef<HTMLDivElement | null>(null)
@@ -955,6 +961,16 @@ export function CompoundGraphHome({
   // A pathway session pins the map to its union graph: browsing must not expand
   // neighbourhoods into it (drag-to-edge is gated on scopeActive at :522).
   const scopeActive = Boolean(scopeSearch || blastScope || pathwaySession)
+  const enzymeReactionRecordCount = useMemo(() => {
+    if (!graph || (!scopeSearch && !blastScope)) return 0
+    // A reversible reaction can occur in multiple pairs. Each edge ID counts once.
+    const ids = new Set(graph.edges.map((edge) => edge.edgeId))
+    graph.edgeGroups.forEach((group) => {
+      group.edgeIds.forEach((id) => ids.add(id))
+      group.items?.forEach((item) => ids.add(item.edgeId))
+    })
+    return ids.size
+  }, [graph, scopeSearch, blastScope])
   /** True while the in-map single-route detail sub-view is open. Gates every
    *  pathway-mode floating panel (composer/launcher/连星/results list) off. */
   const detailOpen = pathwayDetail !== null
@@ -2199,6 +2215,7 @@ export function CompoundGraphHome({
       return
     }
     setSearchMode('enzyme')
+    setSearchValue(mapSearch.query)
     void runMapEnzymeSearch(mapSearch.query)
   }, [mapSearch, mapSearchNonce, loading, mapExpanding, graph])
 
@@ -2567,6 +2584,7 @@ export function CompoundGraphHome({
             {searchMode === 'enzyme' && (
               <>
                 <input
+                  aria-label={t("Search the enzyme library")}
                   value={searchValue}
                   onFocus={() => setSearchFocused(true)}
                   onBlur={(event) => {
@@ -2665,6 +2683,9 @@ export function CompoundGraphHome({
             )}
           </div>
 
+          {searchSet.length > 0 && (
+            <div className="home-search-scope">{t('Search scope')} · {searchSet.map(sourceLabel).join(', ')}</div>
+          )}
           <div className="home-filter-group">
             <button className={`home-filter-select ${speciesMenuOpen ? 'is-open' : ''}`} type="button" onClick={() => setSpeciesMenuOpen((open) => !open)} aria-expanded={speciesMenuOpen}>
               <span className="home-filter-select-label">{t("Organism")}</span>
@@ -2727,12 +2748,12 @@ export function CompoundGraphHome({
               搜索集生效但图上一个来源都没有时会走到这里。 */}
           {sourceFilterOptions.length > 0 && (
           <div className="home-filter-group">
-            <p className="home-filter-label">{t("Data source")} <TermHelp term="Swiss-Prot / TrEMBL" /></p>
+            <p className="home-filter-label">{t("Result source")} <TermHelp term="Swiss-Prot / TrEMBL" /></p>
             <div className="home-chip-row home-source-chips">
               {sourceFilterOptions.map((key) => {
                 const checked = activeFilters.sourceTypes.includes(key)
                 return (
-                  <button key={key} type="button" className={`home-chip ${checked ? 'on' : ''}`} onClick={() => toggleSourceFilter(key)} title={checked ? `Remove ${sourceLabel(key)}` : `Filter by ${sourceLabel(key)}`}>
+                  <button key={key} type="button" aria-pressed={checked} className={`home-chip ${checked ? 'on' : ''}`} onClick={() => toggleSourceFilter(key)} title={checked ? `Remove ${sourceLabel(key)}` : `Filter by ${sourceLabel(key)}`}>
                     {sourceLabel(key)}
                   </button>
                 )
@@ -2741,35 +2762,25 @@ export function CompoundGraphHome({
           </div>
           )}
 
-          {/* 两个 chip 是**平级**的两档；分数滑块挂在「非膜蛋白」下级，只约束它。
-              「非膜蛋白」含 'unannotated'（图上约两成）—— 严格只算 'non-membrane'
-              的话图上只剩 4% 的边，滑块等于空转。
-              全库 95,869 个酶都有分，所以滑块这组不需要「有没有数据」的守卫。
-
-              分组标题 2026-10-01 从 "Membrane" 改成 "Solubility score"（用户要求），
-              所以「标题叫分数、底下却是膜 chip」不是写错了：膜是**豁免**分数阈值的那一档,
-              两者本来就绑在一起。旁边的问号卡片负责把这层关系对用户讲清楚。
-              滑块自己的标签仍是 DeepSolNet Score, 没跟着改。 */}
+          {/* The score filter also covers unannotated entries. Keep both states explicit. */}
           <div className="home-filter-group">
             <div className="home-filter-label-row" ref={scoreHelpRef}>
-              <p className="home-filter-label">{t("Solubility score")}</p>
+              <p className="home-filter-label">{t("DeepSolNet prediction score")}</p>
               <button
                 type="button"
                 className={`home-filter-help ${scoreHelpOpen ? 'is-open' : ''}`}
                 onClick={() => setScoreHelpOpen((open) => !open)}
                 aria-expanded={scoreHelpOpen}
-                aria-label={t("What is the solubility score?")}
-                title={t("What is the solubility score?")}
+                aria-label={t("What is the predicted solubility score?")}
+                title={t("What is the predicted solubility score?")}
               >
                 <CircleHelp size={13} />
               </button>
               {scoreHelpOpen && (
                 <div className="home-filter-help-card" role="note">
-                  <p className="home-filter-help-title">{t("Solubility score")}</p>
+                  <p className="home-filter-help-title">{t("DeepSolNet prediction score")}</p>
                   <p className="home-filter-help-body">
-                    Computed by the open-source tool DeepSolNet with its original weights.
-                    It is a model reference score, not a strict probability that an enzyme
-                    is soluble.
+                    {t('DeepSolNet predicts solubility on a scale of 0 to 1. Use experimental evidence to assess actual solubility.')}
                   </p>
                 </div>
               )}
@@ -2779,7 +2790,7 @@ export function CompoundGraphHome({
                 type="button"
                 className={`home-chip ${activeFilters.showMembrane ? 'on' : ''}`}
                 onClick={() => toggleMembraneLayer('membrane')}
-                title={activeFilters.showMembrane ? 'Hide membrane proteins' : 'Show membrane proteins'}
+                aria-pressed={activeFilters.showMembrane}
               >
                 {activeFilters.showMembrane ? <Check size={11} /> : null}
                 {t("Membrane")}
@@ -2792,18 +2803,18 @@ export function CompoundGraphHome({
                   type="button"
                   className={`home-chip ${activeFilters.showNonMembrane ? 'on' : ''}`}
                   onClick={() => toggleMembraneLayer('nonMembrane')}
-                  title={activeFilters.showNonMembrane ? 'Hide non-membrane proteins' : 'Show non-membrane proteins'}
+                  aria-pressed={activeFilters.showNonMembrane}
                 >
                   {activeFilters.showNonMembrane ? <Check size={11} /> : null}
-                  {t("Non-membrane")}
+                  {t("Non-membrane or unannotated")}
                 </button>
 
                 <div className={`home-filter-subgroup ${activeFilters.showNonMembrane ? '' : 'is-disabled'}`}>
                   <p
                     className="home-filter-label"
-                    title="DeepSolNet model reference score — not a solubility or expression label"
+                    title={t('DeepSolNet model reference score — not a solubility label')}
                   >
-                    {t("DeepSolNet Score")}
+                    {t("Minimum score")}
                   </p>
                   <div className="control-slider-row">
                     <input
@@ -2816,14 +2827,14 @@ export function CompoundGraphHome({
                       value={activeFilters.minScore}
                       disabled={!activeFilters.showNonMembrane}
                       onChange={(event) => setMinScore(Number(event.target.value))}
-                      aria-label={t("Minimum DeepSolNet score for non-membrane proteins")}
+                      aria-label={t("Minimum prediction score for non-membrane or unannotated entries")}
                     />
                     <span className="control-value">{activeFilters.minScore.toFixed(2)}</span>
                   </div>
                   <p className="home-filter-hint">
                     {activeFilters.minScore > 0
-                      ? `${t('Hides non-membrane below')} ${activeFilters.minScore.toFixed(2)}. ${t('Membrane proteins exempt.')}`
-                      : t('Non-membrane only. Membrane proteins exempt.')}
+                      ? `${t('Hide scores below')} ${activeFilters.minScore.toFixed(2)}. ${t('Membrane proteins exempt.')}`
+                      : t('Membrane proteins exempt.')}
                   </p>
                 </div>
               </div>
@@ -2889,11 +2900,11 @@ export function CompoundGraphHome({
         <button
           className={`home-sidebar-reopen ${filtersOpen ? 'is-hidden' : ''}`}
           type="button"
-          onClick={() => setFiltersOpen(true)}
+          onClick={() => { setFiltersOpen(true); setGuideOpen(false); setOverviewOpen(false) }}
           aria-label={t("Show filters")}
           title={t("Show filters")}
         >
-          <ChevronRight size={14} />
+          <ChevronRight size={14} /><span className="home-sidebar-label">{t('Filters')}</span>
           {anyFilterActive && <span className="home-sidebar-reopen-dot" aria-hidden="true" />}
         </button>
 
@@ -2929,7 +2940,7 @@ export function CompoundGraphHome({
           <button className="atlas-tool" aria-expanded={guideOpen} onClick={() => { dismissIntro(); setOverviewOpen(false); setGuideOpen(!guideOpen) }}>
             {zh ? '图例与操作' : 'Graph guide'}
           </button>
-          {intro && !guideOpen && !selectedPair && !selectedNode && (
+          {intro && !scopeActive && !guideOpen && !selectedPair && !selectedNode && (
             <div className="atlas-intro">
               {zh ? '点圆点查看化合物，点连线查看酶，再点「详情」打开记录。' : 'Select a dot for a compound, then a line and Details for an enzyme.'}
               <button className="atlas-tool" onClick={dismissIntro}>{zh ? '知道了' : 'Got it'}</button>
@@ -3603,7 +3614,7 @@ export function CompoundGraphHome({
           通路结果、检索范围、BLAST 命中 —— 那几种状态才渲染。
         */}
         {(detailOpen && pathwayDetail) || pathwaySession || scopeSearch || blastScope ? (
-          <div className="map-footer-stats home-map-stats">
+          <div className="map-footer-stats home-map-stats" role="status">
             {detailOpen && pathwayDetail ? (
               <>
                 <span className="home-stats-scope">Pathway detail · “{pathwaySession?.query}”</span>
@@ -3625,13 +3636,13 @@ export function CompoundGraphHome({
                     : ` · ${t('Map candidates')}: ${scopeSearch.total} · ${t('Representative enzymes')}: ${scopeSearch.shown}`}
                 </span>
                 <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
-                <span>{t('Enzyme edges in scope')}: {graph?.edges.length ?? 0}</span>
+                <span title={t('Each enzyme-reaction ID is counted once, including grouped edges.')}>{t('Enzyme-reaction records in scope')}: {enzymeReactionRecordCount}</span>
               </>
             ) : (
               <>
                 <span className="home-stats-scope">Scope · BLASTp · {blastScope?.hits} hit{blastScope?.hits === 1 ? '' : 's'} · query {blastScope?.queryLength} aa</span>
                 <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
-                <span>{t('Enzyme edges in scope')}: {graph?.edges.length ?? 0}</span>
+                <span title={t('Each enzyme-reaction ID is counted once, including grouped edges.')}>{t('Enzyme-reaction records in scope')}: {enzymeReactionRecordCount}</span>
               </>
             )}
           </div>
@@ -3794,7 +3805,8 @@ function PathwaySearchComposer({
     })
   }
 
-  const handleKeyDown = (event: { key: string }) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'Enter') {
       if (suggestions.length > 0) {
         pickSuggestion(suggestions[0])
@@ -4002,8 +4014,9 @@ function normalizeSequence(raw: string | null | undefined): string {
   return (raw || '').replace(/\s+/g, '').toUpperCase()
 }
 
-export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, queueCount, onOpenDownloads, onOpenBlast, onOpenSearch, onOpenMap, onOpenPathwaySearch, onOpenMapScoped, searchSet, onSearchSetChange }: {
+export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQueue, isQueued, queueCount, onOpenDownloads, onOpenBlast, onOpenSearch, onOpenMap, onOpenPathwaySearch, onOpenMapScoped, searchSet, onSearchSetChange }: {
   enzymeId: string | null
+  showReferences?: boolean
   onBack: () => void
   onToggleQueue: (entry: string | Entity) => void
   isQueued: (id: string) => boolean
@@ -4043,11 +4056,15 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
     return () => { cancelled = true }
   }, [enzymeId])
 
-  /** A fresh record starts at the top, on its first module. */
+  /** Honor a direct link to evidence once the requested record is rendered. */
   useEffect(() => {
-    setActiveModule(ENZYME_MODULES[0].id)
-    scrollRef.current?.scrollTo({ top: 0 })
-  }, [enzymeId])
+    if (showReferences && detail?.enzymeId === enzymeId) {
+      scrollRef.current?.querySelector<HTMLElement>('#enzyme-module-references')?.scrollIntoView({ block: 'start' })
+    } else {
+      setActiveModule(ENZYME_MODULES[0].id)
+      scrollRef.current?.scrollTo({ top: 0 })
+    }
+  }, [enzymeId, detail, showReferences])
 
   /** Scroll spy: highlight the rail entry of the module the reader is looking
    *  at. Bound to the inner container because the window never scrolls here. */
@@ -4148,7 +4165,10 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
               <input
                 value={searchDraft}
                 onChange={(event) => setSearchDraft(event.target.value)}
-                onKeyDown={(event) => { if (event.key === 'Enter') onOpenSearch(searchDraft) }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                  if (event.key === 'Enter') onOpenSearch(searchDraft)
+                }}
                 placeholder={t('Search enzymes by name, UniProt, EC or gene…')}
                 aria-label={t("Search the enzyme library")}
               />
@@ -4239,11 +4259,11 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
                         <div><dt>{t("Species")}</dt><dd>{detail.organismName || 'n/a'}</dd></div>
                         <div><dt>UniProt</dt><dd>{detail.uniprotId || 'n/a'}</dd></div>
                         <div><dt>{t("Data source")}</dt><dd>{detail.sourceType ? sourceLabel(detail.sourceType) : 'n/a'}</dd></div>
-                        <div><dt>{t("Enzyme review")}</dt><dd>{detail.reviewStatus || 'n/a'}</dd></div>
+                        <div><dt>{t("Enzyme review")}</dt><dd>{detail.reviewStatus ? t(detail.reviewStatus) : 'n/a'}</dd></div>
                         <div><dt>{t("Gene name")}</dt><dd>{detail.gene?.geneName || 'n/a'}</dd></div>
                         <div><dt>{t("Length")}</dt><dd>{sequenceLength ? `${sequenceLength} aa` : 'n/a'}</dd></div>
                         <div><dt>{t('Mass (Da)')}</dt><dd>{detail.mass ? Math.round(detail.mass).toLocaleString() : 'n/a'}</dd></div>
-                        <div><dt>{t("DeepSolNet Score")}</dt><dd>{detail.deepSolnetScore != null ? detail.deepSolnetScore.toFixed(3) : 'n/a'}</dd></div>
+                        <div><dt>{t("DeepSolNet prediction score")}</dt><dd>{detail.deepSolnetScore != null ? detail.deepSolnetScore.toFixed(3) : 'n/a'}</dd></div>
                         <div><dt>{t("Membrane")}</dt><dd>{t(membraneLabel(detail.membrane))}</dd></div>
                       </dl>
                     </div>
@@ -4271,7 +4291,7 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
                               <div title="The reaction's own source. Reactions are shared between enzymes, so this is always Swiss-Prot even when the enzyme above is TrEMBL.">
                                 <span>{t("Reaction source")}</span><strong>{reaction.sourceType}</strong>
                               </div>
-                              <div><span>{t("Reaction review")}</span><strong>{reaction.reviewStatus}</strong></div>
+                              <div><span>{t("Reaction review")}</span><strong>{t(reaction.reviewStatus)}</strong></div>
                             </div>
                             <div className="reaction-compounds">
                               <div><span>{t("Substrates")}</span><div className="tag-row compact">{reaction.substrates.map((compound) => <CompoundTag key={compound.compoundId} compound={compound} />)}</div></div>
@@ -4331,7 +4351,7 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
                             {/* 变体自己的分。全库只有 30 条真变体有 —— 其余是 null，不渲染。
                                 canonical 块上不重复显示，那里的分就是酶级那个。 */}
                             {isoform.deepSolnetScore != null && (
-                              <span className="enzyme-sequence-badge" title={t("DeepSolNet model reference score — not a solubility label")}>DeepSolNet Score {isoform.deepSolnetScore.toFixed(3)}</span>
+                              <span className="enzyme-sequence-badge" title={t("DeepSolNet model reference score — not a solubility label")}>{t('DeepSolNet prediction score')} {isoform.deepSolnetScore.toFixed(3)}</span>
                             )}
                             {isoform.isoformLength != null && <span className="enzyme-sequence-badge">{isoform.isoformLength} aa</span>}
                             {isoform.isoformMass && <span className="enzyme-sequence-badge">{Number(parseMass(isoform.isoformMass) || 0).toLocaleString()} Da</span>}
@@ -4401,7 +4421,7 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
 
                   {/* 6. 参考文献 */}
                   <section className="enzyme-module" data-module="references" id="enzyme-module-references">
-                    <div className="section-title-row"><h3>{t("References")}</h3></div>
+                    <div className="section-title-row"><h3>{t("References")} ({detail.evidence.length})</h3></div>
                     <div className="detail-reference-list">
                       {detail.evidence.length > 0 ? detail.evidence.map((item, index) => {
                         const citation = [item.journal, item.volume, item.pages, item.publicationYear].filter(Boolean).join(' · ')
@@ -4424,7 +4444,7 @@ export function EnzymeDetailView({ enzymeId, onBack, onToggleQueue, isQueued, qu
                               <div className="enzyme-reference-tags">
                                 {item.referenceType && <span className="enzyme-reference-tag">{item.referenceType}</span>}
                                 {item.positions && <span className="enzyme-reference-tag is-position">{item.positions}</span>}
-                                {item.reviewStatus && <span className="enzyme-reference-tag is-review">{item.reviewStatus}</span>}
+                                {item.reviewStatus && <span className="enzyme-reference-tag is-review">{t(item.reviewStatus)}</span>}
                               </div>
                             </div>
                             <div className="reference-links">
@@ -6308,7 +6328,7 @@ function PathwayEnzymePickerDrawer({
                               {enzyme.sourceType ? <span className="pw-drawer-candidate-src">{enzyme.sourceType}</span> : null}
                               {enzyme.deepSolnetScore != null ? (
                                 <span className="pw-drawer-candidate-src" title={t("DeepSolNet model reference score — not a solubility label")}>
-                                  DeepSolNet Score {enzyme.deepSolnetScore.toFixed(3)}{enzyme.membrane === MEMBRANE_VALUE ? ' · membrane' : ''}
+                                  {t('DeepSolNet prediction score')} {enzyme.deepSolnetScore.toFixed(3)}{enzyme.membrane === MEMBRANE_VALUE ? ` · ${t('Membrane')}` : ''}
                                 </span>
                               ) : null}
                             </span>
@@ -6477,7 +6497,7 @@ function MergedEnzymeDrawer({
                         <span className="pw-drawer-candidate-src">{sourceLabel(edge.sourceType)}</span>
                         {edge.card?.deepSolnetScore != null ? (
                           <span className="pw-drawer-candidate-src" title={t("DeepSolNet model reference score — not a solubility label")}>
-                            DeepSolNet Score {edge.card.deepSolnetScore.toFixed(3)}{edge.card.membrane === MEMBRANE_VALUE ? ' · membrane' : ''}
+                            {t('DeepSolNet prediction score')} {edge.card.deepSolnetScore.toFixed(3)}{edge.card.membrane === MEMBRANE_VALUE ? ` · ${t('Membrane')}` : ''}
                           </span>
                         ) : null}
                       </span>

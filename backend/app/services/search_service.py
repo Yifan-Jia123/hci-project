@@ -2,11 +2,12 @@
 Entry search service: multi-field weighted UNION search with AND/OR/NOT support.
 """
 
+from collections import Counter
 import hashlib
 import re
 from typing import List, NamedTuple, Optional, Tuple, Dict
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text, select
+from sqlalchemy import text, select, func
 from sqlalchemy.sql import text as sa_text
 from sqlalchemy.exc import ProgrammingError, OperationalError
 
@@ -214,34 +215,54 @@ async def search_enzyme_table(
     后者在 App 里跨页保持且 BLAST / 图谱也认它。看混了就会重演
     「调用时省掉实参 -> 谓词退化为空串」那次事故(见下)。
     """
-    if not input_type or input_type == "auto":
-        detected = detect_input_type(q)
-        if detected:
-            input_type = detected
-
-    clauses = parse_query(q)
-    if not clauses:
-        return [], 0
-
     scope = ScopeFilters(
         source_types=source_types,
         display_source_types=display_source_types,
         organism_names=display_organism_names,
         ec_prefixes=display_ec_prefixes,
     )
-
-    if len(clauses) == 1 and len(clauses[0].conditions) == 1:
-        cond = clauses[0].conditions[0]
-        scored = await _search_single(cond, input_type, limit, 0, db, scope, with_total=True)
-    else:
-        scored = await _search_multi(clauses, input_type, limit, 0, db, scope)
-
+    scored = await _table_matches(db, q, input_type, scope, limit)
     enzyme_ids = [eid for eid, _ in scored.rows]
     if not enzyme_ids:
         return [], scored.total
 
     cards = await _aggregate_table_cards(db, enzyme_ids)
     return cards, scored.total
+
+
+async def _table_matches(db: AsyncSession, q: str, input_type: Optional[str],
+                         scope: "ScopeFilters", limit: Optional[int]) -> "ScoredEnzymes":
+    if not input_type or input_type == "auto":
+        input_type = detect_input_type(q) or input_type
+    clauses = parse_query(q)
+    if not clauses:
+        return ScoredEnzymes([], 0)
+    if len(clauses) == 1 and len(clauses[0].conditions) == 1:
+        return await _search_single(clauses[0].conditions[0], input_type, limit, 0, db,
+                                    scope, with_total=limit is not None)
+    return await _search_multi(clauses, input_type, limit, 0, db, scope)
+
+
+async def table_organism_counts(
+    db: AsyncSession, q: str, input_type: Optional[str], source_types: Optional[List[str]],
+    display_source_types: Optional[List[str]], display_ec_prefixes: List[List[str]],
+) -> Dict[str, int]:
+    """Count each matched enzyme once before paging, ignoring only the organism filter."""
+    scope = ScopeFilters(source_types=source_types, display_source_types=display_source_types,
+                         ec_prefixes=display_ec_prefixes)
+    matches = await _table_matches(db, q, input_type, scope, limit=None)
+    counts = Counter()
+    # Fetch only grouped names, never the sequences, evidence or reaction cards.
+    for start in range(0, len(matches.rows), 5000):
+        ids = [eid for eid, _ in matches.rows[start:start + 5000]]
+        rows = await db.execute(
+            select(Enzyme.organism_name, func.count())
+            .where(Enzyme.enzyme_id.in_(ids))
+            .group_by(Enzyme.organism_name)
+        )
+        for name, count in rows:
+            counts[name or UNKNOWN_ORGANISM_SENTINEL] += count
+    return dict(counts)
 
 
 async def search_enzyme_table_by_ids(
@@ -341,6 +362,8 @@ async def _aggregate_table_cards(
             gene_name=gene_names.get(eid),
             ec_numbers=sorted(ec_by_enzyme[eid], key=_ec_sort_key),
             source_types=sorted(source_by_enzyme[eid]),
+            review_status=_enum_value(enz.review_status) if enz.review_status else None,
+            evidence_count=len(enz.evidences),
             reaction_count=len(reaction_by_enzyme[eid]),
             deep_solnet_score=score,
             membrane=membrane,
@@ -506,7 +529,7 @@ def _scope_filter_sql(scope: ScopeFilters, left: str = "enzyme_id") -> Tuple[str
 def _scoped_query(
     aggregated_sql: str,
     scope_cond: str,
-    limit: int,
+    limit: Optional[int],
     offset: int,
     with_total: bool = False,
 ) -> str:
@@ -523,6 +546,10 @@ def _scoped_query(
     ``with_total=False`` 时 SQL 与改造前**逐字相同** —— ``/search/entries`` 走的就是
     这条路径, 它的分页语义要保持不变。
     """
+    if limit is None:
+        # Facets need every ID, and do not need relevance ordering or a window count.
+        return (f"SELECT enzyme_id, score FROM ({aggregated_sql}) scoped WHERE {scope_cond}"
+                if scope_cond else aggregated_sql)
     if not scope_cond and not with_total:
         return f"{aggregated_sql} ORDER BY score DESC LIMIT {limit} OFFSET {offset}"
     columns = "enzyme_id, score, COUNT(*) OVER () AS total" if with_total else "enzyme_id, score"
@@ -537,7 +564,7 @@ def _scoped_query(
 async def _search_single(
     cond: SearchCondition,
     input_type: Optional[str],
-    limit: int,
+    limit: Optional[int],
     offset: int,
     db: AsyncSession,
     scope: Optional[ScopeFilters] = None,
@@ -638,7 +665,7 @@ async def _scored(
 async def _search_single_index(
     cond: SearchCondition,
     input_type: Optional[str],
-    limit: int,
+    limit: Optional[int],
     offset: int,
     db: AsyncSession,
     value: str,
@@ -748,7 +775,7 @@ async def _search_single_index(
 async def _search_single_legacy(
     cond: SearchCondition,
     input_type: Optional[str],
-    limit: int,
+    limit: Optional[int],
     offset: int,
     db: AsyncSession,
     value: str,
@@ -859,7 +886,7 @@ async def _search_index_ready(db: AsyncSession) -> bool:
 async def _search_multi(
     clauses: List[SearchClause],
     input_type: Optional[str],
-    limit: int,
+    limit: Optional[int],
     offset: int,
     db: AsyncSession,
     scope: Optional[ScopeFilters] = None,
@@ -908,6 +935,8 @@ async def _search_multi(
                 if score > merged.get(eid, -1):
                     merged[eid] = score
 
+    if limit is None:
+        return ScoredEnzymes(list(merged.items()), len(merged))
     ordered = sorted(merged.items(), key=lambda item: (-item[1], item[0]))
     return ScoredEnzymes(ordered[offset:offset + limit], len(merged))
 

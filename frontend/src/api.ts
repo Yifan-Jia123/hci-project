@@ -716,6 +716,8 @@ export type TableEnzymeRow = {
   geneName?: string | null
   ecNumbers: string[]
   sourceTypes: string[]
+  reviewStatus?: string | null
+  evidenceCount?: number
   reactionCount: number
   deepSolnetScore?: number | null
   membrane?: string | null
@@ -766,6 +768,16 @@ export async function searchTableEnzymes({
   setList(params, 'display_organism_names', filterOrganismNames)
   setList(params, 'display_ec_prefixes', filterEcPrefixes)
   return request<TableEnzymePayload>(`/search/table?${params.toString()}`, { signal })
+}
+
+export function loadTableOrganisms(
+  q: string, searchSet: string[], sources: string[], prefixes: string[], signal: AbortSignal,
+) {
+  const params = new URLSearchParams({ q })
+  setSourceTypes(params, searchSet)
+  setList(params, 'display_source_types', sources)
+  setList(params, 'display_ec_prefixes', prefixes)
+  return request<Record<string, number>>('/search/table/organisms?' + params, { signal })
 }
 
 /** Rich aggregated rows for an explicit enzyme-id list (caller order preserved).

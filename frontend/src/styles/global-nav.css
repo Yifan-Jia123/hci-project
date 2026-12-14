@@ -406,13 +406,50 @@
 }
 
 @media (max-width: 760px) {
-  .global-nav-menu-popover { right: 0; left: auto; }
-}
-
-@media (max-width: 760px) {
   :root {
     --global-nav-h: 52px;
+    --graph-nav-h: 96px;
+    --graph-band-h: 0px;
   }
+
+  .global-nav-menu-popover {
+    position: fixed;
+    inset: var(--global-nav-h) 12px auto;
+    max-height: calc(100dvh - var(--global-nav-h) - 12px);
+    overflow-y: auto;
+  }
+
+  .global-nav .search-set-popover {
+    position: static;
+    width: 100%;
+  }
+
+  .app-shell .graph-top-nav.page-toolbar {
+    height: var(--graph-nav-h);
+    padding: 8px 12px;
+  }
+
+  .app-shell .page-toolbar .home-search-bar { margin: 0; }
+
+  .home-map-page .home-search-bar:not(.pathway-mode) {
+    grid-template-columns: auto minmax(0, 1fr) 44px;
+    grid-template-rows: 36px 42px;
+    height: 80px;
+  }
+
+  .home-map-page .home-search-bar input {
+    grid-area: 2 / 1 / 3 / 3;
+    background: #fff;
+    border-radius: 0 0 0 6px;
+  }
+
+  .home-map-page .home-search-submit { grid-area: 2 / 3; border-radius: 0 0 6px; }
+  .home-map-page .home-result-toggle { grid-area: 1 / 2 / 2 / 4; justify-self: end; }
+  .home-map-page .home-mode-toggle button,
+  .home-map-page .home-result-toggle button { min-height: 30px; padding: 0 7px; }
+  .enzyme-atlas-page .enzyme-atlas-body { top: var(--graph-nav-h); }
+  .enzyme-topnav-slot .enzyme-back-button { padding: 0 6px; }
+  .enzyme-topnav-slot .enzyme-back-button span { display: none; }
 
   .global-nav-tool {
     padding: 0 7px;
@@ -422,4 +459,15 @@
   .global-nav-divider {
     display: none;
   }
+}
+
+@media (max-width: 400px) {
+  .global-nav { gap: 3px; padding: 0 6px; }
+  .global-nav-brand { padding: 0 4px; }
+  .global-nav-lang svg { display: none; }
+  .home-map-page .enzyme-search-bar :is(.home-mode-toggle, .home-result-toggle) button {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  .global-nav-lang-option { padding: 6px; }
 }
