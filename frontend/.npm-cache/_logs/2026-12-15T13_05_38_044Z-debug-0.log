@@ -1,0 +1,313 @@
+0 verbose cli C:\Users\33849\scoop\apps\nodejs-lts\current\node.exe C:\Users\33849\scoop\apps\nodejs-lts\current\node_modules\npm\bin\npm-cli.js
+1 info using npm@11.13.0
+2 info using node@v24.16.0
+3 silly config load:file:C:\Users\33849\scoop\apps\nodejs-lts\24.16.0\node_modules\npm\npmrc
+4 silly config load:file:C:\Users\33849\cuikeyu\hci-project\frontend\.npmrc
+5 silly config load:file:C:\Users\33849\.npmrc
+6 silly config load:file:C:\Users\33849\scoop\persist\nodejs-lts\bin\etc\npmrc
+7 verbose title npm ci
+8 verbose argv "ci" "--cache" ".npm-cache"
+9 verbose logfile logs-max:10 dir:C:\Users\33849\cuikeyu\hci-project\frontend\.npm-cache\_logs\2026-12-15T13_05_38_044Z-
+10 verbose logfile C:\Users\33849\cuikeyu\hci-project\frontend\.npm-cache\_logs\2026-12-15T13_05_38_044Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+13 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+14 silly idealTree buildDeps
+15 silly reify moves {}
+16 silly audit bulk request {
+16 silly audit   '@emnapi/core': [ '1.11.1' ],
+16 silly audit   '@emnapi/runtime': [ '1.11.1' ],
+16 silly audit   '@emnapi/wasi-threads': [ '1.2.2' ],
+16 silly audit   '@napi-rs/wasm-runtime': [ '1.1.6' ],
+16 silly audit   '@oxc-project/types': [ '0.139.0' ],
+16 silly audit   '@rolldown/binding-android-arm64': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-darwin-arm64': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-darwin-x64': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-freebsd-x64': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-linux-arm-gnueabihf': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-linux-arm64-gnu': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-linux-arm64-musl': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-linux-ppc64-gnu': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-linux-s390x-gnu': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-linux-x64-gnu': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-linux-x64-musl': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-openharmony-arm64': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-wasm32-wasi': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-win32-arm64-msvc': [ '1.1.5' ],
+16 silly audit   '@rolldown/binding-win32-x64-msvc': [ '1.1.5' ],
+16 silly audit   '@rolldown/pluginutils': [ '1.0.1' ],
+16 silly audit   '@tybys/wasm-util': [ '0.10.3' ],
+16 silly audit   '@types/react': [ '19.2.17' ],
+16 silly audit   '@types/react-dom': [ '19.2.3' ],
+16 silly audit   '@typescript/typescript-aix-ppc64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-darwin-arm64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-darwin-x64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-freebsd-arm64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-freebsd-x64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-linux-arm': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-linux-arm64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-linux-loong64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-linux-mips64el': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-linux-ppc64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-linux-riscv64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-linux-s390x': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-linux-x64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-netbsd-arm64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-netbsd-x64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-openbsd-arm64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-openbsd-x64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-sunos-x64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-win32-arm64': [ '7.0.2' ],
+16 silly audit   '@typescript/typescript-win32-x64': [ '7.0.2' ],
+16 silly audit   '@vitejs/plugin-react': [ '6.0.3' ],
+16 silly audit   csstype: [ '3.2.3' ],
+16 silly audit   'detect-libc': [ '2.1.2' ],
+16 silly audit   fdir: [ '6.5.0' ],
+16 silly audit   fsevents: [ '2.3.3', '2.3.2' ],
+16 silly audit   lightningcss: [ '1.32.0' ],
+16 silly audit   'lightningcss-android-arm64': [ '1.32.0' ],
+16 silly audit   'lightningcss-darwin-arm64': [ '1.32.0' ],
+16 silly audit   'lightningcss-darwin-x64': [ '1.32.0' ],
+16 silly audit   'lightningcss-freebsd-x64': [ '1.32.0' ],
+16 silly audit   'lightningcss-linux-arm-gnueabihf': [ '1.32.0' ],
+16 silly audit   'lightningcss-linux-arm64-gnu': [ '1.32.0' ],
+16 silly audit   'lightningcss-linux-arm64-musl': [ '1.32.0' ],
+16 silly audit   'lightningcss-linux-x64-gnu': [ '1.32.0' ],
+16 silly audit   'lightningcss-linux-x64-musl': [ '1.32.0' ],
+16 silly audit   'lightningcss-win32-arm64-msvc': [ '1.32.0' ],
+16 silly audit   'lightningcss-win32-x64-msvc': [ '1.32.0' ],
+16 silly audit   'lucide-react': [ '1.25.0' ],
+16 silly audit   nanoid: [ '3.3.16' ],
+16 silly audit   picocolors: [ '1.1.1' ],
+16 silly audit   picomatch: [ '4.0.5' ],
+16 silly audit   playwright: [ '1.61.1' ],
+16 silly audit   'playwright-core': [ '1.61.1' ],
+16 silly audit   postcss: [ '8.5.19' ],
+16 silly audit   react: [ '19.2.7' ],
+16 silly audit   'react-dom': [ '19.2.7' ],
+16 silly audit   rolldown: [ '1.1.5' ],
+16 silly audit   scheduler: [ '0.27.0' ],
+16 silly audit   'source-map-js': [ '1.2.1' ],
+16 silly audit   tinyglobby: [ '0.2.17' ],
+16 silly audit   tslib: [ '2.8.1' ],
+16 silly audit   typescript: [ '7.0.2' ],
+16 silly audit   vite: [ '8.1.5' ]
+16 silly audit }
+17 http cache tinyglobby@https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz 1ms (cache hit)
+18 http cache vite@https://registry.npmjs.org/vite/-/vite-8.1.5.tgz 0ms (cache hit)
+19 http cache scheduler@https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz 0ms (cache hit)
+20 http cache react-dom@https://registry.npmjs.org/react-dom/-/react-dom-19.2.7.tgz 0ms (cache hit)
+21 http cache rolldown@https://registry.npmjs.org/rolldown/-/rolldown-1.1.5.tgz 0ms (cache hit)
+22 http cache typescript@https://registry.npmjs.org/typescript/-/typescript-7.0.2.tgz 0ms (cache hit)
+23 http cache react@https://registry.npmjs.org/react/-/react-19.2.7.tgz 0ms (cache hit)
+24 http cache source-map-js@https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.1.tgz 0ms (cache hit)
+25 http cache picomatch@https://registry.npmjs.org/picomatch/-/picomatch-4.0.5.tgz 0ms (cache hit)
+26 http cache postcss@https://registry.npmjs.org/postcss/-/postcss-8.5.19.tgz 0ms (cache hit)
+27 http cache playwright-core@https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.1.tgz 0ms (cache hit)
+28 http cache playwright@https://registry.npmjs.org/playwright/-/playwright-1.61.1.tgz 0ms (cache hit)
+29 http cache lightningcss-win32-x64-msvc@https://registry.npmjs.org/lightningcss-win32-x64-msvc/-/lightningcss-win32-x64-msvc-1.32.0.tgz 0ms (cache hit)
+30 http cache lucide-react@https://registry.npmjs.org/lucide-react/-/lucide-react-1.25.0.tgz 0ms (cache hit)
+31 http cache picocolors@https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz 0ms (cache hit)
+32 http cache lightningcss@https://registry.npmjs.org/lightningcss/-/lightningcss-1.32.0.tgz 0ms (cache hit)
+33 http cache @vitejs/plugin-react@https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-6.0.3.tgz 0ms (cache hit)
+34 http cache @typescript/typescript-win32-x64@https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.0.2.tgz 0ms (cache hit)
+35 http cache detect-libc@https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz 0ms (cache hit)
+36 http cache fdir@https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz 0ms (cache hit)
+37 http cache csstype@https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz 0ms (cache hit)
+38 http cache @rolldown/pluginutils@https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.1.tgz 0ms (cache hit)
+39 http cache nanoid@https://registry.npmjs.org/nanoid/-/nanoid-3.3.16.tgz 0ms (cache hit)
+40 http cache @types/react@https://registry.npmjs.org/@types/react/-/react-19.2.17.tgz 0ms (cache hit)
+41 http cache @types/react-dom@https://registry.npmjs.org/@types/react-dom/-/react-dom-19.2.3.tgz 0ms (cache hit)
+42 silly tarball no local data for tinyglobby@https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz. Extracting by manifest.
+43 http cache @rolldown/binding-win32-x64-msvc@https://registry.npmjs.org/@rolldown/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.1.5.tgz 0ms (cache hit)
+44 silly tarball no local data for vite@https://registry.npmjs.org/vite/-/vite-8.1.5.tgz. Extracting by manifest.
+45 http cache @oxc-project/types@https://registry.npmjs.org/@oxc-project/types/-/types-0.139.0.tgz 0ms (cache hit)
+46 silly tarball no local data for scheduler@https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz. Extracting by manifest.
+47 silly tarball no local data for react-dom@https://registry.npmjs.org/react-dom/-/react-dom-19.2.7.tgz. Extracting by manifest.
+48 silly tarball no local data for rolldown@https://registry.npmjs.org/rolldown/-/rolldown-1.1.5.tgz. Extracting by manifest.
+49 silly tarball no local data for typescript@https://registry.npmjs.org/typescript/-/typescript-7.0.2.tgz. Extracting by manifest.
+50 silly tarball no local data for react@https://registry.npmjs.org/react/-/react-19.2.7.tgz. Extracting by manifest.
+51 silly tarball no local data for source-map-js@https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.1.tgz. Extracting by manifest.
+52 silly tarball no local data for picomatch@https://registry.npmjs.org/picomatch/-/picomatch-4.0.5.tgz. Extracting by manifest.
+53 silly tarball no local data for postcss@https://registry.npmjs.org/postcss/-/postcss-8.5.19.tgz. Extracting by manifest.
+54 silly tarball no local data for playwright-core@https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.1.tgz. Extracting by manifest.
+55 silly tarball no local data for playwright@https://registry.npmjs.org/playwright/-/playwright-1.61.1.tgz. Extracting by manifest.
+56 silly tarball no local data for lightningcss-win32-x64-msvc@https://registry.npmjs.org/lightningcss-win32-x64-msvc/-/lightningcss-win32-x64-msvc-1.32.0.tgz. Extracting by manifest.
+57 silly tarball no local data for lucide-react@https://registry.npmjs.org/lucide-react/-/lucide-react-1.25.0.tgz. Extracting by manifest.
+58 silly tarball no local data for picocolors@https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz. Extracting by manifest.
+59 silly tarball no local data for lightningcss@https://registry.npmjs.org/lightningcss/-/lightningcss-1.32.0.tgz. Extracting by manifest.
+60 silly tarball no local data for @vitejs/plugin-react@https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-6.0.3.tgz. Extracting by manifest.
+61 silly tarball no local data for @typescript/typescript-win32-x64@https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.0.2.tgz. Extracting by manifest.
+62 silly tarball no local data for detect-libc@https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz. Extracting by manifest.
+63 silly tarball no local data for fdir@https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz. Extracting by manifest.
+64 silly tarball no local data for csstype@https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz. Extracting by manifest.
+65 silly tarball no local data for @rolldown/pluginutils@https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.1.tgz. Extracting by manifest.
+66 silly tarball no local data for nanoid@https://registry.npmjs.org/nanoid/-/nanoid-3.3.16.tgz. Extracting by manifest.
+67 silly tarball no local data for @types/react@https://registry.npmjs.org/@types/react/-/react-19.2.17.tgz. Extracting by manifest.
+68 silly tarball no local data for @types/react-dom@https://registry.npmjs.org/@types/react-dom/-/react-dom-19.2.3.tgz. Extracting by manifest.
+69 silly tarball no local data for @rolldown/binding-win32-x64-msvc@https://registry.npmjs.org/@rolldown/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.1.5.tgz. Extracting by manifest.
+70 silly tarball no local data for @oxc-project/types@https://registry.npmjs.org/@oxc-project/types/-/types-0.139.0.tgz. Extracting by manifest.
+71 http fetch POST 200 https://registry.npmjs.org/-/npm/v1/security/advisories/bulk 700ms
+72 silly audit report {
+72 silly audit report   nanoid: [
+72 silly audit report     {
+72 silly audit report       id: 1139427,
+72 silly audit report       url: 'https://github.com/advisories/GHSA-2v37-7h3g-55p8',
+72 silly audit report       title: 'nanoid: custom generators can loop indefinitely when size is zero',
+72 silly audit report       severity: 'high',
+72 silly audit report       vulnerable_versions: '<3.3.18',
+72 silly audit report       cwe: [Array],
+72 silly audit report       cvss: [Object]
+72 silly audit report     }
+72 silly audit report   ],
+72 silly audit report   postcss: [
+72 silly audit report     {
+72 silly audit report       id: 1130709,
+72 silly audit report       url: 'https://github.com/advisories/GHSA-fxqj-rqcc-2cmp',
+72 silly audit report       title: 'PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset',
+72 silly audit report       severity: 'moderate',
+72 silly audit report       vulnerable_versions: '<=8.5.22',
+72 silly audit report       cwe: [Array],
+72 silly audit report       cvss: [Object]
+72 silly audit report     }
+72 silly audit report   ],
+72 silly audit report   'source-map-js': [
+72 silly audit report     {
+72 silly audit report       id: 1241209,
+72 silly audit report       url: 'https://github.com/advisories/GHSA-68fv-2mgg-jv7q',
+72 silly audit report       title: 'source-map-js allows event-loop denial of service through indexed source-map section offsets',
+72 silly audit report       severity: 'high',
+72 silly audit report       vulnerable_versions: '>=1.0.0 <1.2.2',
+72 silly audit report       cwe: [Array],
+72 silly audit report       cvss: [Object]
+72 silly audit report     }
+72 silly audit report   ],
+72 silly audit report   vite: [
+72 silly audit report     {
+72 silly audit report       id: 1242726,
+72 silly audit report       url: 'https://github.com/advisories/GHSA-9jrq-w75r-8gcw',
+72 silly audit report       title: 'Vite: Cross origin script execution through Vite custom middleware',
+72 silly audit report       severity: 'low',
+72 silly audit report       vulnerable_versions: '>=8.0.0 <=8.1.5',
+72 silly audit report       cwe: [Array],
+72 silly audit report       cvss: [Object]
+72 silly audit report     },
+72 silly audit report     {
+72 silly audit report       id: 1242732,
+72 silly audit report       url: 'https://github.com/advisories/GHSA-rq7h-c2jc-7f22',
+72 silly audit report       title: 'Vite: Files outside `server.fs.allow` could be served when project paths match system paths on non-Windows machine',
+72 silly audit report       severity: 'moderate',
+72 silly audit report       vulnerable_versions: '>=8.0.0 <=8.1.5',
+72 silly audit report       cwe: [Array],
+72 silly audit report       cvss: [Object]
+72 silly audit report     },
+72 silly audit report     {
+72 silly audit report       id: 1242624,
+72 silly audit report       url: 'https://github.com/advisories/GHSA-698v-4r3x-3vcv',
+72 silly audit report       title: 'launch-editor: escapeCmdArgs() omits % escaping on Windows',
+72 silly audit report       severity: 'moderate',
+72 silly audit report       vulnerable_versions: '>=8.0.0 <=8.1.5',
+72 silly audit report       cwe: [Array],
+72 silly audit report       cvss: [Object]
+72 silly audit report     },
+72 silly audit report     {
+72 silly audit report       id: 1242653,
+72 silly audit report       url: 'https://github.com/advisories/GHSA-r825-w8mm-5pxw',
+72 silly audit report       title: 'launch-editor: Editor CLI flag misinterpretation causing arbitrary command execution for some editors',
+72 silly audit report       severity: 'moderate',
+72 silly audit report       vulnerable_versions: '>=8.0.0 <=8.1.5',
+72 silly audit report       cwe: [Array],
+72 silly audit report       cvss: [Object]
+72 silly audit report     },
+72 silly audit report     {
+72 silly audit report       id: 1242660,
+72 silly audit report       url: 'https://github.com/advisories/GHSA-587h-7wmj-h5pm',
+72 silly audit report       title: 'launch-editor: `fs.existsSync()` existence check can be bypassed on Windows',
+72 silly audit report       severity: 'high',
+72 silly audit report       vulnerable_versions: '>=8.0.0 <=8.1.5',
+72 silly audit report       cwe: [Array],
+72 silly audit report       cvss: [Object]
+72 silly audit report     }
+72 silly audit report   ]
+72 silly audit report }
+73 silly packumentCache corgi:https://registry.npmjs.org/nanoid cache-miss
+74 silly packumentCache corgi:https://registry.npmjs.org/postcss cache-miss
+75 silly packumentCache corgi:https://registry.npmjs.org/source-map-js cache-miss
+76 silly packumentCache corgi:https://registry.npmjs.org/vite cache-miss
+77 http fetch GET 200 https://registry.npmjs.org/picomatch/-/picomatch-4.0.5.tgz 902ms (cache miss)
+78 http fetch GET 200 https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.1.tgz 957ms (cache miss)
+79 http fetch GET 200 https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz 973ms (cache miss)
+80 http fetch GET 200 https://registry.npmjs.org/npm 1252ms
+81 http fetch GET 200 https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz 1099ms (cache miss)
+82 http fetch GET 200 https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz 1187ms (cache miss)
+83 http fetch GET 200 https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-6.0.3.tgz 1211ms (cache miss)
+84 http fetch GET 200 https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz 1253ms (cache miss)
+85 http fetch GET 200 https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz 1301ms (cache miss)
+86 http fetch GET 200 https://registry.npmjs.org/lightningcss/-/lightningcss-1.32.0.tgz 1413ms (cache miss)
+87 http fetch GET 200 https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.1.tgz 1446ms (cache miss)
+88 http fetch GET 200 https://registry.npmjs.org/react/-/react-19.2.7.tgz 1546ms (cache miss)
+89 http fetch GET 200 https://registry.npmjs.org/@oxc-project/types/-/types-0.139.0.tgz 1526ms (cache miss)
+90 http fetch GET 200 https://registry.npmjs.org/postcss/-/postcss-8.5.19.tgz 1564ms (cache miss)
+91 http fetch GET 200 https://registry.npmjs.org/nanoid 911ms (cache miss)
+92 silly packumentCache corgi:https://registry.npmjs.org/nanoid set size:undefined disposed:false
+93 http fetch GET 200 https://registry.npmjs.org/nanoid/-/nanoid-3.3.16.tgz 1590ms (cache miss)
+94 http fetch GET 200 https://registry.npmjs.org/@types/react-dom/-/react-dom-19.2.3.tgz 1621ms (cache miss)
+95 http fetch GET 200 https://registry.npmjs.org/@types/react/-/react-19.2.17.tgz 1683ms (cache miss)
+96 http fetch GET 200 https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz 1689ms (cache miss)
+97 http fetch GET 200 https://registry.npmjs.org/source-map-js 1040ms (cache miss)
+98 silly packumentCache corgi:https://registry.npmjs.org/source-map-js set size:undefined disposed:false
+99 http fetch GET 200 https://registry.npmjs.org/vite/-/vite-8.1.5.tgz 1913ms (cache miss)
+100 http fetch GET 200 https://registry.npmjs.org/rolldown/-/rolldown-1.1.5.tgz 1941ms (cache miss)
+101 http fetch GET 200 https://registry.npmjs.org/lightningcss-win32-x64-msvc/-/lightningcss-win32-x64-msvc-1.32.0.tgz 2162ms (cache miss)
+102 http fetch GET 200 https://registry.npmjs.org/react-dom/-/react-dom-19.2.7.tgz 2236ms (cache miss)
+103 http fetch GET 200 https://registry.npmjs.org/vite 1568ms (cache miss)
+104 silly packumentCache corgi:https://registry.npmjs.org/vite set size:undefined disposed:false
+105 http fetch GET 200 https://registry.npmjs.org/playwright/-/playwright-1.61.1.tgz 2349ms (cache miss)
+106 http fetch GET 200 https://registry.npmjs.org/postcss 1710ms (cache miss)
+107 silly packumentCache corgi:https://registry.npmjs.org/postcss set size:undefined disposed:false
+108 silly packumentCache corgi:https://registry.npmjs.org/@vitejs%2fplugin-react cache-miss
+109 http fetch GET 200 https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.1.tgz 3157ms (cache miss)
+110 http fetch GET 200 https://registry.npmjs.org/@vitejs%2fplugin-react 655ms (cache miss)
+111 silly packumentCache corgi:https://registry.npmjs.org/@vitejs%2fplugin-react set size:undefined disposed:false
+112 http fetch GET 200 https://registry.npmjs.org/@rolldown/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.1.5.tgz 3510ms (cache miss)
+113 http fetch GET 200 https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.0.2.tgz 3776ms (cache miss)
+114 http fetch GET 200 https://registry.npmjs.org/typescript/-/typescript-7.0.2.tgz 4125ms (cache miss)
+115 http fetch GET 200 https://registry.npmjs.org/lucide-react/-/lucide-react-1.25.0.tgz 15656ms (cache miss)
+116 silly ADD node_modules/vite
+117 silly ADD node_modules/typescript
+118 silly ADD node_modules/tinyglobby
+119 silly ADD node_modules/source-map-js
+120 silly ADD node_modules/scheduler
+121 silly ADD node_modules/rolldown
+122 silly ADD node_modules/react-dom
+123 silly ADD node_modules/react
+124 silly ADD node_modules/postcss
+125 silly ADD node_modules/playwright-core
+126 silly ADD node_modules/playwright
+127 silly ADD node_modules/picomatch
+128 silly ADD node_modules/picocolors
+129 silly ADD node_modules/nanoid
+130 silly ADD node_modules/lucide-react
+131 silly ADD node_modules/lightningcss-win32-x64-msvc
+132 silly ADD node_modules/lightningcss
+133 silly ADD node_modules/fdir
+134 silly ADD node_modules/detect-libc
+135 silly ADD node_modules/csstype
+136 silly ADD node_modules/@vitejs/plugin-react
+137 silly ADD node_modules/@typescript/typescript-win32-x64
+138 silly ADD node_modules/@types/react-dom
+139 silly ADD node_modules/@types/react
+140 silly ADD node_modules/@rolldown/pluginutils
+141 silly ADD node_modules/@rolldown/binding-win32-x64-msvc
+142 silly ADD node_modules/@oxc-project/types
+143 verbose cwd C:\Users\33849\cuikeyu\hci-project\frontend
+144 verbose os Windows_NT 10.0.26300
+145 verbose node v24.16.0
+146 verbose npm  v11.13.0
+147 notice
+147 notice New major version of npm available! 11.13.0 -> 12.2.3
+147 notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+147 notice To update run: npm install -g npm@12.2.3
+147 notice  { force: true, Symbol(proc-log.meta): true }
+148 verbose exit 0
+149 info ok

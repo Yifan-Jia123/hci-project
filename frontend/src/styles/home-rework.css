@@ -482,8 +482,21 @@
 }
 
 .home-map-page .home-live-map {
-  top: calc(var(--graph-band-bottom) + var(--home-feedback-height, 0px));
-  height: calc(100% - var(--graph-band-bottom) - 64px - var(--home-feedback-height, 0px));
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.home-map-page .home-live-map:focus {
+  outline: none;
+}
+
+.home-map-page .home-live-map:focus-visible {
+  outline: 2px solid var(--graph-line);
+  outline-offset: -2px;
 }
 
 /* 纵向节奏：分隔线是 .home-filter-group 自己的 border-bottom，线**上方**的留白来自
@@ -2720,17 +2733,6 @@
   font-weight: 700;
 }
 
-.atlas-overview {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  width: 208px;
-  height: 160px;
-  border-radius: 10px;
-  border: 1px solid #bacbdb;
-  background: #fff;
-  cursor: crosshair;
-}
 .home-map-page .atlas-tools { max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: flex-end; }
 .home-map-page .atlas-tools select { min-width: 0; }
 .home-map-page .home-search-result-list button > span { min-width: 0; }

@@ -1,0 +1,106 @@
+.structure-drawer,
+.blast-drawer {
+  --ink: #f4f8ff;
+  --ink-muted: #bdcce0;
+  --panel: #102b55;
+  --teal: #ede3af;
+  --cyan: #ede3af;
+  --line: rgba(237, 227, 175, 0.22);
+  --line-strong: rgba(237, 227, 175, 0.5);
+  color: var(--ink);
+  background: linear-gradient(180deg, #081a3a, #102b55);
+}
+
+.structure-drawer .structure-drawer-head,
+.blast-drawer .blast-drawer-head,
+.blast-drawer .blast-drawer-footer {
+  background: #081a3a;
+}
+
+.blast-drawer .blast-query-card,
+.blast-drawer .blast-hit,
+.blast-drawer .blast-clear,
+.blast-drawer .blast-example,
+.blast-drawer .blast-empty-panel,
+.structure-drawer .structure-drawer-hit {
+  background: #102b55;
+}
+
+.blast-drawer .blast-query-input {
+  background: #081a3a;
+}
+
+.blast-drawer .blast-query-input::placeholder {
+  color: #a5b9d2;
+}
+
+.blast-drawer .blast-query-input:focus {
+  border-color: #ede3af;
+  box-shadow: 0 0 0 3px rgba(237, 227, 175, 0.12);
+}
+
+.structure-drawer .structure-drawer-icon,
+.structure-drawer .structure-drawer-status:not(.is-error),
+.structure-drawer .structure-drawer-hit-transfer,
+.blast-drawer .blast-drawer-icon,
+.blast-drawer .blast-pool-chip,
+.blast-drawer .blast-threshold button.on,
+.blast-drawer .blast-subject-tag,
+.blast-drawer .blast-hit-uniprot,
+.blast-drawer .blast-example-inline,
+.blast-drawer .blast-feedback,
+.blast-drawer .blast-open-link,
+.blast-drawer .blast-queue.checked,
+.blast-drawer .blast-drawer-download,
+.blast-drawer .blast-view-action,
+.blast-drawer .blast-view-action.map {
+  color: #ede3af;
+  border-color: rgba(237, 227, 175, 0.45);
+  background: rgba(237, 227, 175, 0.1);
+}
+
+.blast-drawer .blast-view-bar,
+.blast-drawer .blast-scope-note {
+  border-color: rgba(237, 227, 175, 0.35);
+  background: rgba(237, 227, 175, 0.07);
+}
+
+.blast-drawer .blast-view-copy strong {
+  color: #ede3af;
+}
+
+.blast-drawer .blast-hit {
+  border-left-color: #ede3af;
+}
+
+.structure-drawer .structure-drawer-btn.primary,
+.blast-drawer .blast-run {
+  color: #081a3a;
+  border-color: #ede3af;
+  background: #ede3af;
+}
+
+.structure-drawer .structure-drawer-btn.primary:hover:not(:disabled),
+.blast-drawer .blast-run:hover:not(:disabled) {
+  background: #f7edc5;
+}
+
+.structure-drawer .structure-drawer-hit-transfer:hover,
+.structure-drawer .structure-drawer-hit-link:hover,
+.blast-drawer .blast-example-inline:hover,
+.blast-drawer .blast-view-action:hover,
+.blast-drawer .blast-drawer-download:hover,
+.blast-drawer .blast-hit-uniprot:hover {
+  color: #f7edc5;
+  border-color: #ede3af;
+  background: rgba(237, 227, 175, 0.2);
+}
+
+.structure-drawer .structure-editor-block,
+.structure-drawer .structure-drawer-hit-img {
+  background: #f5f9fc;
+}
+
+.structure-drawer .structure-drawer-hit-img {
+  color: #081a3a;
+}

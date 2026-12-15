@@ -37,6 +37,97 @@ async function composingEnter(page, input) {
   await input.fill(previous)
 }
 
+test('pathway messages follow language changes and the overview is removed', async t => {
+  const page = await newPage(t, 1440)
+  const graph = {
+    nodes: [
+      { compoundId: 'CHEBI:15384', name: 'limonene' },
+      { compoundId: 'CHEBI:17580', name: 'geraniol' },
+    ],
+    edges: [], edgeGroups: [],
+  }
+  let failSearch = false
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/search/pathways' && failSearch) {
+      await route.fulfill({ status: 503, json: {} })
+      return
+    }
+    const data = path === '/api/v1/search/pathways' ? { items: [], total: 0, graph }
+      : path === '/api/v1/graph' ? graph : {}
+    await route.fulfill({ json: { success: true, data } })
+  })
+  await page.goto('/?mode=pathway&start=CHEBI%3A15384&end=CHEBI%3A17580')
+  const message = page.locator('.home-noresult-panel p')
+  await page.waitForFunction(() => document.querySelector('.home-noresult-panel p')?.textContent.includes('未找到'))
+  assert.match(await message.innerText(), /6.*CHEBI:15384.*CHEBI:17580/)
+  assert.doesNotMatch(await message.innerText(), /No pathway|Try fewer/)
+  assert.equal(await page.locator('.atlas-overview').count(), 0)
+  assert.equal(await page.getByRole('button', { name: '缩略图', exact: true }).count(), 0)
+  assert.equal(await page.locator('.pw-slot-input').first().getAttribute('placeholder'), '起点化合物（名称／编号／ChEBI）')
+  assert.equal(await page.locator('.pw-add-via').innerText(), '添加途经点')
+  await page.locator('.global-nav-lang-option').getByText('EN', { exact: true }).click()
+  assert.match(await message.innerText(), /No pathway connects "CHEBI:15384" to "CHEBI:17580"/)
+  assert.equal(await page.locator('.pw-run').innerText(), 'Find pathways')
+  assert.equal(await page.getByRole('button', { name: 'Overview', exact: true }).count(), 0)
+  await page.locator('.global-nav-lang-option').getByText('中文', { exact: true }).click()
+  assert.match(await message.innerText(), /未找到/)
+  failSearch = true
+  await page.locator('.pw-run').click()
+  const error = page.locator('.pw-composer-status.is-error')
+  await error.waitFor()
+  assert.match(await error.innerText(), /请求失败（HTTP 503）/)
+})
+
+test('tool drawers share the navy and gold theme and structure editor follows the language', async t => {
+  const page = await newPage(t, 1440)
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    const data = path === '/api/v1/ketcher/search' ? { compounds: [], reactions: [] }
+      : { nodes: [], edges: [], edgeGroups: [], subjects: 0 }
+    await route.fulfill({ json: { success: true, data } })
+  })
+  await page.goto('/')
+  const openTool = async name => {
+    await page.locator('.global-nav-menu > summary').click()
+    await page.locator('.global-nav-menu-popover').getByRole('button', { name, exact: true }).click()
+  }
+  await openTool('结构检索')
+  const drawer = page.locator('.structure-drawer')
+  await drawer.getByRole('heading', { name: '分子结构检索', exact: true }).waitFor()
+  assert.doesNotMatch(await drawer.innerText(), /画一个分子|化合物词典/)
+  assert.match(await drawer.evaluate(element => getComputedStyle(element).backgroundImage), /rgb\(8, 26, 58\)/)
+  const primary = drawer.locator('.structure-drawer-btn.primary')
+  await page.waitForFunction(() => !document.querySelector('.structure-drawer-btn.primary').disabled)
+  assert.equal(await primary.evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(237, 227, 175)')
+  const frame = page.frameLocator('.structure-editor-block iframe')
+  await frame.locator('[title="清空画布 (Ctrl+Del)"]').first().waitFor({ state: 'attached' })
+  await primary.click()
+  await drawer.getByRole('alert').waitFor()
+  assert.match(await drawer.getByRole('alert').innerText(), /请先在编辑器中绘制分子结构/)
+  await drawer.getByRole('button', { name: '载入示例', exact: true }).click()
+  await page.waitForFunction(() => document.querySelector('.structure-drawer-status').textContent.includes('示例已载入'))
+  const smiles = await page.locator('.structure-editor-block iframe').evaluate(element => element.contentWindow.ketcher.getSmiles())
+  await primary.click()
+  await page.waitForFunction(() => document.querySelector('.structure-drawer-status').textContent.includes('未找到匹配'))
+  await frame.locator('[title^="打开"]').last().click()
+  await frame.getByText('打开分子结构', { exact: true }).waitFor()
+  await frame.getByText('从文件打开', { exact: true }).waitFor()
+  await frame.locator('body').press('Escape')
+  await drawer.locator('.structure-drawer-close').click()
+  await page.locator('.global-nav-lang-option').getByText('EN', { exact: true }).click()
+  await openTool('Structure search')
+  await drawer.getByRole('heading', { name: 'Molecular structure search', exact: true }).waitFor()
+  await frame.locator('[title="Clear Canvas (Ctrl+Del)"]').first().waitFor({ state: 'attached' })
+  assert.equal(await page.locator('.structure-editor-block iframe').evaluate(element => element.contentWindow.ketcher.getSmiles()), smiles)
+  await drawer.locator('.structure-drawer-close').click()
+  await openTool('BLAST')
+  const blast = page.locator('.blast-drawer')
+  await blast.waitFor()
+  assert.match(await blast.evaluate(element => getComputedStyle(element).backgroundImage), /rgb\(8, 26, 58\)/)
+  assert.equal(await blast.locator('.blast-run').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(237, 227, 175)')
+})
+
 test('table retains all organism choices after refresh and opens the listed references', async t => {
   const page = await newPage(t)
   await page.goto('/search')
@@ -180,6 +271,13 @@ test('scoped graph counts unique records, fits narrow screens and survives navig
     await page.locator('.global-nav-lang-option').getByText(language).click()
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 844 })
+      const map = page.locator('.home-live-map')
+      const bounds = await map.boundingBox()
+      const nav = await page.locator('.global-nav').boundingBox()
+      assert.equal(bounds.x, 0)
+      assert.equal(bounds.width, width)
+      assert.equal(bounds.y, nav.y + nav.height)
+      assert.equal(bounds.y + bounds.height, 844)
       const stats = await stat.boundingBox()
       const assistant = await page.locator('.database-assistant-trigger').boundingBox()
       assert.ok(stats.x + stats.width <= assistant.x, 'Assistant overlaps footer')

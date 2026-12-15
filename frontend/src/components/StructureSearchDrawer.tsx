@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Beaker, CornerDownLeft, ExternalLink, FlaskConical, Loader2, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { searchStructureByInchikey, type StructureSearchCompoundHit } from '../api'
-import { useT } from '../lib/i18n'
+import { useLang, useT } from '../lib/i18n'
+import { localizeKetcherUi } from '../lib/ketcherUi'
 
 type KetcherApi = {
   getSmiles: () => Promise<string> | string
@@ -30,6 +31,8 @@ export function StructureSearchDrawer({
   onTransferChebi?: (chebiId: string) => void
 }) {
   const t = useT()
+  const { lang } = useLang()
+  const [editorDocument, setEditorDocument] = useState<Document | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const [editorReady, setEditorReady] = useState(false)
@@ -39,6 +42,10 @@ export function StructureSearchDrawer({
   const [compounds, setCompounds] = useState<StructureSearchCompoundHit[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (editorDocument) return localizeKetcherUi(editorDocument, lang)
+  }, [editorDocument, lang])
 
   useEffect(() => {
     if (!open) return
@@ -164,15 +171,14 @@ export function StructureSearchDrawer({
   return createPortal(
     <div className={`structure-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open}>
       <div className="structure-drawer-backdrop" onClick={onClose} />
-      <aside className="structure-drawer" role="dialog" aria-modal="true" aria-label={t("Structure search — compound dictionary")}>
+      <aside className="structure-drawer" role="dialog" aria-modal="true" aria-label={t('Molecular structure search')}>
         <div className="structure-drawer-head">
           <div className="structure-drawer-title">
             <span className="structure-drawer-icon">
               <FlaskConical size={16} />
             </span>
             <div>
-              <div className="structure-drawer-kicker">{t("Structure search · compound dictionary")}</div>
-              <h2>{t("Draw a molecule, find the compound")}</h2>
+              <h2>{t('Molecular structure search')}</h2>
             </div>
           </div>
           <button ref={closeRef} className="structure-drawer-close" type="button" onClick={onClose} title={t("Close")} aria-label={t("Close")}>
@@ -184,7 +190,7 @@ export function StructureSearchDrawer({
           <div className={`structure-drawer-status ${error ? 'is-error' : ''}`} role="status">{t(status)}</div>
 
           <div className="structure-editor-block">
-            <iframe ref={iframeRef} title={t("Ketcher structure editor")} src="/ketcher_standalone/index.html" />
+            <iframe ref={iframeRef} title={t("Ketcher structure editor")} src="/ketcher_standalone/index.html" onLoad={() => setEditorDocument(iframeRef.current?.contentDocument ?? null)} />
           </div>
 
           <div className="structure-drawer-actions">
@@ -231,7 +237,7 @@ export function StructureSearchDrawer({
                   <article key={compound.compoundId} className="structure-drawer-hit">
                     <div className="structure-drawer-hit-img">
                       {structureImageUrl(compound) ? (
-                        <img src={structureImageUrl(compound) || undefined} alt={`${compound.name} structure`} />
+                        <img src={structureImageUrl(compound) || undefined} alt={t('Structure of {name}', { name: compound.name })} />
                       ) : (
                         <Beaker size={16} />
                       )}
@@ -240,7 +246,7 @@ export function StructureSearchDrawer({
                       <strong>{compound.name}</strong>
                       <span>{compound.compoundId}</span>
                       <small>
-                        {compound.chebiId || 'ChEBI n/a'}
+                        {compound.chebiId || t('ChEBI unavailable')}
                         {compound.smiles ? ` · ${compound.smiles}` : ''}
                       </small>
                     </div>

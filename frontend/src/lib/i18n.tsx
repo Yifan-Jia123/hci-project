@@ -17,6 +17,7 @@ import type { ReactNode } from 'react'
 import { ZH } from './i18n-zh'
 
 export type Lang = 'en' | 'zh'
+export type TranslationParams = Record<string, string | number>
 
 export const LANGS: { value: Lang; label: string; title: string }[] = [
   { value: 'zh', label: '中文', title: '切换到中文' },
@@ -26,12 +27,15 @@ export const LANGS: { value: Lang; label: string; title: string }[] = [
 /** localStorage 键。与站点其它缓存一样按站点隔离。 */
 const STORAGE_KEY = 'terpeneAtlas.lang'
 
-export function translate(lang: Lang, key: string): string {
+export function translate(lang: Lang, key: string, params: TranslationParams = {}): string {
+  let text = key
   if (lang === 'zh') {
     const hit = ZH[key]
-    if (hit !== undefined) return hit
+    if (hit !== undefined) text = hit
+    else if (/^API .* returned \d+$/.test(key)) text = `请求失败（HTTP ${key.match(/\d+$/)?.[0]}），请稍后重试。`
+    else if (/^API .* failed$/.test(key)) text = '请求失败，请稍后重试。'
   }
-  return key
+  return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(params[name] ?? placeholder))
 }
 
 function readStoredLang(): Lang {
@@ -47,13 +51,13 @@ function readStoredLang(): Lang {
 type LangContextValue = {
   lang: Lang
   setLang: (next: Lang) => void
-  t: (key: string) => string
+  t: (key: string, params?: TranslationParams) => string
 }
 
 const LangContext = createContext<LangContextValue>({
   lang: 'zh',
   setLang: () => {},
-  t: (key) => translate('zh', key),
+  t: (key, params) => translate('zh', key, params),
 })
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -74,7 +78,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [lang])
 
   const value = useMemo<LangContextValue>(
-    () => ({ lang, setLang, t: (key: string) => translate(lang, key) }),
+    () => ({ lang, setLang, t: (key: string, params?: TranslationParams) => translate(lang, key, params) }),
     [lang, setLang],
   )
 

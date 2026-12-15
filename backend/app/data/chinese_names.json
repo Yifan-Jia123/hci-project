@@ -1,5 +1,7 @@
 {
   "compounds": [
+    { "english": "citric acid", "zh": "柠檬酸", "aliases": ["枸橼酸"] },
+    { "english": "citrate", "zh": "柠檬酸根", "aliases": ["枸橼酸根", "柠檬酸盐", "枸橼酸盐"] },
     { "english": "limonene", "zh": "柠檬烯", "aliases": ["苧烯"] },
     { "english": "linalool", "zh": "芳樟醇", "aliases": [] },
     { "english": "geraniol", "zh": "香叶醇", "aliases": [] },

@@ -11,7 +11,7 @@ from app.schemas.graph import GraphPayload, ReactionEdge, EdgeGroup, EdgeGroupIt
 from app.schemas.compound import CompoundCard
 from app.schemas.enzyme import EnzymeCard
 from app.utils.compound_card import compound_to_card
-from app.utils.chinese_names import resolve_chinese_name
+from app.utils.chinese_names import compound_suggestion_queries, resolve_chinese_name
 from app.utils.compound_filters import displayable_compound_filters
 from app.services.search_service import search_entries
 
@@ -1186,8 +1186,8 @@ async def suggest_displayable_compounds(
     it is safe to feed a pathway composer's autocomplete and the
     ``COMPOUND_NOT_FOUND`` candidate list.
     """
-    raw = resolve_chinese_name((q or "").strip(), "compound").lower()
-    if not raw:
+    queries = compound_suggestion_queries(q or "")
+    if not queries[0]:
         return []
     name_tier_cap = 200  # avoid pathological long tails for 1-char queries
 
@@ -1198,21 +1198,21 @@ async def suggest_displayable_compounds(
         cid_lower = (c.compound_id or "").lower()
         chebi_lower = (c.chebi_id or "").lower()
         chebi_digits = chebi_lower.split(":")[-1] if chebi_lower else ""
-        name_is_exact = bool(name_lower) and name_lower == raw
-        cid_is_exact = bool(cid_lower) and cid_lower == raw
+        name_is_exact = bool(name_lower) and name_lower in queries
+        cid_is_exact = bool(cid_lower) and cid_lower in queries
         chebi_is_exact = bool(chebi_digits) and (
-            raw == chebi_digits or raw == ("chebi:" + chebi_digits)
+            chebi_digits in queries or ("chebi:" + chebi_digits) in queries
         )
 
         if name_is_exact or cid_is_exact or chebi_is_exact:
             tier = 0
-        elif bool(cid_lower) and cid_lower.startswith(raw):
+        elif bool(cid_lower) and any(cid_lower.startswith(query) for query in queries):
             tier = 1
-        elif raw.isdigit() and bool(chebi_digits) and chebi_digits.startswith(raw):
+        elif bool(chebi_digits) and any(query.isdigit() and chebi_digits.startswith(query) for query in queries):
             tier = 1
-        elif bool(name_lower) and name_lower.startswith(raw):
+        elif bool(name_lower) and any(name_lower.startswith(query) for query in queries):
             tier = 2
-        elif bool(name_lower) and raw in name_lower:
+        elif bool(name_lower) and any(query in name_lower for query in queries):
             tier = 3
         else:
             continue

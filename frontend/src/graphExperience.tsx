@@ -683,7 +683,7 @@ export function CompoundGraphHome({
     reactionCount?: number
   } | null>(null)
   const [noResult, setNoResult] = useState(false)
-  const [noResultMessage, setNoResultMessage] = useState<string | null>(null)
+  const [noResultMessage, setNoResultMessage] = useState<{ key: string; params?: Record<string, string | number> } | null>(null)
   const [enzymeSearchLoading, setEnzymeSearchLoading] = useState(false)
   /** Active BLAST scope: the map shows the hit enzymes' neighbourhood subgraph. */
   const [blastScope, setBlastScope] = useState<{ sessionId: number; queryLength: number; searchedSubjects: number; threshold: number; hits: number } | null>(null)
@@ -699,7 +699,6 @@ export function CompoundGraphHome({
   const [order, setOrder] = useState<DisplayOrder | null>(null)
   const displayOrder = order ?? (lang === 'zh' ? 'zh' : 'original')
   const [focus, setFocus] = useState<'dim' | 'only' | 'all'>('dim')
-  const [overviewOpen, setOverviewOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
   const [intro, setIntro] = useState(() => {
     try { return !localStorage.getItem('atlas.guideSeen') } catch { return false }
@@ -2005,16 +2004,13 @@ export function CompoundGraphHome({
       if (kind === 'none' || emptyGraph) {
         setScopeSearch(null)
         setNoResult(true)
-        setNoResultMessage(
-          zh ? (kind === 'compound' || kind === 'enzyme'
-            ? '已找到记录，但缺少可绘制的反应边。请在表格中查看详情。'
-            : searchSet.length ? '当前检索范围内未找到记录，可切换到全部来源后重试。' : '未找到匹配记录，请检查名称、编号或尝试英文别名。')
-          : kind === 'compound'
-            ? `Compound "${query}" is in the library, but none of its reactions currently have a usable enzyme edge to draw on the map.`
-            : kind === 'enzyme'
-              ? `${scope.total} enzyme hit(s), but none currently have a usable reaction edge to draw on the map.`
-              : `Nothing in the database matches "${query}". Try a compound name, enzyme name, or EC number.`,
-        )
+        setNoResultMessage({
+          key: kind === 'compound' || kind === 'enzyme'
+            ? 'Records were found, but no reaction edges can be drawn. Open the table for details.'
+            : searchSet.length ? 'No records found in the current search scope. Try all sources.'
+              : 'Nothing in the database matches "{query}". Try a compound name, enzyme name, or EC number.',
+          params: { query },
+        })
         return
       }
       if (!browseSnapshotRef.current) {
@@ -2088,7 +2084,7 @@ export function CompoundGraphHome({
       if (emptyGraph) {
         setBlastHitMap(new Map())
         setNoResult(true)
-        setNoResultMessage('The BLAST hits do not currently have a usable reaction edge to draw on the map.')
+        setNoResultMessage({ key: 'The BLAST hits do not currently have a usable reaction edge to draw on the map.' })
         return
       }
       if (!browseSnapshotRef.current) {
@@ -2447,9 +2443,10 @@ export function CompoundGraphHome({
       })
       if (res.items.length === 0) {
         setNoResult(true)
-        setNoResultMessage(
-          `No pathway connects "${payload.startCompoundId}" to "${payload.endCompoundId}" within 6 enzyme steps. Try fewer or different intermediate compounds, or a looser endpoint pairing.`,
-        )
+        setNoResultMessage({
+          key: 'No pathway connects "{start}" to "{end}" within {steps} enzyme steps. Try fewer or different intermediate compounds, or a looser endpoint pairing.',
+          params: { start: payload.startCompoundId, end: payload.endCompoundId, steps: 6 },
+        })
         return
       }
       if (!browseSnapshotRef.current) {
@@ -2519,16 +2516,6 @@ export function CompoundGraphHome({
       : Number(highlightedNodeIds.has(id) || Boolean(activePathway?.compoundIds.includes(id)) || selectedNeighborIds.has(id) || Boolean(traceNextIds?.has(id))),
   )
 
-  const overview = useMemo(() => {
-    if (!overviewOpen) return null
-    const points = Object.values(positions)
-    if (!points.length) return null
-    const xs = points.map((p) => p.x)
-    const ys = points.map((p) => p.y)
-    const left = Math.min(...xs) - 12
-    const top = Math.min(...ys) - 12
-    return [left, top, Math.max(...xs) - left + 12, Math.max(...ys) - top + 12].join(' ')
-  }, [positions, overviewOpen])
   const panelToggle = (
     <button type="button" className="atlas-tool" onClick={() => setPanelCollapsed(true)}>
       {zh ? '收起' : 'Collapse'}
@@ -2716,7 +2703,7 @@ export function CompoundGraphHome({
             {activeFilters.species.length > 0 && (
               <div className="home-chip-row home-species-chips">
                 {activeFilters.species.map((species) => (
-                  <button key={species} type="button" className="home-chip on" onClick={() => toggleSpeciesFilter(species)} title={`Remove ${species}`}>
+                  <button key={species} type="button" className="home-chip on" onClick={() => toggleSpeciesFilter(species)} title={t('Remove {name}', { name: species })}>
                     {displayName(species, displayOrder, true)} <X size={11} />
                   </button>
                 ))}
@@ -2753,7 +2740,7 @@ export function CompoundGraphHome({
               {sourceFilterOptions.map((key) => {
                 const checked = activeFilters.sourceTypes.includes(key)
                 return (
-                  <button key={key} type="button" aria-pressed={checked} className={`home-chip ${checked ? 'on' : ''}`} onClick={() => toggleSourceFilter(key)} title={checked ? `Remove ${sourceLabel(key)}` : `Filter by ${sourceLabel(key)}`}>
+                  <button key={key} type="button" aria-pressed={checked} className={`home-chip ${checked ? 'on' : ''}`} onClick={() => toggleSourceFilter(key)} title={t(checked ? 'Remove {name}' : 'Filter by {name}', { name: sourceLabel(key) })}>
                     {sourceLabel(key)}
                   </button>
                 )
@@ -2900,7 +2887,7 @@ export function CompoundGraphHome({
         <button
           className={`home-sidebar-reopen ${filtersOpen ? 'is-hidden' : ''}`}
           type="button"
-          onClick={() => { setFiltersOpen(true); setGuideOpen(false); setOverviewOpen(false) }}
+          onClick={() => { setFiltersOpen(true); setGuideOpen(false) }}
           aria-label={t("Show filters")}
           title={t("Show filters")}
         >
@@ -2916,28 +2903,7 @@ export function CompoundGraphHome({
               <option value="all">{zh ? '恢复全图' : 'Full graph'}</option>
             </select>
           )}
-          <button className="atlas-tool" aria-expanded={overviewOpen} onClick={() => {
-            setGuideOpen(false)
-            dismissIntro()
-            setOverviewOpen(!overviewOpen)
-          }}>{zh ? '缩略图' : 'Overview'}</button>
-          {overview && <svg className="atlas-overview" viewBox={overview} aria-label={zh ? '点击缩略图定位' : 'Click to navigate'}
-            onClick={(event) => {
-              const matrix = event.currentTarget.getScreenCTM()
-              if (!matrix) return
-              const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
-              const next = { x: (50 - point.x) * zoomScale, y: (59 - point.y) * zoomScale }
-              cameraRef.current = next
-              setCamera(next)
-            }}>
-            {viewModel.nodes.map(({ compoundId }) => {
-              const point = positions[compoundId]
-              return point && <circle key={compoundId} cx={point.x} cy={point.y} r={4} fill={selectedNeighborIds.has(compoundId) ? '#e88b3a' : '#426480'} />
-            })}
-            <rect x={50 - (camera.x + 50) / zoomScale} y={59 - (camera.y + 59) / zoomScale}
-              width={100 / zoomScale} height={118 / zoomScale} stroke="#d56822" strokeWidth={4} fill="#ffa73333" />
-          </svg>}
-          <button className="atlas-tool" aria-expanded={guideOpen} onClick={() => { dismissIntro(); setOverviewOpen(false); setGuideOpen(!guideOpen) }}>
+          <button className="atlas-tool" aria-expanded={guideOpen} onClick={() => { dismissIntro(); setGuideOpen(!guideOpen) }}>
             {zh ? '图例与操作' : 'Graph guide'}
           </button>
           {intro && !scopeActive && !guideOpen && !selectedPair && !selectedNode && (
@@ -2965,7 +2931,7 @@ export function CompoundGraphHome({
         {error && !loading && (
           <div className="home-map-feedback error-state" role="alert">
             <X size={18} />
-            <span>{t('Unable to load the graph. Please try again.')}<details><summary>{t('Technical details')}</summary>{error}</details></span>
+            <span>{t('Unable to load the graph. Please try again.')}<details><summary>{t('Technical details')}</summary>{t(error)}</details></span>
             <button className="home-map-retry" type="button" onClick={() => setGraphRetryNonce((value) => value + 1)}>{t('Retry')}</button>
           </div>
         )}
@@ -3013,7 +2979,7 @@ export function CompoundGraphHome({
         {noResult && !enzymeSearchLoading && (
           <div className="home-noresult-panel" role="status">
             <h3>{zh ? (searchMode === 'pathway' ? '未找到通路' : '图谱暂无匹配结果') : searchMode === 'pathway' ? 'No pathway found' : 'Nothing matched on the map'}</h3>
-            <p>{noResultMessage || (searchMode === 'pathway' ? 'Try different start/end compounds or fewer intermediate steps.' : 'Try a different compound name, enzyme name, EC number, or organism.')}</p>
+            <p>{noResultMessage ? t(noResultMessage.key, noResultMessage.params) : t(searchMode === 'pathway' ? 'Try different start/end compounds or fewer intermediate steps.' : 'Try a different compound name, enzyme name, EC number, or organism.')}</p>
             <div className="home-noresult-actions">
               {searchMode === 'pathway' ? (
                 <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Back to browse map")}</button>
@@ -3073,7 +3039,7 @@ export function CompoundGraphHome({
             type="button"
             onClick={beginTrace}
             disabled={Boolean(traceChain)}
-            title="Trace a route on the map: click compounds connected to the start, one step at a time, until you reach the end compound"
+            title={t('Trace a route on the map: click compounds connected to the start, one step at a time, until you reach the end compound')}
           >
             <Link2 size={13} />
             <span>{t("Trace")}</span>
@@ -3084,14 +3050,14 @@ export function CompoundGraphHome({
           <div className="pw-trace-bar" role="status" aria-live="polite">
             <span className="pw-trace-strong">
               <Link2 size={13} />
-              <strong>{traceChain.length} node{traceChain.length === 1 ? '' : 's'}</strong>
+              <strong>{t('{count} nodes', { count: traceChain.length })}</strong>
             </span>
             <span className="pw-trace-current" title={t("Current compound")}>{compoundName(traceCurrentId || '')}</span>
             {traceHint ? (
-              <span className="pw-trace-hint is-error">{traceHint}</span>
+              <span className="pw-trace-hint is-error">{t(traceHint)}</span>
             ) : (
               <span className="pw-trace-guide">
-                Click a ringed compound connected to the current one{compoundName(traceEndId || '') ? <> — finish by reaching <strong>{compoundName(traceEndId || '')}</strong></> : null}. Revisiting a node is not allowed.
+                {t('Click a ringed compound connected to the current one. Reach {end} to finish. Revisiting a node is not allowed.', { end: compoundName(traceEndId || '') })}
               </span>
             )}
             <button type="button" className="pw-trace-undo" onClick={undoTrace} disabled={!traceChain || traceChain.length <= 1} title={t("Undo the last pick")}>
@@ -3429,7 +3395,7 @@ export function CompoundGraphHome({
                     key={group.key}
                     className={`enzyme-card enzyme-card-merged src-${group.sourceType} ${group.edgeIds.includes(selectedEdgeId || '') ? 'selected' : ''}`}
                   >
-                    <button className="card-check" type="button" onClick={() => openMergedUnit(group)} title={`Show all ${members.length.toLocaleString()} entries`}>
+                    <button className="card-check" type="button" onClick={() => openMergedUnit(group)} title={t('All {count} entries in this group', { count: members.length })}>
                       <Layers size={18} />
                     </button>
                     <button className="enzyme-card-copy" type="button" onClick={() => openMergedUnit(group)}>
@@ -3468,7 +3434,7 @@ export function CompoundGraphHome({
             <div className="stack-heading pathway-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <div>
                 <strong>{t("Pathway results")}</strong>
-                <span>{pathwaySession.total} route{pathwaySession.total === 1 ? '' : 's'} · {pathwaySession.query}</span>
+                <span>{t('{count} routes', { count: pathwaySession.total })} · {pathwaySession.query}</span>
               </div>
               <div className="pathway-heading-actions">
                 <button className="stack-close-button" type="button" onClick={clearSearchEverywhere} title={t("Close pathway results and clear the search")}>
@@ -3536,7 +3502,7 @@ export function CompoundGraphHome({
                         event.stopPropagation()
                         openPathwayDetail(card)
                       }}
-                      aria-label={`View route ${index + 1} detail`}
+                      aria-label={t('View route {index} detail', { index: index + 1 })}
                       title={t("View this route's detail")}
                     >
                       <ArrowUpRight size={13} />
@@ -3617,15 +3583,15 @@ export function CompoundGraphHome({
           <div className="map-footer-stats home-map-stats" role="status">
             {detailOpen && pathwayDetail ? (
               <>
-                <span className="home-stats-scope">Pathway detail · “{pathwaySession?.query}”</span>
-                <span>Compounds in chain: {pathwayDetail.chain.length}</span>
-                <span>Steps: {pathwayDetail.card.stepCount}</span>
+                <span className="home-stats-scope">{t('Route detail')} · “{pathwaySession?.query}”</span>
+                <span>{t('Compounds in chain')}: {pathwayDetail.chain.length}</span>
+                <span>{t('steps')}: {pathwayDetail.card.stepCount}</span>
               </>
             ) : pathwaySession ? (
               <>
-                <span className="home-stats-scope">Pathways · “{pathwaySession.query}”</span>
-                <span>Compounds in union: {pathwaySession.graph.nodes.length}</span>
-                <span>Pathways returned: {pathwaySession.cards.length} / {pathwaySession.total}</span>
+                <span className="home-stats-scope">{t('Pathway results')} · “{pathwaySession.query}”</span>
+                <span>{t('Compounds in union')}: {pathwaySession.graph.nodes.length}</span>
+                <span>{t('Pathways returned')}: {pathwaySession.cards.length} / {pathwaySession.total}</span>
               </>
             ) : scopeSearch ? (
               <>
@@ -3640,7 +3606,7 @@ export function CompoundGraphHome({
               </>
             ) : (
               <>
-                <span className="home-stats-scope">Scope · BLASTp · {blastScope?.hits} hit{blastScope?.hits === 1 ? '' : 's'} · query {blastScope?.queryLength} aa</span>
+                <span className="home-stats-scope">{t('Scope')} · BLASTp · {t('{count} hits', { count: blastScope?.hits ?? 0 })} · {t('Query length')}: {blastScope?.queryLength} aa</span>
                 <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
                 <span title={t('Each enzyme-reaction ID is counted once, including grouped edges.')}>{t('Enzyme-reaction records in scope')}: {enzymeReactionRecordCount}</span>
               </>
@@ -3662,7 +3628,7 @@ export function CompoundGraphHome({
             onAdd={(entity) => {
               onToggleQueue(entity)
               closePicker()
-              setSearchFeedback(`Added to the downloading table: ${entity.name}`)
+              setSearchFeedback(t('Added to the downloading table: {name}', { name: entity.name }))
             }}
           />
         )}
@@ -3861,12 +3827,12 @@ function PathwaySearchComposer({
     onRemove?: () => void,
   ) => (
     <div className={`pw-slot-chip ${onRemove ? 'is-removable' : ''}`} key={key}>
-      <span className="pw-slot-badge">{badge}</span>
+      <span className="pw-slot-badge">{field.field === 'via' ? t('Via {index}', { index: field.viaIndex + 1 }) : t(badge)}</span>
       <div className="pw-slot-control">
         <input
           className="pw-slot-input"
           value={value}
-          placeholder={placeholder}
+          placeholder={t(placeholder)}
           onFocus={() => setActive(field)}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
@@ -3931,17 +3897,17 @@ function PathwaySearchComposer({
       </button>
       <div className="pw-composer-actions">
         <button className="pw-add-via" type="button" onClick={addVia} title={t("Add an intermediate compound the chain must pass through")}>
-          <Plus size={14} /> Add via
+          <Plus size={14} /> {t('Add via')}
         </button>
         <span className="pw-composer-hint">{t("≤ 6 steps · via order kept")}</span>
         <button className="pw-run" type="button" disabled={!canRun} onClick={submit} title={t("Run pathway search")}>
           {busy ? <Loader2 size={15} className="spin" /> : null}
-          {busy ? 'Searching…' : 'Find pathways'}
+          {t(busy ? 'Searching…' : 'Find pathways')}
         </button>
       </div>
       {externalError && (
         <div className="pw-composer-status is-error" role="status">
-          <X size={13} /> {externalError}
+          <X size={13} /> {t(externalError)}
         </div>
       )}
     </div>
@@ -3962,7 +3928,7 @@ function PathwaySuggestions({
   if (loading && items.length === 0) {
     return (
       <div className="pw-slot-suggestions" onPointerDown={(event) => event.preventDefault()}>
-        <div className="pw-suggest-placeholder"><Loader2 size={13} className="spin" /> Looking up compounds…</div>
+        <div className="pw-suggest-placeholder"><Loader2 size={13} className="spin" /> {t('Looking up compounds…')}</div>
       </div>
     )
   }
@@ -4230,7 +4196,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
               </section>
 
               {loading && <div className="detail-status"><Loader2 size={18} className="spin" /> {t('Loading enzyme detail...')}</div>}
-              {error && <div className="detail-status error-state"><X size={18} /> {error}</div>}
+              {error && <div className="detail-status error-state"><X size={18} /> {t(error)}</div>}
               {!enzymeId && !loading && (
                 <div className="detail-empty-card"><Dna size={30} /><h2>{t("No enzyme selected")}</h2><button className="primary-button" type="button" onClick={onBack}><ArrowLeft size={15} /> {t('Back')}</button></div>
               )}
@@ -6261,14 +6227,14 @@ function PathwayEnzymePickerDrawer({
       <header className="pw-drawer-header">
         <div>
           <strong>{t("Select enzymes per step")}</strong>
-          <span>Click a step below, or its edge on the map, to switch · you can change your picks at any time</span>
+          <span>{t('Click a step below, or its edge on the map, to switch · you can change your picks at any time')}</span>
         </div>
         <button type="button" className="pw-drawer-close" onClick={onClose} title={t("Close")} aria-label={t("Close the enzyme picker")}>
           <X size={18} />
         </button>
       </header>
 
-      <div className="pw-drawer-stepper" role="tablist" aria-label={`Pathway steps, ${steps.length} total`}>
+      <div className="pw-drawer-stepper" role="tablist" aria-label={t('Pathway steps, {count} total', { count: steps.length })}>
         {steps.map((step, index) => {
           const done = (selection[step.step]?.length ?? 0) > 0
           const isActive = index === activeStepIndex
@@ -6280,11 +6246,11 @@ function PathwayEnzymePickerDrawer({
               aria-selected={isActive}
               className={`pw-drawer-chip${isActive ? ' is-active' : ''}${done ? ' is-done' : ''}`}
               onClick={() => onActiveStepChange(index)}
-              title={`Step ${step.step}: ${step.sourceName} → ${step.targetName}`}
-              aria-label={`Step ${step.step}, ${done ? 'picked' : 'not picked'}`}
+              title={`${t('Step {index}', { index: step.step })}: ${step.sourceName} → ${step.targetName}`}
+              aria-label={`${t('Step {index}', { index: step.step })}, ${t(done ? 'picked' : 'not picked')}`}
             >
               <span className="pw-drawer-chip-tick">{done ? <Check size={12} /> : step.step}</span>
-              <span className="pw-drawer-chip-name">Step {step.step}</span>
+              <span className="pw-drawer-chip-name">{t('Step {index}', { index: step.step })}</span>
             </button>
           )
         })}
@@ -6299,12 +6265,12 @@ function PathwayEnzymePickerDrawer({
                 {activeStep.sourceName} <span className="pw-drawer-step-arrow">→</span> {activeStep.targetName}
               </span>
               {(selection[activeStep.step]?.length ?? 0) > 0 && (
-                <span className="pw-drawer-step-count">{selection[activeStep.step]?.length} picked</span>
+                <span className="pw-drawer-step-count">{t('{count} picked', { count: selection[activeStep.step]?.length ?? 0 })}</span>
               )}
             </h4>
             {activeLoading ? (
               <p className="pw-drawer-step-loading">
-                <Loader2 size={14} className="pw-drawer-spin" /> Loading enzymes for this step…
+                <Loader2 size={14} className="pw-drawer-spin" /> {t('Loading enzymes for this step…')}
               </p>
             ) : activeCandidates.length === 0 ? (
               <p className="pw-drawer-step-empty">{t("No enzyme data for this step")}</p>
@@ -6339,8 +6305,8 @@ function PathwayEnzymePickerDrawer({
                         type="button"
                         className="pw-drawer-candidate-open"
                         onClick={() => onOpenEnzyme(enzyme.enzymeId)}
-                        title={`View detail for ${entryLabel}`}
-                        aria-label={`View detail for ${entryLabel}`}
+                        title={t('View detail for {entry}', { entry: entryLabel })}
+                        aria-label={t('View detail for {entry}', { entry: entryLabel })}
                       >
                         <ArrowUpRight size={13} />
                       </button>
@@ -6355,7 +6321,7 @@ function PathwayEnzymePickerDrawer({
 
       <footer className="pw-drawer-footer">
         <span className="pw-drawer-count">
-          {chosenStepCount}/{steps.length} steps picked
+          {t('{picked}/{total} steps picked', { picked: chosenStepCount, total: steps.length })}
         </span>
         <button type="button" className="pw-drawer-add" disabled={!canAdd} onClick={handleAdd}>
           <Check size={15} /> {t('Add to downloading table')}
@@ -6443,10 +6409,10 @@ function MergedEnzymeDrawer({
   }
 
   return (
-    <aside className="pw-enzyme-drawer merged-enzyme-drawer" role="dialog" aria-label={`All ${members.length} entries in this group`}>
+    <aside className="pw-enzyme-drawer merged-enzyme-drawer" role="dialog" aria-label={t('All {count} entries in this group', { count: members.length })}>
       <header className="pw-drawer-header">
         <div>
-          <strong>{sourceLabel(unit.sourceType || '')} group</strong>
+          <strong>{t('{source} group', { source: sourceLabel(unit.sourceType || '') })}</strong>
           <span>{compoundLabel(unit.sourceId)} → {compoundLabel(unit.targetId)}</span>
         </div>
         <button type="button" className="pw-drawer-close" onClick={onClose} title={t("Close")} aria-label={t("Close the entry list")}>
@@ -6466,15 +6432,15 @@ function MergedEnzymeDrawer({
         </div>
         <p className="merged-drawer-count">
           {rows.length === members.length
-            ? `${members.length.toLocaleString()} entries`
-            : `${rows.length.toLocaleString()} of ${members.length.toLocaleString()} entries`}
-          {queuedCount > 0 ? ` · ${queuedCount.toLocaleString()} in the download list` : ''}
+            ? t('{count} entries', { count: members.length })
+            : t('{count} of {total} entries', { count: rows.length, total: members.length })}
+          {queuedCount > 0 ? ` · ${t('{count} in the download list', { count: queuedCount })}` : ''}
         </p>
       </div>
 
       <div className="pw-drawer-body">
         {visible.length === 0 ? (
-          <p className="pw-drawer-step-empty">Nothing matches “{filter}”.</p>
+          <p className="pw-drawer-step-empty">{t('Nothing matches “{query}”.', { query: filter })}</p>
         ) : (
           <div className="pw-drawer-candidates">
             {visible.map((member) => {
@@ -6507,8 +6473,8 @@ function MergedEnzymeDrawer({
                     type="button"
                     className="pw-drawer-candidate-open"
                     onClick={() => onOpenEnzyme(enzymeId)}
-                    title={`Open ${entryLabel}`}
-                    aria-label={`Open ${entryLabel}`}
+                    title={t('View detail for {entry}', { entry: entryLabel })}
+                    aria-label={t('View detail for {entry}', { entry: entryLabel })}
                   >
                     <ArrowUpRight size={13} />
                   </button>
@@ -6519,18 +6485,18 @@ function MergedEnzymeDrawer({
         )}
         {visibleCount < rows.length && (
           <button type="button" className="merged-drawer-more" onClick={() => setVisibleCount((count) => count + MERGED_DRAWER_PAGE)}>
-            Show {Math.min(MERGED_DRAWER_PAGE, rows.length - visibleCount)} more
-            <small>{(rows.length - visibleCount).toLocaleString()} left</small>
+            {t('Show {count} more', { count: Math.min(MERGED_DRAWER_PAGE, rows.length - visibleCount) })}
+            <small>{t('{count} left', { count: rows.length - visibleCount })}</small>
           </button>
         )}
       </div>
 
       <footer className="pw-drawer-footer">
         <span className="pw-drawer-count">
-          {queuedCount.toLocaleString()} / {rows.length.toLocaleString()} in the download list
+          {t('{picked}/{total} in the download list', { picked: queuedCount, total: rows.length })}
         </span>
         <button type="button" className="pw-drawer-add" onClick={queueAll} disabled={rows.length === 0}>
-          <Download size={15} /> Queue all {rows.length.toLocaleString()} entries
+          <Download size={15} /> {t('Queue all {count} entries', { count: rows.length })}
         </button>
       </footer>
     </aside>

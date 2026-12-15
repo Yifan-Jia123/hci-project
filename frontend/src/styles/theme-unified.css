@@ -129,13 +129,6 @@ body { font-size: 16px; }
   .database-assistant-trigger { padding: 0 12px; }
   .database-assistant-trigger span { display: none; }
   .home-map-page .atlas-tools { bottom: 92px; right: 12px; }
-  .home-map-page .home-live-map {
-    left: 0;
-    right: 0;
-    width: 100%;
-    bottom: 84px;
-    height: calc(100% - var(--graph-band-bottom) - 84px - var(--home-feedback-height, 0px));
-  }
   .home-map-page .home-scope-feedback {
     width: max-content;
     max-width: calc(100% - 24px);
