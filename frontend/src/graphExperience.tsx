@@ -931,6 +931,7 @@ export function CompoundGraphHome({
   }, [])
 
   const viewModel = useMemo(() => createHomeViewModel(graph, positions, selectedPairKey, expandedEdges), [graph, positions, selectedPairKey, expandedEdges])
+  const depthById = useMemo(() => buildMapDepths(viewModel.nodes, viewModel.pairs), [viewModel])
   const selectedPair = viewModel.pairs.find((pair) => pair.key === selectedPairKey) ?? null
   const selectedNode = viewModel.nodes.find((node) => node.compoundId === selectedNodeId) ?? null
   const groupItemMap = useMemo(() => {
@@ -1307,6 +1308,14 @@ export function CompoundGraphHome({
     const layer = cameraLayerRef.current
     if (!layer) return
     layer.setAttribute('transform', cameraTransform(cameraRef.current, zoomScaleRef.current))
+    const pan = panRef.current
+    if (pan?.moved) {
+      const dx = cameraRef.current.x - pan.originCamera.x
+      const dy = cameraRef.current.y - pan.originCamera.y
+      const scale = 0.055 / (zoomScaleRef.current * (1 + Math.hypot(dx, dy) / 22))
+      layer.style.setProperty('--drift-x', `${dx * scale}px`)
+      layer.style.setProperty('--drift-y', `${dy * scale}px`)
+    }
   }
   const scheduleCameraTransform = () => {
     if (cameraFrameRef.current !== null) return
@@ -1364,6 +1373,8 @@ export function CompoundGraphHome({
     const panState = panRef.current
     if (!panState || panState.pointerId !== event.pointerId) return
     panRef.current = null
+    cameraLayerRef.current?.style.removeProperty('--drift-x')
+    cameraLayerRef.current?.style.removeProperty('--drift-y')
     setMapDragging(false)
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     // 手势只 commit 这一次整树重渲染;JSX 的 transform 读的是 ref,值与 DOM 里已写的一致。
@@ -2550,6 +2561,10 @@ export function CompoundGraphHome({
     && (!anyFilterActive || pairFilterMeta.get(selectedPair.key)?.visible !== false)
   const fanSource = fanVisible ? mapPositions[selectedPair.sourceId] : null
   const fanTarget = fanVisible ? mapPositions[selectedPair.targetId] : null
+  const depthStyle = (id: string) => ({
+    '--map-depth': depthById.get(id) ?? 0,
+    '--star-depth': (depthById.get(id) ?? 0) * 0.45 + stableJitter(id).x * 0.55,
+  } as CSSProperties)
   const homeMapStyle = {
     ['--home-label-scale' as string]: String(labelFontScale),
     ['--home-node-label-size' as string]: `${nodeLabelSize}px`,
@@ -3156,9 +3171,12 @@ export function CompoundGraphHome({
             {/* transform 故意从 ref 取值而不从 camera/zoomScale state：拖动中 state 尚未
                 commit,若此时有别的原因触发重渲染,用 state 会把画面弹回手势起点。
                 ref 在任何渲染时刻都是最新值,与手势期间直接写进 DOM 的值一致。 */}
-            <g ref={cameraLayerRef} className="home-map-camera" transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
+            <g ref={cameraLayerRef} className={`home-map-camera${focused && selectedPair ? ' has-depth-focus' : ''}`} transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
+              {(selectedPair ? [false, true] : [false]).map((foreground) => (
+              <g key={String(foreground)} className={foreground ? 'map-foreground' : 'map-base'}>
               <g className="home-map-edges live-map-edges">
                 {viewModel.pairs.map((pair) => {
+                  if ((pair === selectedPair) !== foreground) return null
                   const source = mapPositions[pair.sourceId]
                   const target = mapPositions[pair.targetId]
                   if (!source || !target) return null
@@ -3216,7 +3234,7 @@ export function CompoundGraphHome({
                     })
                   }
                   return (
-                    <g key={pair.key} className={distant ? 'home-map-edge-group is-distant' : 'home-map-edge-group'} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
+                    <g key={pair.key} style={depthStyle(pair.sourceId)} className={distant ? 'home-map-edge-group is-distant' : 'home-map-edge-group'} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
                       {!isExpanded && <title>{zh ? '点击展开查看反应方向' : 'Click to see reaction directions'}</title>}
                       {!isExpanded && (
                         <>
@@ -3284,10 +3302,11 @@ export function CompoundGraphHome({
 
               <g className="home-map-nodes">
                 {viewModel.nodes.map((node) => {
+                  const pairEndpoint = selectedPair?.sourceId === node.compoundId || selectedPair?.targetId === node.compoundId
+                  if (pairEndpoint !== foreground) return null
                   const distant = focused && !selectedNeighborIds.has(node.compoundId)
                   if (distant && focus === 'only') return null
                   const nodeLabel = displayName(node.name, displayOrder)
-                  const pairEndpoint = selectedPair?.sourceId === node.compoundId || selectedPair?.targetId === node.compoundId
                   const selected = pairEndpoint || node.compoundId === selectedNodeId
                   const highlighted = !selected && highlightedNodeIds.has(node.compoundId)
                   const pathway = Boolean(activePathway?.compoundIds.includes(node.compoundId))
@@ -3301,7 +3320,7 @@ export function CompoundGraphHome({
                   const displayNodeSize = nodeSize * (emphasized ? 1.07 : neighbor ? 1.04 : 1)
                   const showNodeLabel = visibleLabelIds.has(node.compoundId)
                   return (
-                    <g key={node.compoundId} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
+                    <g key={node.compoundId} style={depthStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
                       {emphasized && !selected && (
                         <circle
                           className="selected-ring"
@@ -3347,8 +3366,8 @@ export function CompoundGraphHome({
                   )
                 })}
               </g>
-              {selectedPair && fanSource && fanTarget && (
-                <g ref={enzymeHitsRef} data-pair={selectedPairKey} fill="transparent" fillRule="evenodd" pointerEvents="fill" cursor="pointer"
+              {foreground && selectedPair && fanSource && fanTarget && (
+                <g ref={enzymeHitsRef} style={depthStyle(selectedPair.sourceId)} data-pair={selectedPairKey} fill="transparent" fillRule="evenodd" pointerEvents="fill" cursor="pointer"
                   onPointerDown={(event) => event.stopPropagation()}>
                   {drawnUnits.map((edge, index) => (
                     <path key={edge.key} d={enzymeBandPath(fanSource, fanTarget, index, drawnUnits.length)}
@@ -3358,6 +3377,8 @@ export function CompoundGraphHome({
                   ))}
                 </g>
               )}
+              </g>
+              ))}
             </g>
           </svg>
         )}
@@ -5044,13 +5065,7 @@ function createRadialHomeSeed(
   const seed: Record<string, Point> = {}
   if (nodes.length === 0) return seed
 
-  const neighbours = new Map<string, Set<string>>()
-  links.forEach((link) => {
-    if (!neighbours.has(link.sourceId)) neighbours.set(link.sourceId, new Set())
-    if (!neighbours.has(link.targetId)) neighbours.set(link.targetId, new Set())
-    neighbours.get(link.sourceId)?.add(link.targetId)
-    neighbours.get(link.targetId)?.add(link.sourceId)
-  })
+  const neighbours = homeNeighbours(links)
 
   const rank = new Map(nodes.map((node, index) => [node.compoundId, index]))
   const compare = (a: string, b: string) =>
@@ -5896,6 +5911,37 @@ function expansionNormal(direction: ExpansionDirection): Point {
   if (direction === 'right') return { x: 1, y: 0 }
   if (direction === 'top') return { x: 0, y: -1 }
   return { x: 0, y: 1 }
+}
+
+function homeNeighbours(links: Pick<PairEntry, 'sourceId' | 'targetId'>[]) {
+  const neighbours = new Map<string, Set<string>>()
+  for (const { sourceId, targetId } of links) {
+    if (!neighbours.has(sourceId)) neighbours.set(sourceId, new Set())
+    if (!neighbours.has(targetId)) neighbours.set(targetId, new Set())
+    neighbours.get(sourceId)?.add(targetId)
+    neighbours.get(targetId)?.add(sourceId)
+  }
+  return neighbours
+}
+
+// Give each connected component one pan offset so paths, endpoints and hit bands stay aligned.
+function buildMapDepths(nodes: NodeCard[], pairs: PairEntry[]) {
+  const neighbours = homeNeighbours(pairs)
+  const depths = new Map<string, number>()
+  for (const { compoundId } of nodes) {
+    if (depths.has(compoundId)) continue
+    const depth = stableJitter(compoundId).x
+    const pending = [compoundId]
+    depths.set(compoundId, depth)
+    for (const id of pending) {
+      for (const next of neighbours.get(id) ?? []) {
+        if (depths.has(next)) continue
+        depths.set(next, depth)
+        pending.push(next)
+      }
+    }
+  }
+  return depths
 }
 
 function stableJitter(value: string): Point {
