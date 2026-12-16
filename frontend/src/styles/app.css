@@ -7088,8 +7088,12 @@ body:has(.home-map-page) {
   transition: scale 300ms ease, opacity 300ms ease, filter 300ms ease;
 }
 
-.home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging, :focus-within) .home-map-node-dot {
+/* Keep the hit area stable when the pointer rests on the rim of a large star. */
+.home-map-camera .map-base .home-map-node:not(.selected, .highlighted, .pathway, .dragging) .home-map-node-dot {
   scale: calc(1 + var(--star-depth) * 0.17);
+}
+
+.home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging, :focus-within) .home-map-node-dot {
   opacity: calc(0.86 + var(--star-depth) * 0.14);
   filter: drop-shadow(0 0 calc(0.34px + var(--star-depth) * 0.19px) #ffc66d);
 }
