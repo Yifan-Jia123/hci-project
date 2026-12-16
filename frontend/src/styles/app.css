@@ -6569,7 +6569,7 @@ body:has(.home-map-page) {
   overflow: hidden;
   background:
     radial-gradient(ellipse at 53% 54%, rgba(5, 15, 39, 0.65), rgba(6, 17, 42, 0.38) 53%, rgba(2, 7, 23, 0.85) 92%),
-    #050e22 url("./galaxy.webp") center / cover no-repeat;
+    #050e22 url("./galaxy.jpeg") center / cover no-repeat;
 }
 
 .home-map-page .atlas-live-stage::before,
@@ -7069,6 +7069,62 @@ body:has(.home-map-page) {
 
 .home-map-page .home-map-pan-layer {
   fill: transparent;
+}
+
+.home-map-camera :is(.home-map-edge-group, .home-map-node, [data-pair]) {
+  translate: calc(var(--map-depth) * var(--drift-x, 0px)) calc(var(--map-depth) * var(--drift-y, 0px));
+  transition: translate 280ms ease-out, opacity 300ms ease, filter 300ms ease;
+}
+
+.home-map-svg.is-dragging .home-map-camera :is(.home-map-edge-group, [data-pair]) {
+  transition: none;
+}
+
+.map-base .home-map-edge-group:not(.is-distant, :hover) {
+  opacity: calc(0.84 + var(--map-depth) * 0.16);
+}
+
+.home-map-camera .home-map-node-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: scale 300ms ease, opacity 300ms ease, filter 300ms ease;
+}
+
+.home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging, :focus-within) .home-map-node-dot {
+  scale: calc(1 + var(--star-depth) * 0.17);
+  opacity: calc(0.86 + var(--star-depth) * 0.14);
+  filter: drop-shadow(0 0 calc(0.34px + var(--star-depth) * 0.19px) #ffc66d);
+}
+
+.home-map-camera.has-depth-focus .map-base .is-distant:not(:hover, :focus-within) {
+  opacity: 0.24;
+  filter: blur(0.12px);
+}
+
+.home-map-camera .map-foreground .home-map-node-dot {
+  scale: 1.16;
+}
+
+.home-map-camera .map-foreground .home-map-edge-group {
+  filter: brightness(1.36) drop-shadow(0 0 0.14px rgba(158, 204, 255, 0.65));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-foreground {
+    animation: map-emerge 300ms ease-out;
+  }
+}
+
+@keyframes map-emerge {
+  from { opacity: 0.65; translate: 0 0.6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-map-camera :is(.home-map-edge-group, .home-map-node, .home-map-node-dot, [data-pair]) {
+    translate: none;
+    transition: none;
+  }
 }
 
 .home-map-page .home-map-path,
