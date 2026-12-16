@@ -6810,8 +6810,8 @@ body:has(.home-map-page) {
 
 .graph-filter-sidebar {
   left: 18px;
-  top: var(--graph-band-gap);
-  bottom: 72px;
+  top: var(--filter-top);
+  bottom: var(--filter-bottom);
   z-index: 5;
   width: 140px;
   display: grid;
@@ -6912,7 +6912,7 @@ body:has(.home-map-page) {
 
 .graph-zoom-controls {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  grid-template-columns: 28px minmax(0, 1fr) 28px auto;
   align-items: center;
   gap: 4px;
   margin: 8px 10px 2px;
@@ -6940,8 +6940,7 @@ body:has(.home-map-page) {
 }
 
 .graph-zoom-controls button:last-child {
-  grid-column: 1 / -1;
-  width: 100%;
+  padding-inline: 10px;
   font-size: 13px;
 }
 

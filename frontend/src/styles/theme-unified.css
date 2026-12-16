@@ -133,10 +133,16 @@ body { font-size: 16px; }
     gap: 4px 8px;
     padding: 6px 10px;
   }
+  .atlas-live-stage {
+    --filter-top: calc(var(--graph-band-bottom) + 6px);
+  }
+  .atlas-live-stage:has(.home-map-stats) {
+    --filter-bottom: 86px;
+  }
   .home-map-page .graph-filter-sidebar {
-    top: calc(var(--graph-band-bottom) + 6px);
+    top: var(--filter-top);
     left: 8px;
-    bottom: 86px;
+    bottom: var(--filter-bottom);
     width: min(310px, calc(100vw - 56px));
     grid-template-columns: minmax(0, 1fr);
     z-index: 12;
