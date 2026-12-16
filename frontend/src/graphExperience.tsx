@@ -21,7 +21,6 @@ import {
   X,
 } from 'lucide-react'
 import {
-  createEnzymeBatchDownload,
   createEnzymeDownload,
   enzymeDetailQueueEntity,
   loadExpandedEdgeGroup,
@@ -650,7 +649,7 @@ export function CompoundGraphHome({
     card: HomePathwayCard
     graph: HomeGraphData
     chain: string[]
-    restore: { graph: HomeGraphData; positions: Record<string, Point>; camera: Point }
+    restore: { graph: HomeGraphData; positions: Record<string, Point>; camera: Point; zoom: number }
   } | null>(null)
   /** Right slide-in enzyme picker (per-step multi-select) opened by the detail
    *  bar's Download button.While open the map stays fully usable (no modal backdrop):
@@ -672,6 +671,8 @@ export function CompoundGraphHome({
    *  not already be on the chain (no loops). Reaching the session end compound
    *  finishes the trace and returns a pathway card for the traced chain. */
   const [traceChain, setTraceChain] = useState<string[] | null>(null)
+  const traceBarRef = useRef<HTMLDivElement>(null)
+  const traceView = useRef<{ zoom: number; camera: Point } | null>(null)
   /** One-line guidance shown in the trace bar (illegal pick, current hint...). */
   const [traceHint, setTraceHint] = useState<string | null>(null)
   const [searchFeedback, setSearchFeedback] = useState<string | null>(null)
@@ -1126,6 +1127,142 @@ export function CompoundGraphHome({
     if (outgoing) outgoing.forEach((id) => { if (!onChain.has(id)) next.add(id) })
     return next
   }, [traceChain, traceAdjacency])
+
+  // Fit only the current hop in the uncovered portion of the SVG. Keep the
+  // original layout and focus preference intact, including on undo and resize.
+  useLayoutEffect(() => {
+    const svg = svgRef.current
+    const bar = traceBarRef.current
+    if (!svg || !bar || !traceCurrentId || !traceNextIds || hidden) return
+    const fit = () => {
+      const box = svg.getBoundingClientRect()
+      const unit = Math.min(box.width / HOME_VIEWBOX_WIDTH, box.height / HOME_VIEWBOX_HEIGHT)
+      if (!unit) return
+      const sidebar = svg.parentElement?.querySelector('.graph-filter-sidebar:not(.is-collapsed)')
+      const left = Math.max(box.left, sidebar?.getBoundingClientRect().right ?? box.left)
+      const top = Math.max(box.top, bar.getBoundingClientRect().bottom)
+      const points = [traceCurrentId, ...traceNextIds].map(id => positionsRef.current[id]).filter(Boolean)
+      if (!points.length) return
+      const xs = points.map(p => p.x), ys = points.map(p => p.y)
+      const x = Math.min(...xs), y = Math.min(...ys)
+      const w = Math.max(...xs) - x, h = Math.max(...ys) - y
+      const zoom = Math.max(0.2, Math.min(HOME_INITIAL_ZOOM,
+        (box.right - left - 48) / (unit * (w + 16)),
+        (box.bottom - top - 100) / (unit * (h + 14))))
+      zoomScaleRef.current = zoom
+      setZoomScale(zoom)
+      focusCameraOnPoint({ x: x + w / 2, y: y + h / 2 }, {
+        x: HOME_VIEWBOX_WIDTH / 2 + (left - box.left) / (2 * unit),
+        y: HOME_VIEWBOX_HEIGHT / 2 + (top - box.top - 48) / (2 * unit),
+      })
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(svg)
+    observer.observe(bar)
+    return () => observer.disconnect()
+  }, [traceCurrentId, traceNextIds, filtersOpen, hidden])
+  // Fit the horizontal pathway chain or union graph into the visible part of the
+  // stage, keeping it clear of the sidebar, footer, results panel and floating
+  // detail card. Skipped while 连星 owns the camera so its own hop-fit stays exact.
+  const pathwayFitActive = Boolean(pathwaySession) && !hidden && traceChain === null
+  useLayoutEffect(() => {
+    if (!pathwayFitActive) return
+    const svg = svgRef.current
+    if (!svg) return
+    const fit = () => {
+      const box = svg.getBoundingClientRect()
+      if (box.width <= 0 || box.height <= 0) return
+      const points = Object.values(positionsRef.current)
+      if (points.length === 0) return
+      const unit = Math.min(box.width / HOME_VIEWBOX_WIDTH, box.height / HOME_VIEWBOX_HEIGHT)
+      if (!unit) return
+      const offsetX = box.left + (box.width - HOME_VIEWBOX_WIDTH * unit) / 2
+      const offsetY = box.top + (box.height - HOME_VIEWBOX_HEIGHT * unit) / 2
+      const page = svg.closest('.home-map-page')
+      let left = box.left
+      let right = box.right
+      let top = box.top
+      let bottom = box.bottom
+      const sidebar = page?.querySelector<HTMLElement>('.graph-filter-sidebar:not(.is-collapsed)')
+      if (sidebar) {
+        const rect = sidebar.getBoundingClientRect()
+        if (rect.width > 0 && rect.right > left && rect.right < box.left + box.width * 0.55) {
+          left = Math.max(left, rect.right + 14)
+        }
+      }
+      const footer = page?.querySelector<HTMLElement>('.map-footer-stats')
+      if (footer) {
+        const rect = footer.getBoundingClientRect()
+        if (rect.height > 0 && rect.top > box.top + box.height * 0.55) bottom = Math.min(bottom, rect.top - 12)
+      }
+      if (detailOpen) {
+        const card = page?.querySelector<HTMLElement>('.pw-detail-bar')
+        if (card) {
+          const rect = card.getBoundingClientRect()
+          if (rect.height > 0) {
+            if (rect.bottom < box.top + box.height * 0.62) top = Math.max(top, rect.bottom + 14)
+            else right = Math.min(right, rect.left - 14)
+          }
+        }
+      } else {
+        const panel = page?.querySelector<HTMLElement>('.live-pathway-card')
+        if (panel) {
+          const rect = panel.getBoundingClientRect()
+          if (rect.width > 0 && rect.height > 0) {
+            if (rect.left > box.left + box.width * 0.5) right = Math.min(right, rect.left - 16)
+            else if (rect.top > box.top + box.height * 0.45) bottom = Math.min(bottom, rect.top - 12)
+          }
+        }
+      }
+      if (right - left < 120) {
+        left = box.left
+        right = box.right
+      }
+      if (bottom - top < 100) {
+        top = box.top
+        bottom = box.bottom
+      }
+      const padX = Math.min(36, Math.max(12, box.width * 0.018))
+      left += padX
+      right -= padX
+      top += 10
+      bottom -= 10
+      if (right <= left || bottom <= top) return
+      const xs = points.map((point) => point.x)
+      const ys = points.map((point) => point.y)
+      // Reserve room for the labels drawn under each node (up to 16 chars wide).
+      const worldLeft = Math.min(...xs) - 11
+      const worldRight = Math.max(...xs) + 11
+      const worldTop = Math.min(...ys) - 3
+      const worldBottom = Math.max(...ys) + 14
+      const worldWidth = Math.max(1, worldRight - worldLeft)
+      const worldHeight = Math.max(1, worldBottom - worldTop)
+      const zoom = Math.max(0.16, Math.min(HOME_INITIAL_ZOOM,
+        (right - left) / (unit * worldWidth),
+        (bottom - top) / (unit * worldHeight)))
+      zoomScaleRef.current = zoom
+      setZoomScale(zoom)
+      const center = { x: (worldLeft + worldRight) / 2, y: (worldTop + worldBottom) / 2 }
+      const target = {
+        x: ((left + right) / 2 - offsetX) / unit,
+        y: ((top + bottom) / 2 - offsetY) / unit,
+      }
+      focusCameraOnPoint(center, target)
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(svg)
+    const page = svg.closest('.home-map-page')
+    const targets = [
+      page?.querySelector<HTMLElement>('.pw-detail-bar'),
+      page?.querySelector<HTMLElement>('.live-pathway-card'),
+      page?.querySelector<HTMLElement>('.map-footer-stats'),
+      page?.querySelector<HTMLElement>('.graph-filter-sidebar'),
+    ].filter((element): element is HTMLElement => Boolean(element))
+    targets.forEach((element) => observer.observe(element))
+    return () => observer.disconnect()
+  }, [pathwayFitActive, detailOpen, pathwayDetail?.card.pathwayId, filtersOpen])
   /** Build a synthetic pathway card for a chain the user traced by clicking, so
    *  the traced route can be highlighted and returned exactly like a server card.
    *  Steps resolve against the session union graph's real pair/edge ids. */
@@ -1730,6 +1867,13 @@ export function CompoundGraphHome({
     traceHintTimerRef.current = window.setTimeout(() => setTraceHint(null), 3600)
   }
   const stopTrace = () => {
+    if (traceView.current) {
+      cameraRef.current = traceView.current.camera
+      setCamera(traceView.current.camera)
+      zoomScaleRef.current = traceView.current.zoom
+      setZoomScale(traceView.current.zoom)
+      traceView.current = null
+    }
     setTraceChain(null)
     setTraceHint(null)
     clearTraceHintTimer()
@@ -1739,6 +1883,7 @@ export function CompoundGraphHome({
    *  Cancel button can hand the map back to it. */
   const beginTrace = () => {
     if (!pathwaySession || traceChain || !traceStartId) return
+    traceView.current = { zoom: zoomScaleRef.current, camera: cameraRef.current }
     preTraceRef.current = { card: activePathway, id: selectedPathwayId }
     setComposerOpen(false)
     setSelectedPairKey(null)
@@ -1766,15 +1911,8 @@ export function CompoundGraphHome({
     const prior = preTraceRef.current
     stopTrace()
     preTraceRef.current = { card: null, id: null }
-    if (prior.card) {
-      selectPathwayCard(prior.card)
-    } else {
-      setActivePathway(null)
-      setSelectedPathwayId(null)
-      setHighlightedNodeIds(new Set())
-      setHighlightedEdgeIds(new Set())
-      setHighlightedEdgeGroupIds(new Set())
-    }
+    setActivePathway(prior.card)
+    setSelectedPathwayId(prior.id)
   }
   /** The trace reached its endpoint: surface the traced chain as a result card.
    *  If it coincides with a server-returned card, that row is selected instead
@@ -1946,6 +2084,7 @@ export function CompoundGraphHome({
    *  map, hand the browse graph back. Keeps ``searchMode`` untouched so the
    *  caller decides which system owns the surface next. */
   const clearPathwayResults = () => {
+    stopTrace()
     if (pathwaySession) {
       restoreBrowseGraph()
       browseSnapshotRef.current = null
@@ -1954,7 +2093,6 @@ export function CompoundGraphHome({
     // so a stale single-chain graph can never linger after the session is dropped.
     setPathwayDetail(null)
     setPickerOpen(false)
-    stopTrace()
     preTraceRef.current = { card: null, id: null }
     setPathwaySession(null)
     setSelectedPathwayId(null)
@@ -2304,7 +2442,6 @@ export function CompoundGraphHome({
     setHighlightedEdgeIds(new Set())
     setHighlightedEdgeGroupIds(new Set())
     setSearchFeedback(null)
-    focusCameraOnPath(card.compoundIds)
   }
 
   /** Open the in-map single-route detail sub-view for one returned card. Swaps
@@ -2316,14 +2453,14 @@ export function CompoundGraphHome({
     if (traceChain) stopTrace()
     const chainGraph = buildPathwayChainGraph(card, pathwaySession.graph)
     if (chainGraph.nodes.length === 0) return
-    const layout = createHomeLayout(chainGraph)
-    const chainPositions = pathwayPositions(layout.positions, card.compoundIds)
+    const chainPositions = pathwayChainPositions(card.compoundIds)
     // Snapshot the union view before swapping. Points are never mutated after a
     // set, so a shallow copy of the positions map is a safe restore point.
     const restore = {
       graph: graphRef.current ?? pathwaySession.graph,
       positions: { ...positionsRef.current },
       camera: { ...cameraRef.current },
+      zoom: zoomScaleRef.current,
     }
     clearPairSelection()
     setSelectedPathwayId(null)
@@ -2349,9 +2486,11 @@ export function CompoundGraphHome({
     graphRef.current = detail.restore.graph
     positionsRef.current = detail.restore.positions
     cameraRef.current = detail.restore.camera
+    zoomScaleRef.current = detail.restore.zoom
     setGraph(detail.restore.graph)
     setPositions(detail.restore.positions)
     setCamera(detail.restore.camera)
+    setZoomScale(detail.restore.zoom)
     setPathwayDetail(null)
     setPickerOpen(false)
     clearPairSelection()
@@ -2501,8 +2640,7 @@ export function CompoundGraphHome({
         browseSnapshotRef.current = { graph: currentGraph, positions: positionsRef.current, camera: cameraRef.current }
       }
       clearPairSelection()
-      const layout = createHomeLayout(res.graph)
-      const layoutPositions = pathwayPositions(layout.positions, res.items[0].compoundIds)
+      const layoutPositions = pathwayUnionPositions(res.items)
       graphRef.current = res.graph
       positionsRef.current = layoutPositions
       setGraph(res.graph)
@@ -2523,16 +2661,6 @@ export function CompoundGraphHome({
     } finally {
       setPathwaySearchLoading(false)
     }
-  }
-
-  const focusCameraOnPath = (compoundIds: string[]) => {
-    const points = compoundIds.map((id) => positionsRef.current[id]).filter(Boolean)
-    if (points.length === 0) return
-    const center = {
-      x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
-      y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
-    }
-    focusCameraOnPoint(center, { x: 42, y: 56 })
   }
 
   const compoundImageUrl = (compound: HomeGraphCompound) => {
@@ -2556,12 +2684,13 @@ export function CompoundGraphHome({
     selectedNeighborIds.add(selectedPair.targetId)
   }
 
+  const pathwayFocus = !traceChain && (detailOpen || Boolean(pathwaySession))
   const focused = Boolean((selectedNodeId || selectedPair) && !traceChain && !pickerOpen && focus !== 'all')
   const visibleLabelIds = pickVisibleHomeLabelIds(
     viewModel.nodes, positions, nodeSize, nodeLabelSize * labelFontScale,
     (id) => id === selectedNodeId || id === selectedPair?.sourceId || id === selectedPair?.targetId || id === traceEndId
       ? 2
-      : Number(highlightedNodeIds.has(id) || Boolean(activePathway?.compoundIds.includes(id)) || selectedNeighborIds.has(id) || Boolean(traceNextIds?.has(id))),
+      : Number(highlightedNodeIds.has(id) || pathwayFocus || Boolean(activePathway?.compoundIds.includes(id)) || selectedNeighborIds.has(id) || Boolean(traceNextIds?.has(id))),
   )
 
   const panelToggle = (
@@ -3137,19 +3266,13 @@ export function CompoundGraphHome({
         )}
 
         {traceChain && searchMode === 'pathway' && !loading && !error && graph && !detailOpen && (
-          <div className="pw-trace-bar" role="status" aria-live="polite">
+          <div className="pw-trace-bar" ref={traceBarRef} aria-live="polite">
             <span className="pw-trace-strong">
               <Link2 size={13} />
               <strong>{t('{count} nodes', { count: traceChain.length })}</strong>
             </span>
             <span className="pw-trace-current" title={t("Current compound")}>{compoundName(traceCurrentId || '')}</span>
-            {traceHint ? (
-              <span className="pw-trace-hint is-error">{t(traceHint)}</span>
-            ) : (
-              <span className="pw-trace-guide">
-                {t('Click a ringed compound connected to the current one. Reach {end} to finish. Revisiting a node is not allowed.', { end: compoundName(traceEndId || '') })}
-              </span>
-            )}
+            <span className="pw-trace-guide">{zh ? '终点' : 'Goal'} · {compoundName(traceEndId || '')}</span>
             <button type="button" className="pw-trace-undo" onClick={undoTrace} disabled={!traceChain || traceChain.length <= 1} title={t("Undo the last pick")}>
               <ArrowLeft size={13} />
               <span>{t("Undo")}</span>
@@ -3158,6 +3281,17 @@ export function CompoundGraphHome({
               <X size={13} />
               <span>{t("Cancel")}</span>
             </button>
+            <div className="pw-trace-options" key={traceCurrentId}>
+              {traceNextIds?.size ? <>
+                <strong>{zh ? '下一步' : 'Next'}</strong>
+                {[...traceNextIds].map(id => (
+                  <button type="button" key={id} onClick={() => handleTraceTap(id)}>
+                    {compoundName(id)}{id === traceEndId && (zh ? ' · 完成' : ' · Finish')}
+                  </button>
+                ))}
+              </> : <span>{zh ? '暂无可选节点，请撤销上一步或调整筛选。' : 'No next step. Undo or adjust filters.'}</span>}
+            </div>
+            {traceHint && <span className="pw-trace-hint is-error">{t(traceHint)}</span>}
           </div>
         )}
 
@@ -3205,7 +3339,7 @@ export function CompoundGraphHome({
             {/* transform 故意从 ref 取值而不从 camera/zoomScale state：拖动中 state 尚未
                 commit,若此时有别的原因触发重渲染,用 state 会把画面弹回手势起点。
                 ref 在任何渲染时刻都是最新值,与手势期间直接写进 DOM 的值一致。 */}
-            <g ref={cameraLayerRef} className={`home-map-camera${focused && selectedPair ? ' has-depth-focus' : ''}`} transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
+            <g ref={cameraLayerRef} className={`home-map-camera${focused && selectedPair ? ' has-depth-focus' : ''}${traceChain ? ' is-tracing' : ''}`} transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
               {(selectedPair ? [false, true] : [false]).map((foreground) => (
               <g key={String(foreground)} className={foreground ? 'map-foreground' : 'map-base'}>
               <g className="home-map-edges live-map-edges">
@@ -3243,7 +3377,9 @@ export function CompoundGraphHome({
                   const highlightedPair = !selectedPairKey && (pairGroupIds.some((groupId) => highlightedEdgeGroupIds.has(groupId)) || pair.edgeIds.some((edgeId) => highlightedEdgeIds.has(edgeId)))
                   const pathwayPair = Boolean(activePathway && activePathwayStepKeys?.has(pair.key))
                   const pairActive = selectedPairKey === pair.key
-                  const showPairLabel = pairActive || highlightedPair || pathwayPair || zoomScale >= 1.8
+                  const tracePath = Boolean(traceChain && pathwayPair)
+                  const traceMuted = Boolean(traceChain && !pathwayPair)
+                  const showPairLabel = pairActive || highlightedPair || pathwayPair || (!traceChain && zoomScale >= 1.8)
                   const collapsedStroke = (pairActive ? 2.2 : highlightedPair ? 2.6 : pathwayPair ? 1.7 : 0.85) * edgeThickness
                   // In a scoped result, expanding a composite can surface background
                   // isoenzymes alongside the enzymes that were actually searched. Tag
@@ -3268,7 +3404,7 @@ export function CompoundGraphHome({
                     })
                   }
                   return (
-                    <g key={pair.key} style={depthStyle(pair.sourceId)} className={distant ? 'home-map-edge-group is-distant' : 'home-map-edge-group'} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
+                    <g key={pair.key} style={depthStyle(pair.sourceId)} className={`home-map-edge-group${distant ? ' is-distant' : ''}${tracePath ? ' trace-path' : ''}${traceMuted ? ' trace-muted' : ''}`} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
                       {!isExpanded && <title>{zh ? '点击展开查看反应方向' : 'Click to see reaction directions'}</title>}
                       {!isExpanded && (
                         <>
@@ -3350,11 +3486,12 @@ export function CompoundGraphHome({
                   const traceCurrent = Boolean(traceChain && node.compoundId === traceCurrentId)
                   const traceReachable = Boolean(traceChain && traceNextIds?.has(node.compoundId))
                   const traceGoal = Boolean(traceChain && node.compoundId === traceEndId)
+                  const traceMuted = Boolean(traceChain && !traceChain.includes(node.compoundId) && !traceReachable && !traceGoal)
                   const emphasized = selected || highlighted || pathway
                   const displayNodeSize = nodeSize * (emphasized ? 1.07 : neighbor ? 1.04 : 1)
-                  const showNodeLabel = visibleLabelIds.has(node.compoundId)
+                  const showNodeLabel = !traceMuted && (traceCurrent || traceReachable || visibleLabelIds.has(node.compoundId))
                   return (
-                    <g key={node.compoundId} style={starStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
+                    <g key={node.compoundId} style={starStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${traceMuted ? 'trace-muted' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
                       {emphasized && !selected && (
                         <circle
                           className="selected-ring"
@@ -3381,7 +3518,7 @@ export function CompoundGraphHome({
                         onPointerCancel={finishNodeDrag}
                         onLostPointerCapture={finishNodeDrag}
                       />
-                      {traceGoal && (
+                      {traceGoal && traceReachable && (
                         <circle className="trace-goal-ring" cx={0} cy={0} r={displayNodeSize + 1.45} />
                       )}
                       {traceCurrent && (
@@ -3501,7 +3638,7 @@ export function CompoundGraphHome({
                 <button type="button" className="atlas-tool" disabled={!selectedUnits.size} aria-pressed={selectedOnly} onClick={() => setSelectedOnly(!selectedOnly)}>
                   {selectedOnly ? (zh ? '展开全部连线' : 'Show all lines') : (zh ? '只看选中连线' : 'Show selected only')}
                 </button>
-                {multiSelect && <SelectedEnzymeDownload units={selectedUnits} zh={zh} />}
+                {multiSelect && <SelectedEnzymeDownload units={selectedUnits} compoundLabel={compoundName} zh={zh} onQueueMany={onQueueMany} />}
               </div>
             )}
             {cardUnits.map((group) => {
@@ -3563,7 +3700,7 @@ export function CompoundGraphHome({
           </div>
         )}
 
-        {searchMode === 'pathway' && pathwaySession && !detailOpen && !selectedPair && !selectedNode && (
+        {searchMode === 'pathway' && pathwaySession && !traceChain && !detailOpen && !selectedPair && !selectedNode && (
           <div className="pathway-result-card live-pathway-card map-draggable-panel" style={panelStyle}>
             <div className="stack-heading pathway-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <div>
@@ -3604,9 +3741,8 @@ export function CompoundGraphHome({
                     <button
                       type="button"
                       className="pathway-card-main"
-                      onClick={() => selectPathwayCard(card)}
-                      aria-pressed={isActive}
-                      title={`${t("Highlight this pathway on the map")}: ${card.summary}`}
+                      onClick={() => openPathwayDetail(card)}
+                      title={`${t("View this route's detail")}: ${card.summary}`}
                     >
                       <span className="pathway-row-index">{index + 1}</span>
                       <span className="pathway-row-main">
@@ -3628,19 +3764,6 @@ export function CompoundGraphHome({
                       title={queued ? t('Remove route from downloading table') : t('Add route to downloading table')}
                     >
                       {queued ? <Check size={14} /> : <Download size={14} />}
-                    </button>
-                    <button
-                      type="button"
-                      className="pathway-detail-button"
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        openPathwayDetail(card)
-                      }}
-                      aria-label={t('View route {index} detail', { index: index + 1 })}
-                      title={t("View this route's detail")}
-                    >
-                      <ArrowUpRight size={13} />
-                      <span>{t("Detail")}</span>
                     </button>
                   </div>
                 )
@@ -3689,7 +3812,7 @@ export function CompoundGraphHome({
                 <span className="pw-detail-summary-arrow"> → </span>
                 {compoundName(pathwayDetail.chain[pathwayDetail.chain.length - 1])}
               </strong>
-              <span>
+              <span className="pw-detail-meta">
                 {pathwayDetail.card.stepCount} {t('steps')} · {routeStatus(pathwayDetail.chain)}
               </span>
             </div>
@@ -4810,11 +4933,91 @@ function scopeMinGapFor(nodeCount: number): number {
  * `focusId` (the searched compound, when it made it into the graph) is pinned
  * to the stage centre so the neighbourhood reads as centred on it.
  */
-function pathwayPositions(positions: Record<string, Point>, chain: string[]) {
-  if (chain.length === 2 && Object.keys(positions).length === 2) {
-    return { [chain[0]]: { x: 33, y: 59 }, [chain[1]]: { x: 67, y: 59 } }
+const PATHWAY_LAYOUT_Y = 59
+const PATHWAY_LAYOUT_MIN_SPAN = 72
+const PATHWAY_LAYOUT_MIN_STEP = 24
+const PATHWAY_LAYOUT_MAX_BRANCH_SPAN = 64
+const PATHWAY_LAYOUT_MAX_BRANCH_STEP = 24
+
+function pathwayChainPositions(chain: string[]) {
+  const ids = [...new Set(chain)]
+  const positions: Record<string, Point> = {}
+  if (ids.length === 0) return positions
+  const step = ids.length > 1 ? Math.max(PATHWAY_LAYOUT_MIN_STEP, PATHWAY_LAYOUT_MIN_SPAN / (ids.length - 1)) : 0
+  ids.forEach((id, index) => {
+    positions[id] = { x: 50 + (index - (ids.length - 1) / 2) * step, y: PATHWAY_LAYOUT_Y }
+  })
+  return positions
+}
+
+/** Lay every returned route out left→right: compounds are assigned to the
+ *  furthest step they occupy (longest path over the directed route edges), then
+ *  spread evenly per layer with shared compounds sitting on one node. */
+function pathwayUnionPositions(cards: HomePathwayCard[]) {
+  const ids: string[] = []
+  const hint = new Map<string, number>()
+  cards.forEach((card) => card.compoundIds.forEach((id) => {
+    if (hint.has(id)) return
+    hint.set(id, ids.length)
+    ids.push(id)
+  }))
+  const positions: Record<string, Point> = {}
+  if (ids.length === 0) return positions
+  const outgoing = new Map(ids.map((id) => [id, new Set<string>()]))
+  const indegree = new Map(ids.map((id) => [id, 0]))
+  cards.forEach((card) => {
+    for (let index = 0; index + 1 < card.compoundIds.length; index += 1) {
+      const from = card.compoundIds[index]
+      const to = card.compoundIds[index + 1]
+      if (from === to || !outgoing.has(from) || !outgoing.has(to)) continue
+      const next = outgoing.get(from)!
+      if (next.has(to)) continue
+      next.add(to)
+      indegree.set(to, (indegree.get(to) || 0) + 1)
+    }
+  })
+  const layer = new Map(ids.map((id) => [id, 0]))
+  const remaining = new Map(indegree)
+  const queue = ids.filter((id) => (remaining.get(id) || 0) === 0)
+  const settled = new Set<string>()
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const id = queue[cursor]
+    settled.add(id)
+    outgoing.get(id)!.forEach((to) => {
+      layer.set(to, Math.max(layer.get(to) || 0, (layer.get(id) || 0) + 1))
+      const left = (remaining.get(to) || 0) - 1
+      remaining.set(to, left)
+      if (left === 0) queue.push(to)
+    })
   }
-  return fitScopeHomePositions(positions)
+  ids.forEach((id) => {
+    if (settled.has(id)) return
+    let deepest = 0
+    cards.forEach((card) => { deepest = Math.max(deepest, Math.max(card.compoundIds.indexOf(id), 0)) })
+    layer.set(id, deepest)
+  })
+  const layerValues = [...new Set(ids.map((id) => layer.get(id) || 0))].sort((a, b) => a - b)
+  const layerOrder = new Map(layerValues.map((value, index) => [value, index]))
+  const rows = new Map<number, string[]>()
+  ids.forEach((id) => {
+    const key = layerOrder.get(layer.get(id) || 0) || 0
+    const row = rows.get(key)
+    if (row) row.push(id)
+    else rows.set(key, [id])
+  })
+  const lastLayer = Math.max(layerValues.length - 1, 0)
+  const layerStep = lastLayer > 0 ? Math.max(PATHWAY_LAYOUT_MIN_STEP, PATHWAY_LAYOUT_MIN_SPAN / lastLayer) : 0
+  rows.forEach((row, key) => {
+    row.sort((a, b) => (hint.get(a) || 0) - (hint.get(b) || 0) || a.localeCompare(b))
+    const x = 50 + (key - lastLayer / 2) * layerStep
+    const stepY = row.length > 1
+      ? Math.min(PATHWAY_LAYOUT_MAX_BRANCH_STEP, PATHWAY_LAYOUT_MAX_BRANCH_SPAN / (row.length - 1))
+      : 0
+    row.forEach((id, index) => {
+      positions[id] = { x, y: PATHWAY_LAYOUT_Y + (index - (row.length - 1) / 2) * stepY }
+    })
+  })
+  return positions
 }
 
 function fitScopeHomePositions(positions: Record<string, Point>, focusId: string | null = null) {
@@ -5608,40 +5811,53 @@ function createHomeViewModel(graph: HomeGraphData | null, positions: Record<stri
   return { nodes, pairs: [...pairMap.values()] }
 }
 
-function SelectedEnzymeDownload({ units, zh }: { units: Set<ExpandedEdgeGroup>; zh: boolean }) {
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
-  const enzymes = new Map<string, { enzymeId: string; label: string }>()
+function SelectedEnzymeDownload({
+  units,
+  compoundLabel,
+  zh,
+  onQueueMany,
+}: {
+  units: Set<ExpandedEdgeGroup>
+  compoundLabel: (compoundId: string) => string
+  zh: boolean
+  onQueueMany: (entries: Entity[]) => void
+}) {
+  const [addedKey, setAddedKey] = useState<string | null>(null)
+  const entities = new Map<string, Entity>()
   for (const unit of units) {
     for (const member of unit.members ?? [unit]) {
-      enzymes.set(member.enzymeId, {
-        enzymeId: member.enzymeId,
-        label: member.representative.card?.primaryName || member.label,
-      })
+      const edge = member.representative
+      const enzymeId = edge.card?.enzymeId || edge.enzymeId
+      if (!entities.has(enzymeId)) {
+        entities.set(
+          enzymeId,
+          homeEnzymeToEntity(edge, enzymeId, compoundLabel(edge.sourceCompoundId), compoundLabel(edge.targetCompoundId)),
+        )
+      }
     }
   }
+  const selectionKey = [...entities.keys()].join('|')
+  const added = entities.size > 0 && addedKey === selectionKey
 
-  const download = async () => {
-    setStatus('loading')
-    try {
-      const { fileUrl } = await createEnzymeBatchDownload([...enzymes.values()])
-      if (!fileUrl) {
-        setStatus('error')
-        return
-      }
-      saveFile(fileUrl, fileNameFromUrl(fileUrl))
-      setStatus('idle')
-    } catch {
-      setStatus('error')
-    }
+  const addToQueue = () => {
+    if (!entities.size) return
+    onQueueMany([...entities.values()])
+    setAddedKey(selectionKey)
   }
 
   return (
     <>
-      <button type="button" className="atlas-tool enzyme-batch-download" disabled={!enzymes.size || status === 'loading'} onClick={download}>
-        {status === 'loading' ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
-        {zh ? '批量下载' : 'Download selected'} ({enzymes.size})
+      <button
+        type="button"
+        className="atlas-tool enzyme-batch-download"
+        disabled={!entities.size}
+        title={zh ? '加入下载队列' : 'Add to download queue'}
+        onClick={addToQueue}
+      >
+        <Download size={15} />
+        {zh ? '批量下载' : 'Download selected'} ({entities.size})
       </button>
-      {status === 'error' && <span role="alert">{zh ? '下载失败，请重试' : 'Download failed. Please retry.'}</span>}
+      {added && <span role="status">{zh ? '已加入下载队列' : 'Added to the download queue'}</span>}
     </>
   )
 }

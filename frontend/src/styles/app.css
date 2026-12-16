@@ -6246,11 +6246,12 @@ body:has(.home-map-page) {
 
 .app-shell:not(.home-shell) .downloads-tabbar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 6px;
+  align-items: stretch;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab {
   min-height: 58px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -6259,14 +6260,29 @@ body:has(.home-map-page) {
   font-size: 17px;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button span {
-  margin-left: 12px;
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab span {
+  margin-left: 2px;
   color: rgba(240, 234, 248, 0.66);
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button.active {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab.active {
   background: rgba(60, 37, 104, 0.72);
   border-color: rgba(146, 166, 202, 0.24);
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(8, 10, 16, 0.6);
+  color: #f4eef8;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .app-shell:not(.home-shell) .downloads-panel-group {
@@ -6518,7 +6534,11 @@ body:has(.home-map-page) {
   }
 
   .app-shell:not(.home-shell) .downloads-tabbar {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab {
+    grid-column: 1 / -1;
   }
 
   .app-shell:not(.home-shell) .download-row {
@@ -7636,6 +7656,12 @@ body:has(.home-map-page) {
 .home-map-page .enzyme-selection-tools [role="alert"] {
   flex-basis: 100%;
   color: #852222;
+}
+
+.home-map-page .enzyme-selection-tools [role="status"] {
+  flex-basis: 100%;
+  color: #1f5f46;
+  font-size: 13px;
 }
 
 .home-map-page .enzyme-selection-tools .atlas-tool[aria-pressed="true"] {

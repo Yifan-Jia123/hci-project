@@ -10,6 +10,30 @@ const query = '柠檬烯'
 const species = 'Arabidopsis thaliana'
 let browser
 
+test('trace keeps the next hop clickable and restores the previous view on cancel', async t => {
+  const page = await newPage(t, 1366)
+  await page.goto('/?mode=pathway&start=CHEBI:57907&end=variecolin')
+  const start = page.locator('.trace-start-button')
+  await start.waitFor()
+  const camera = page.locator('.home-map-camera')
+  const prior = await camera.getAttribute('transform')
+  await start.click()
+  assert.equal(await page.locator('.live-pathway-card').count(), 0)
+  const next = page.locator('.trace-reachable .home-map-node-dot')
+  await next.click({ timeout: 5000 })
+  assert.equal(await page.locator('.pw-trace-current').innerText(), 'variecoladiene')
+  await page.locator('.pw-trace-undo').click()
+  await page.locator('.pw-trace-options button').first().click()
+  assert.equal(await next.getAttribute('aria-label'), 'variecolin')
+  await page.locator('.pw-trace-cancel').click()
+  assert.equal(await camera.getAttribute('transform'), prior)
+  await start.click()
+  await next.click({ timeout: 5000 })
+  await next.click({ timeout: 5000 })
+  await page.locator('.live-pathway-card').waitFor({ timeout: 5000 })
+  assert.equal(await page.locator('.pw-trace-bar').count(), 0)
+})
+
 before(async () => {
   browser = await chromium.launch({ channel: process.env.REVIEW_BROWSER })
 })

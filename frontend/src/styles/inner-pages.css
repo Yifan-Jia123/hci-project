@@ -380,7 +380,7 @@
 }
 
 .home-map-page.downloads-atlas-page {
-  --atlas-background-image: url("./stars.jpeg");
+  --atlas-background-image: url("./downloads-bg.jpeg");
   --celestial-ink: #f4f8ff;
   --celestial-muted: #bccde4;
   --celestial-line: rgba(173, 203, 245, 0.25);
@@ -389,6 +389,9 @@
   --queue-surface: rgba(7, 20, 45, 0.64);
   --queue-header: rgba(50, 82, 128, 0.48);
   background-attachment: fixed;
+  /* Cover the viewport without upscaling the 2720x1530 bitmap past 1:1. */
+  background-size: auto, cover;
+  background-size: auto, min(max(100vw, calc(100vh * 16 / 9)), 2720px) auto;
   color: var(--celestial-ink);
   color-scheme: dark;
   scrollbar-color: #627ba1 #0d2143;
@@ -403,9 +406,20 @@
 }
 
 .app-shell:not(.home-shell) .downloads-shell {
-  grid-template-columns: 225px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 225px;
   gap: 18px;
   align-items: start;
+}
+
+/* DOM order keeps the export controls before the table for assistive tech and
+   keyboard flow; visual order puts the table on the left and the export setup
+   sidebar on the right. */
+.app-shell:not(.home-shell) .downloads-shell > .downloads-main {
+  order: 1;
+}
+
+.app-shell:not(.home-shell) .downloads-shell > .downloads-sidebar {
+  order: 2;
 }
 
 .app-shell:not(.home-shell) .downloads-main.section-panel {
@@ -415,10 +429,11 @@
 
 .app-shell:not(.home-shell) .downloads-tabbar {
   padding: 14px 14px 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: stretch;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab {
   min-height: 42px;
   border-radius: 6px 6px 0 0;
   border: 1px solid var(--celestial-line);
@@ -428,18 +443,44 @@
   font-weight: 800;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button span {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab span {
   color: var(--celestial-muted);
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button.active span {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab.active span {
   color: #394963;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button.active {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab.active {
   border-color: rgba(211, 190, 99, 0.6);
   background: var(--celestial-gold);
   color: var(--celestial-navy);
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--celestial-line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--celestial-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab:hover:not(:disabled) {
+  border-color: rgba(237, 227, 175, 0.74);
+  background: rgba(237, 227, 175, 0.16);
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .app-shell:not(.home-shell) .downloads-panel-group {
@@ -496,6 +537,117 @@
   color: #ffffff;
 }
 
+/* Enzyme queue table: the name opens the enzyme page, the accession opens
+   UniProt, the species fills the freed width, and one × removes the row. */
+.app-shell:not(.home-shell) .downloads-enzyme-header {
+  grid-template-columns: minmax(0, 1.8fr) minmax(112px, 0.75fr) minmax(0, 1.25fr) 60px;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-header span:first-child {
+  grid-column: auto;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-header span:last-child {
+  justify-self: end;
+}
+
+.app-shell:not(.home-shell) .download-row.download-row-enzyme,
+.app-shell:not(.home-shell) .downloads-panel-group .download-row.download-row-enzyme {
+  grid-template-columns: minmax(0, 1.8fr) minmax(112px, 0.75fr) minmax(0, 1.25fr) 60px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-name {
+  justify-self: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--celestial-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-name:hover {
+  color: #f3e9bc;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-name:focus-visible,
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot:focus-visible {
+  outline: 2px solid var(--celestial-gold);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-width: 0;
+  color: #d8e7ff;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot svg {
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot:hover {
+  color: var(--celestial-gold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot:hover svg {
+  opacity: 1;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-species {
+  min-width: 0;
+  color: var(--celestial-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-missing {
+  color: rgba(188, 205, 228, 0.55);
+}
+
+.app-shell:not(.home-shell) .download-row-enzyme .icon-button {
+  justify-self: end;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--celestial-muted);
+}
+
+.app-shell:not(.home-shell) .download-row-enzyme .icon-button:hover {
+  border-color: rgba(237, 227, 175, 0.6);
+  background: rgba(237, 227, 175, 0.14);
+  color: var(--celestial-ink);
+}
+
 .app-shell:not(.home-shell) .queue-icon {
   width: 28px;
   height: 28px;
@@ -538,6 +690,13 @@
   background: var(--celestial-gold);
   color: var(--celestial-navy);
   font-weight: 800;
+}
+
+.app-shell:not(.home-shell) .download-submit-pill:disabled {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(146, 166, 202, 0.3);
+  color: rgba(244, 248, 255, 0.62);
+  opacity: 1;
 }
 
 .app-shell:not(.home-shell) .downloads-summary .summary-panel {
@@ -797,7 +956,7 @@
 
 @media (max-width: 1500px) {
   .app-shell:not(.home-shell) .downloads-shell {
-    grid-template-columns: 225px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 225px;
   }
 
   .app-shell:not(.home-shell) .search-shell {
@@ -881,6 +1040,39 @@
   .app-shell:not(.home-shell) .downloads-panel-group .download-row {
     grid-template-columns: 32px minmax(0, 1fr) auto;
     border-radius: 6px;
+  }
+
+  .app-shell:not(.home-shell) .download-row.download-row-enzyme,
+  .app-shell:not(.home-shell) .downloads-panel-group .download-row.download-row-enzyme {
+    grid-template-columns: minmax(0, 1fr) 34px;
+    grid-template-areas:
+      "name remove"
+      "uniprot remove"
+      "species remove";
+    gap: 4px 10px;
+    padding: 10px 12px;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme .downloads-enzyme-name {
+    grid-area: name;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme .downloads-enzyme-uniprot {
+    grid-area: uniprot;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme .downloads-enzyme-species {
+    grid-area: species;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme .icon-button {
+    grid-area: remove;
+    align-self: center;
+    width: 34px;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme + .download-row-enzyme {
+    margin-top: 8px;
   }
 
   .app-shell:not(.home-shell) .download-row .icon-button {
@@ -1193,7 +1385,7 @@
    phone to two columns, leaving the main panel about 39px wide. */
 @media (min-width: 1181px) {
   .app-shell:not(.home-shell) .downloads-shell {
-    grid-template-columns: 264px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 264px;
   }
 
   /* Only while the panel is sticky. Capped to the viewport it is pinned into,
@@ -1234,20 +1426,10 @@
   gap: 12px;
 }
 
-.app-shell:not(.home-shell) .downloads-export-note {
-  margin: 0;
-  padding: 0 18px;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 13.5px;
-  line-height: 1.5;
-}
-
-/* Format radio. Each entry is two lines (key, then the human label), so the
-   shared `.downloads-format-item` box is re-laid out as a grid; the selected
-   one flips to the sidebar's gold so "which format is armed" is unmissable. */
+/* Format radio. Entries show only the format name; the selected one flips to
+   the sidebar's gold so "which format is armed" is unmissable. */
 .app-shell:not(.home-shell) .downloads-format-item {
   display: grid;
-  gap: 2px;
   align-content: center;
   min-height: 44px;
   padding: 8px 12px;
@@ -1264,20 +1446,10 @@
   letter-spacing: 0.05em;
 }
 
-.app-shell:not(.home-shell) .downloads-format-item small {
-  color: rgba(255, 255, 255, 0.66);
-  font-size: 12.5px;
-  line-height: 1.35;
-}
-
 .app-shell:not(.home-shell) .downloads-format-item.is-selected {
   border-color: rgba(237, 227, 175, 0.95);
   background: rgba(237, 227, 175, 0.92);
   color: var(--celestial-navy, #16233a);
-}
-
-.app-shell:not(.home-shell) .downloads-format-item.is-selected small {
-  color: rgba(22, 35, 58, 0.74);
 }
 
 .app-shell:not(.home-shell) .downloads-format-note {
@@ -1406,6 +1578,65 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.app-shell:not(.home-shell) .downloads-format-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.app-shell:not(.home-shell) .downloads-help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  text-transform: none;
+}
+
+.app-shell:not(.home-shell) .downloads-help-button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.app-shell:not(.home-shell) .downloads-help-button:hover,
+.app-shell:not(.home-shell) .downloads-help-button.is-open {
+  background: rgba(237, 227, 175, 0.16);
+  color: #fdf6dc;
+}
+
+.app-shell:not(.home-shell) .downloads-help-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  width: 232px;
+  padding: 10px 12px;
+  border: 1px solid rgba(237, 227, 175, 0.35);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #16283c, #0b1c39);
+  box-shadow: 0 18px 40px rgba(0, 5, 20, 0.5);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}
+
+.app-shell:not(.home-shell) .downloads-help-card strong {
+  color: #fdf6dc;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .app-shell:not(.home-shell) .downloads-column-count {
@@ -1635,6 +1866,7 @@
   overflow-x: clip;
 }
 
+html:has(.downloads-atlas-page),
 body:has(.downloads-atlas-page),
 #root:has(.downloads-atlas-page) {
   height: auto;
@@ -1664,41 +1896,9 @@ body:has(.downloads-atlas-page),
   gap: 14px;
 }
 
-/* The sidebar's panel header carries the one queue-wide action. Compact and
-   translucent so it reads as part of the header rather than a second primary
-   button next to the format list. */
-/* The header now holds a title and a button in a 264px panel, which wrapped
-   "Export setup" onto two lines. The title keeps its line; the button is the
-   one that gives way. */
+/* The header no longer holds the clear-queue button; keep the title on one line. */
 .app-shell:not(.home-shell) .downloads-page .downloads-sidebar .panel-header h2 {
   white-space: nowrap;
-}
-
-.app-shell:not(.home-shell) .downloads-clear-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: 0 0 auto;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.app-shell:not(.home-shell) .downloads-clear-button:hover:not(:disabled) {
-  border-color: rgba(237, 227, 175, 0.8);
-  background: rgba(237, 227, 175, 0.2);
-}
-
-.app-shell:not(.home-shell) .downloads-clear-button:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
 }
 
 .downloads-topnav-slot {

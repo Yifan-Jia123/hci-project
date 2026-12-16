@@ -14,6 +14,7 @@ type Message = {
 export function DatabaseAssistant({
   enzymeId,
   searchSet,
+  hidden = false,
   onOpenEnzyme,
   onOpenCompound,
   onSearch,
@@ -21,6 +22,8 @@ export function DatabaseAssistant({
 }: {
   enzymeId?: string
   searchSet: string[]
+  /** Hide the launcher (and any open panel) on pages where the assistant is not offered. */
+  hidden?: boolean
   onOpenEnzyme: (id: string) => void
   onOpenCompound: (id: string) => void
   onSearch: (query: string) => void
@@ -42,6 +45,10 @@ export function DatabaseAssistant({
     if (messagesRef.current) messagesRef.current.scrollTop = messagesRef.current.scrollHeight
   }, [messages, busy])
 
+  useEffect(() => {
+    if (hidden) setOpen(false)
+  }, [hidden])
+
   const ask = async (text: string) => {
     const question = text.trim()
     if (busy || question.length < 2) return
@@ -62,6 +69,8 @@ export function DatabaseAssistant({
   const examples = enzymeId
     ? (lang === 'zh' ? ['这个酶催化什么反应？', '这个酶的物种和分数是什么？'] : ['What reactions does this enzyme catalyze?', 'What is its organism and score?'])
     : (lang === 'zh' ? ['查找 limonene synthase', '查找 CHEBI:15384', '从 CHEBI:58057 到 CHEBI:15384 有通路吗？'] : ['Find limonene synthase', 'Find CHEBI:15384', 'From CHEBI:58057 to CHEBI:15384'])
+
+  if (hidden) return null
 
   return createPortal(
     <div className="database-assistant">

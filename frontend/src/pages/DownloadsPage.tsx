@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
-  ArrowUpRight,
   Check,
+  CircleHelp,
   Download,
   ExternalLink,
   Loader2,
   Route,
-  Search,
   X,
 } from 'lucide-react'
 import type { Entity } from '../types'
-import { getExternalRecordUrl, kindIcons, kindLabels } from '../lib/entities'
+import { enzymeAccession, getExternalRecordUrl, kindLabels } from '../lib/entities'
+import { organismLabel } from '../lib/chineseNames'
 import { createDownload, fetchDownloadFields, previewDownload } from '../api'
 import type {
   DownloadFieldCatalog,
@@ -29,21 +29,8 @@ type Tab = 'enzymes' | 'pathways'
  *  `downloadType` both key off the singular form. */
 const PAGE: Record<Tab, 'enzyme' | 'pathway'> = { enzymes: 'enzyme', pathways: 'pathway' }
 
-/** The main table is a fixed-column queue overview and deliberately does not
- *  mirror the export setup, so each tab has to say what its download produces. */
-const TAB_EXPORT_NOTE: Record<Tab, string> = {
-  enzymes:
-    'One row per queued enzyme. Pick the columns on the left; enzymes that fail to resolve are simply absent.',
-  pathways:
-    'A ZIP folder tree: one folder per route, holding a table for each step, a combined table with a Step column, and a Markdown diagram of the route. Steps with no chosen enzyme fall back to every enzyme the database has for that step.',
-}
-
-/** Format behaviour the column picker cannot express. */
-const FORMAT_NOTE: Record<string, string> = {
-  fasta:
-    'FASTA is one record per enzyme: a header line built from the columns you pick (joined with |), then the sequence. Enzymes with no sequence are skipped.',
-  zip: 'The chosen columns apply to every enzyme table inside the ZIP.',
-}
+const PATHWAY_ZIP_HELP =
+  'One folder per route, holding a table for each step, a combined table with a Step column, and a Markdown diagram of the route. Steps with no chosen enzyme fall back to every enzyme the database has for that step.'
 
 /** FASTA's header is a line, not a table, so its picker offers only the four
  *  fields that read well in one — in the order the format is documented in.
@@ -61,6 +48,9 @@ const toEnzymeItem = (entity: Entity): DownloadItem => ({
   entityId: entity.id,
   displayLabel: entity.name,
 })
+
+const enzymeOrganism = (entity: Entity) =>
+  entity.fields.find((field) => field.label === 'Organism')?.value?.trim() || entity.species?.trim() || ''
 
 /** A route has no server-side id to resolve against, so its compound chain and
  *  any per-step enzyme choices travel in the request. `displayLabel` becomes
@@ -127,9 +117,8 @@ function describeStats(stats: Record<string, number>, tab: Tab, zh = false): str
 export function DownloadsPage({
   downloadedItems,
   removeFromQueue,
-  clearQueue,
+  clearCategory,
   onOpenEntity,
-  openRecord,
   queueCount,
   onResetHome,
   onOpenSearch,
@@ -139,10 +128,9 @@ export function DownloadsPage({
 }: {
   downloadedItems: Entity[]
   removeFromQueue: (id: string) => void
-  clearQueue: () => void
+  clearCategory: (kind: 'enzyme' | 'pathway') => void
   /** The entity itself, not its id: see the call site for why. */
   onOpenEntity: (entity: Entity) => void
-  openRecord: (entity: Entity) => void
   /** For the home-style top bar: the queue badge, the brand button and the
    *  search box / nav all leave this page. */
   queueCount: number
@@ -177,6 +165,23 @@ export function DownloadsPage({
   const [preview, setPreview] = useState<DownloadPreview | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewStale, setPreviewStale] = useState(false)
+  const [zipHelpOpen, setZipHelpOpen] = useState(false)
+  const zipHelpRef = useRef<HTMLSpanElement | null>(null)
+
+  useEffect(() => {
+    if (!zipHelpOpen) return
+    const dismiss = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Escape') return
+      if (event instanceof PointerEvent && zipHelpRef.current?.contains(event.target as Node)) return
+      setZipHelpOpen(false)
+    }
+    window.addEventListener('pointerdown', dismiss)
+    window.addEventListener('keydown', dismiss)
+    return () => {
+      window.removeEventListener('pointerdown', dismiss)
+      window.removeEventListener('keydown', dismiss)
+    }
+  }, [zipHelpOpen])
 
   useEffect(() => {
     let cancelled = false
@@ -230,7 +235,6 @@ export function DownloadsPage({
   const tabFormats = catalog?.formats[PAGE[activeTab]] ?? []
   const format = formats[activeTab]
   const items = activeTab === 'enzymes' ? enzymeItems : pathwayItems
-  const formatNote = FORMAT_NOTE[format]
   // FASTA is only ever offered for enzymes, so the restricted picker cannot be
   // armed while the pathway archive is being set up.
   const isFasta = format === 'fasta'
@@ -398,28 +402,35 @@ export function DownloadsPage({
       <section className="downloads-shell">
         <aside className="downloads-sidebar section-panel">
           <div className="panel-header">
-            <div>
-              <div className="panel-kicker">
-                <span className="live-line" />
-                {activeTab === 'enzymes' ? t('Enzyme export') : t('Pathway export')}
-              </div>
-              <h2>{t("Export setup")}</h2>
-            </div>
-            <button
-              className="downloads-clear-button"
-              onClick={clearQueue}
-              disabled={downloadedItems.length === 0}
-              title={t("Empty the whole queue, both kinds")}
-            >
-              <X size={13} />
-              {t("Clear queue")}
-            </button>
+            <h2>{t("Export setup")}</h2>
           </div>
 
-          <p className="downloads-export-note">{t(TAB_EXPORT_NOTE[activeTab])}</p>
-
           <div className="downloads-option-group">
-            <div className="downloads-option-label">{t("Format")}</div>
+            <div className="downloads-option-label">
+              <span className="downloads-format-label">
+                {t("Format")}
+                {activeTab === 'pathways' && format === 'zip' && (
+                  <span className="downloads-help" ref={zipHelpRef}>
+                    <button
+                      type="button"
+                      className={`downloads-help-button ${zipHelpOpen ? 'is-open' : ''}`}
+                      onClick={() => setZipHelpOpen((open) => !open)}
+                      aria-expanded={zipHelpOpen}
+                      aria-label={t("What is in the ZIP archive?")}
+                      title={t("What is in the ZIP archive?")}
+                    >
+                      <CircleHelp size={14} />
+                    </button>
+                    {zipHelpOpen && (
+                      <span className="downloads-help-card" role="note">
+                        <strong>{t("ZIP folder structure")}</strong>
+                        <span>{t(PATHWAY_ZIP_HELP)}</span>
+                      </span>
+                    )}
+                  </span>
+                )}
+              </span>
+            </div>
             <div className="downloads-format-list">
               {tabFormats.map((option) => (
                 <button
@@ -436,16 +447,14 @@ export function DownloadsPage({
                     {option.key.toUpperCase()}
                     {format === option.key && <Check size={14} />}
                   </span>
-                  <small>{t(option.label)}</small>
                 </button>
               ))}
             </div>
-            {formatNote && <p className="downloads-format-note">{t(formatNote)}</p>}
           </div>
 
           <div className="downloads-option-group">
             <div className="downloads-option-label">
-              {t("Columns")}
+              {activeTab === 'pathways' ? t("Enzyme table fields") : t("Columns")}
               <span className="downloads-column-count">
                 {activeFields.length}/{totalFields || '—'}
               </span>
@@ -524,11 +533,11 @@ export function DownloadsPage({
                 {t(previewError)}
               </p>
             ) : !preview ? (
-              <p className="downloads-format-note">
-                {items.length === 0
-                  ? t('Nothing queued yet, so there is nothing to describe.')
-                  : t('Pick at least one column to see what the file would hold.')}
-              </p>
+              items.length > 0 && activeFields.length === 0 ? (
+                <p className="downloads-format-note">
+                  {t('Pick at least one column to see what the file would hold.')}
+                </p>
+              ) : null
             ) : (
               <>
                 {/* A pathway archive holds several tables, so its count is the
@@ -606,9 +615,7 @@ export function DownloadsPage({
               {busy
                 ? t('Building…')
                 : items.length === 0
-                  ? activeTab === 'enzymes'
-                    ? t('Nothing queued in enzymes')
-                    : t('Nothing queued in pathways')
+                  ? t('Download')
                   : activeTab === 'enzymes'
                     ? t('Download enzymes ({count})', { count: items.length })
                     : t('Download pathways ({count})', { count: items.length })}
@@ -618,11 +625,28 @@ export function DownloadsPage({
 
         <div className="downloads-main section-panel">
           <div className="downloads-tabbar">
-            <button type="button" className={activeTab === 'enzymes' ? 'active' : ''} onClick={() => { setResult(null); setActiveTab('enzymes') }}>
-              {t("Enzymes")} <span>({t('{count} chosen', { count: enzymeItems.length })})</span>
+            <button
+              type="button"
+              className={`downloads-tab ${activeTab === 'enzymes' ? 'active' : ''}`}
+              onClick={() => { setResult(null); setZipHelpOpen(false); setActiveTab('enzymes') }}
+            >
+              {t("Enzymes")} <span>{enzymeItems.length}</span>
             </button>
-            <button type="button" className={activeTab === 'pathways' ? 'active' : ''} onClick={() => { setResult(null); setActiveTab('pathways') }}>
-              {t("Pathways")} <span>({t('{count} chosen', { count: pathwayItems.length })})</span>
+            <button
+              type="button"
+              className={`downloads-tab ${activeTab === 'pathways' ? 'active' : ''}`}
+              onClick={() => { setResult(null); setZipHelpOpen(false); setActiveTab('pathways') }}
+            >
+              {t("Pathways")} <span>{pathwayItems.length}</span>
+            </button>
+            <button
+              type="button"
+              className="downloads-clear-tab"
+              onClick={() => { setResult(null); clearCategory(PAGE[activeTab]) }}
+              disabled={activeTab === 'enzymes' ? enzymeItems.length === 0 : pathwayEntities.length === 0}
+            >
+              <X size={14} />
+              {t('Clear current category')}
             </button>
           </div>
 
@@ -639,45 +663,68 @@ export function DownloadsPage({
           )}
 
           <div className="downloads-panel-group">
-            <div className="download-table-header" aria-hidden="true">
-              <span>{t("Record")}</span>
-              <span>{t("Category")}</span>
-              <span>{t("Actions")}</span>
-            </div>
+            {activeTab === 'enzymes' ? (
+              <div className="download-table-header downloads-enzyme-header" aria-hidden="true">
+                <span>{t("Enzyme name")}</span>
+                <span>{t("UniProt ID")}</span>
+                <span>{t("Species")}</span>
+                <span>{t("Actions")}</span>
+              </div>
+            ) : (
+              <div className="download-table-header" aria-hidden="true">
+                <span>{t("Record")}</span>
+                <span>{t("Category")}</span>
+                <span>{t("Actions")}</span>
+              </div>
+            )}
             {activeTab === 'enzymes' ? (
               enzymeItems.length > 0 ? (
                 enzymeItems.map((entity) => {
-                  const Icon = kindIcons[entity.kind]
+                  const organism = enzymeOrganism(entity)
                   const recordUrl = getExternalRecordUrl(entity)
+                  const accession = enzymeAccession(entity)
                   return (
-                    <article key={entity.id} className="download-row">
-                      <span className={`queue-icon ${entity.kind}`}>
-                        <Icon size={15} />
-                      </span>
-                      <span className="queue-copy">
-                        <strong>{entity.name}</strong>
-                        <small>{entity.subtitle}</small>
-                      </span>
-                      <span className="queue-kind">{t(kindLabels[entity.kind])}</span>
-                      {/* The record link is disabled rather than silently doing
-                          nothing: a queued enzyme whose UniProt accession is
-                          unknown has no record to open. */}
+                    <article key={entity.id} className="download-row download-row-enzyme">
                       <button
-                        className="icon-button"
-                        title={recordUrl ? t('Open {name} on UniProt', { name: entity.name }) : t('No UniProt record for this enzyme')}
-                        disabled={!recordUrl}
-                        onClick={() => openRecord(entity)}
-                      >
-                        <ExternalLink size={15} />
-                      </button>
-                      <button
-                        className="icon-button"
+                        type="button"
+                        className="downloads-enzyme-name"
                         title={t("Open enzyme page")}
                         onClick={() => onOpenEntity(entity)}
                       >
-                        <ArrowUpRight size={15} />
+                        {entity.name}
                       </button>
-                      <button className="icon-button" title={t("Remove from queue")} onClick={() => removeFromQueue(entity.id)}>
+                      {recordUrl ? (
+                        <a
+                          className="downloads-enzyme-uniprot"
+                          href={recordUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={t('Open {name} on UniProt', { name: entity.name })}
+                        >
+                          <span>{accession}</span>
+                          <ExternalLink size={13} />
+                        </a>
+                      ) : (
+                        <span
+                          className="downloads-enzyme-uniprot downloads-enzyme-missing"
+                          title={t('No UniProt record for this enzyme')}
+                        >
+                          —
+                        </span>
+                      )}
+                      <span
+                        className={`downloads-enzyme-species ${organism ? '' : 'downloads-enzyme-missing'}`}
+                        title={organism || undefined}
+                      >
+                        {organism ? organismLabel(organism, lang) : '—'}
+                      </span>
+                      <button
+                        type="button"
+                        className="icon-button downloads-enzyme-remove"
+                        title={t("Remove from queue")}
+                        aria-label={t("Remove from queue")}
+                        onClick={() => removeFromQueue(entity.id)}
+                      >
                         <X size={15} />
                       </button>
                     </article>
@@ -698,12 +745,7 @@ export function DownloadsPage({
                     <span className="queue-copy">
                       <strong>{group.name}</strong>
                       <small>
-                        {t(
-                          group.routes.length === 1
-                            ? '{count} route from the same start to the same end'
-                            : '{count} routes from the same start to the same end',
-                          { count: group.routes.length },
-                        )}
+                        {t(group.routes.length === 1 ? '{count} route' : '{count} routes', { count: group.routes.length })}
                       </small>
                     </span>
                     <span className="queue-kind">{t(kindLabels.pathway)}</span>
@@ -739,8 +781,7 @@ export function DownloadsPage({
                             ))}
                           </span>
                           <span className="downloads-pw-route-meta">
-                            {t(meta.stepCount === 1 ? '{count} step' : '{count} steps', { count: meta.stepCount })} ·{' '}
-                            {t(meta.compoundIds.length === 1 ? '{count} compound' : '{count} compounds', { count: meta.compoundIds.length })}
+                            {t(meta.stepCount === 1 ? '{count} step' : '{count} steps', { count: meta.stepCount })}
                             {hasEnzymes ? (
                               <span className="downloads-pw-route-badge" title={t("A specific enzyme is picked for every step")}>
                                 {t("Enzymes picked")}
