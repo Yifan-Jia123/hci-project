@@ -377,6 +377,15 @@
    窗口太矮时装不下。基础样式给的是 `overflow: visible` 和可压缩的网格行,
    结果是「Graph controls」那一行（它的 min-height 被重置成 0）被压扁、
    按钮溢出去盖住下一行。改成滚动,并且把行高钉住不让它压扁。 */
+.atlas-live-stage {
+  --filter-top: var(--graph-band-gap);
+  --filter-bottom: 16px;
+}
+
+.atlas-live-stage:has(.home-map-stats) {
+  --filter-bottom: 72px;
+}
+
 .home-map-page .graph-filter-sidebar {
   width: 244px;
   overflow: hidden auto;
@@ -412,7 +421,7 @@
 .home-map-page .home-sidebar-reopen {
   position: absolute;
   left: 0;
-  top: calc((var(--graph-band-gap) + 100% - 72px) / 2);
+  top: calc((var(--filter-top) + 100% - var(--filter-bottom)) / 2);
   transform: translateY(-50%);
   z-index: 6;
   display: inline-flex;
@@ -518,16 +527,24 @@
 }
 
 .home-map-page .graph-filter-sidebar > .graph-zoom-controls {
-  margin-top: 14px;
+  margin-block: 8px;
+}
+
+@media (max-height: 760px) {
+  .home-map-page .graph-filter-sidebar .home-filter-group {
+    margin-block: 2px;
+    padding-bottom: 5px;
+    gap: 4px;
+  }
 }
 
 .flow-legend {
-  margin: 14px 12px 0;
+  margin: 6px 10px 0;
   border-top: 1px solid #98b5d44d;
-  padding: 12px 4px 0;
+  padding: 8px 0 0;
   color: #e0edff;
   font-size: 12px;
-  line-height: 1.85;
+  line-height: 1.6;
 }
 .flow-legend b {
   display: inline-block;
@@ -589,10 +606,7 @@
 .home-map-page .home-sidebar-collapse {
   position: absolute;
   left: 262px;
-  /* 竖直居中于侧栏。把手是侧栏的兄弟节点，`100%` 算的是**父容器**高度而不是侧栏高度,
-     所以不能直接写 50% —— 得用侧栏自己的两条边(上边 var(--graph-band-gap)、
-     下边 100% - 72px,与 .graph-filter-sidebar 的 top/bottom 同源)取中点。 */
-  top: calc((var(--graph-band-gap) + 100% - 72px) / 2);
+  top: calc((var(--filter-top) + 100% - var(--filter-bottom)) / 2);
   transform: translateY(-50%);
   z-index: 6;
   display: inline-flex;
