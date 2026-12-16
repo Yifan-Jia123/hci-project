@@ -791,6 +791,7 @@ export function CompoundGraphHome({
   const positionsRef = useRef<Record<string, Point>>({})
   const nodeElementsRef = useRef(new Map<string, SVGGElement>())
   const edgeElementsRef = useRef(new Map<string, SVGGElement>())
+  const enzymeHitsRef = useRef<SVGGElement>(null)
   const nodeFrameRef = useRef<number | null>(null)
   const cameraRef = useRef<Point>({ x: 0, y: 0 })
   /** 相机/缩放的真值。拖拽和滚轮每帧只改这两个 ref + 直接写 DOM transform，
@@ -1422,6 +1423,13 @@ export function CompoundGraphHome({
           element.querySelectorAll<SVGPathElement>('path[data-offset]').forEach((path) => {
             path.setAttribute('d', edgePath(source, target, Number(path.dataset.offset)))
           })
+          const hits = enzymeHitsRef.current
+          if (hits?.dataset.pair === pair.key) {
+            const bands = hits.querySelectorAll('path')
+            bands.forEach((band, index) => {
+              band.setAttribute('d', enzymeBandPath(source, target, index, bands.length))
+            })
+          }
           element.querySelectorAll<SVGTextElement>('text[data-offset]').forEach((label) => {
             const offset = Number(label.dataset.offset)
             label.setAttribute('x', String((source.x + target.x) / 2 + offset * 0.34))
@@ -2524,6 +2532,15 @@ export function CompoundGraphHome({
   const drawnUnits = singleLine
     ? expandedRenderUnits.filter((unit) => unit.edgeIds.includes(selectedEdgeId ?? ''))
     : expandedRenderUnits
+  const openUnit = (edge: ExpandedEdgeGroup) => {
+    if (edge.merged) openMergedUnit(edge)
+    else setSelectedEdgeId(edge.representative.edgeId)
+  }
+  const mapPositions = nodeDragRef.current ? positionsRef.current : positions
+  const fanVisible = selectedPair && pairEdges.length > 0 && drawnUnits.length > 1
+    && (!anyFilterActive || pairFilterMeta.get(selectedPair.key)?.visible !== false)
+  const fanSource = fanVisible ? mapPositions[selectedPair.sourceId] : null
+  const fanTarget = fanVisible ? mapPositions[selectedPair.targetId] : null
   const homeMapStyle = {
     ['--home-label-scale' as string]: String(labelFontScale),
     ['--home-node-label-size' as string]: `${nodeLabelSize}px`,
@@ -3102,6 +3119,13 @@ export function CompoundGraphHome({
             onWheel={handleMapWheel}
           >
             <defs>
+              <radialGradient id="home-star">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="28%" stopColor="#fffbe5" />
+                <stop offset="52%" stopColor="#ffe09a" />
+                <stop offset="68%" stopColor="#ffbb52" stopOpacity="0.86" />
+                <stop offset="100%" stopColor="#ffad42" stopOpacity="0" />
+              </radialGradient>
               <marker id="home-map-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse">
                 <path d="M0,0 L8,4 L0,8 z" fill="rgba(249, 238, 201, 0.82)" />
               </marker>
@@ -3114,8 +3138,8 @@ export function CompoundGraphHome({
             <g ref={cameraLayerRef} className="home-map-camera" transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
               <g className="home-map-edges live-map-edges">
                 {viewModel.pairs.map((pair) => {
-                  const source = (nodeDragRef.current ? positionsRef.current : positions)[pair.sourceId]
-                  const target = (nodeDragRef.current ? positionsRef.current : positions)[pair.targetId]
+                  const source = mapPositions[pair.sourceId]
+                  const target = mapPositions[pair.targetId]
                   if (!source || !target) return null
                   const distant = focused && (selectedPair ? pair.key !== selectedPair.key : pair.sourceId !== selectedNodeId && pair.targetId !== selectedNodeId)
                   if (distant && focus === 'only') return null
@@ -3125,7 +3149,6 @@ export function CompoundGraphHome({
                   const pairGroupIds = pair.edgeGroupIds.length > 0 ? pair.edgeGroupIds : [pair.key]
                   const isExpanded = selectedPairKey === pair.key && pairEdges.length > 0
                   const expandedItems = drawnUnits
-                  const offsets = expandedItems.length > 1 ? expandedItems.map((_, index) => (index - (expandedItems.length - 1) / 2) * 5.2) : [0]
                   const displayCount = pairMeta ? pairMeta.passing : pair.count
                   // 这行字写的是 `enzyme*N`，N 必须是**不同的酶**数而不是记录数：同一个酶用两条
                   // 反应催化同一对化合物时后端给两条记录，`count=2` 而酶只有 1 个。过滤生效时
@@ -3188,7 +3211,7 @@ export function CompoundGraphHome({
                         </>
                       )}
                       {isExpanded && expandedItems.map((edge, index) => {
-                        const offset = offsets[index] ?? 0
+                        const offset = enzymeOffset(index, expandedItems.length)
                         const pathwayEdge = Boolean(activePathway && activePathwayStepKeys?.has(pair.key))
                         // 合并单元的 edgeIds 是全体成员的**并集**，所以展开后选中其中
                         // 任何一个成员，这条汇总线都会高亮 —— 期望行为（它就是那些边的线）。
@@ -3211,10 +3234,6 @@ export function CompoundGraphHome({
                         const edgeEmphasized = selectedEdgeGroup || pathwayEdge
                         const baseStroke = edge.merged || (scopedRender && retrieved) ? 1.3 : isBackground ? 0.8 : 1.05
                         const expandedStroke = (selectedEdgeGroup ? 2.2 : pathwayEdge ? 1.7 : baseStroke) * edgeThickness
-                        const openUnit = () => {
-                          if (edge.merged) openMergedUnit(edge)
-                          else setSelectedEdgeId(edge.representative.edgeId)
-                        }
                         return (
                           <g key={edge.key} className={isBackground ? 'scope-miss-edge' : (scopedRender ? 'scope-hit-edge' : undefined)}>
                             <path
@@ -3224,9 +3243,9 @@ export function CompoundGraphHome({
                               markerStart={edge.directionMode === 'reverse' || edge.directionMode === 'bidirectional' ? 'url(#home-map-arrow)' : undefined}
                               markerEnd={edge.directionMode === 'forward' || edge.directionMode === 'bidirectional' ? 'url(#home-map-arrow)' : undefined}
                               onPointerDown={(event) => event.stopPropagation()}
-                              onClick={(event) => { event.stopPropagation(); openUnit() }}
+                              onClick={(event) => { event.stopPropagation(); openUnit(edge) }}
                             />
-                            <path data-offset={offset} d={edgePath(source, target, offset)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); openUnit() }} />
+                            <path data-offset={offset} d={edgePath(source, target, offset)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); openUnit(edge) }} />
                             <title>{edge.label}</title>
                             <text data-offset={offset} data-label-gap={1.4} x={(source.x + target.x) / 2 + offset * 0.34} y={(source.y + target.y) / 2 + offset * 0.45 - 1.4} className={`expanded-edge-label ${edgeEmphasized || expandedItems.length === 1 ? 'is-visible' : ''}`}>{edge.label}</text>
                           </g>
@@ -3302,6 +3321,17 @@ export function CompoundGraphHome({
                   )
                 })}
               </g>
+              {fanSource && fanTarget && (
+                <g ref={enzymeHitsRef} data-pair={selectedPairKey} fill="transparent" fillRule="evenodd" pointerEvents="fill" cursor="pointer"
+                  onPointerDown={(event) => event.stopPropagation()}>
+                  {drawnUnits.map((edge, index) => (
+                    <path key={edge.key} d={enzymeBandPath(fanSource, fanTarget, index, drawnUnits.length)}
+                      onClick={(event) => { event.stopPropagation(); openUnit(edge) }}>
+                      <title>{edge.label}</title>
+                    </path>
+                  ))}
+                </g>
+              )}
             </g>
           </svg>
         )}
@@ -5942,6 +5972,16 @@ function normalizeSearchText(value: string | number | null | undefined) {
 }
 
 function pairKey(sourceId: string, targetId: string) { return `${sourceId}::${targetId}` }
+function enzymeOffset(index: number, count: number) {
+  return (index - (count - 1) / 2) * 5.2
+}
+
+function enzymeBandPath(source: Point, target: Point, index: number, count: number) {
+  const lower = enzymeOffset(Math.max(0, index - 0.5), count)
+  const upper = enzymeOffset(Math.min(count - 1, index + 0.5), count)
+  return `${edgePath(source, target, lower)} Z ${edgePath(source, target, upper)} Z`
+}
+
 function edgePath(source: Point, target: Point, offset = 0) {
   const midX = (source.x + target.x) / 2
   const midY = (source.y + target.y) / 2

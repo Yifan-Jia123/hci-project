@@ -6568,37 +6568,21 @@ body:has(.home-map-page) {
   min-height: 720px;
   overflow: hidden;
   background:
-    linear-gradient(180deg, rgba(247, 252, 255, 0.96) 0%, rgba(237, 246, 250, 0.9) 100%),
-    #f5f9fc;
+    radial-gradient(ellipse at 53% 54%, rgba(5, 15, 39, 0.65), rgba(6, 17, 42, 0.38) 53%, rgba(2, 7, 23, 0.85) 92%),
+    #050e22 url("./galaxy.webp") center / cover no-repeat;
 }
 
 .home-map-page .atlas-live-stage::before,
 .home-map-page .atlas-live-stage::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
+  content: none;
 }
 
-.home-map-page .atlas-live-stage::before {
-  background:
-    radial-gradient(circle at 10% 22%, rgba(8, 26, 58, 0.16) 0 1.4px, transparent 1.8px),
-    radial-gradient(circle at 18% 42%, rgba(237, 227, 175, 0.74) 0 2px, transparent 2.4px),
-    radial-gradient(circle at 52% 34%, rgba(237, 227, 175, 0.66) 0 2.3px, transparent 2.7px),
-    radial-gradient(circle at 72% 24%, rgba(8, 26, 58, 0.14) 0 1.6px, transparent 2px),
-    radial-gradient(circle at 94% 86%, rgba(8, 26, 58, 0.18) 0 1.5px, transparent 2px),
-    radial-gradient(circle, rgba(8, 26, 58, 0.13) 0 1.1px, transparent 1.5px);
-  background-size: auto, auto, auto, auto, auto, 27px 27px;
-  opacity: 0.62;
-}
-
-.home-map-page .atlas-live-stage::after {
-  background-image: url("data:image/svg+xml,%3Csvg width='1440' height='760' viewBox='0 0 1440 760' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23b9c8d3' stroke-width='1' stroke-linecap='round' stroke-linejoin='round' opacity='.46'%3E%3Cpath d='M188 230 248 184 312 236 364 204 420 216'/%3E%3Cpath d='M66 594 118 548 164 606 228 576 292 646'/%3E%3Cpath d='M1164 122 1220 156 1304 132 1374 204 1336 286 1266 252 1208 304'/%3E%3Cpath d='M1138 384 1194 360 1258 410 1320 394 1366 462'/%3E%3Cpath d='M1010 628 1066 586 1134 620 1198 690 1278 668'/%3E%3C/g%3E%3Cg fill='%23ede3af' opacity='.78'%3E%3Ccircle cx='188' cy='230' r='3'/%3E%3Ccircle cx='248' cy='184' r='2.5'/%3E%3Ccircle cx='312' cy='236' r='3.5'/%3E%3Ccircle cx='364' cy='204' r='2.3'/%3E%3Ccircle cx='420' cy='216' r='2.7'/%3E%3Ccircle cx='66' cy='594' r='2.5'/%3E%3Ccircle cx='118' cy='548' r='3'/%3E%3Ccircle cx='164' cy='606' r='2.4'/%3E%3Ccircle cx='228' cy='576' r='2.8'/%3E%3Ccircle cx='292' cy='646' r='2.3'/%3E%3Ccircle cx='1164' cy='122' r='3.2'/%3E%3Ccircle cx='1220' cy='156' r='2.3'/%3E%3Ccircle cx='1304' cy='132' r='2.8'/%3E%3Ccircle cx='1374' cy='204' r='3.4'/%3E%3Ccircle cx='1336' cy='286' r='2.2'/%3E%3Ccircle cx='1266' cy='252' r='2.6'/%3E%3Ccircle cx='1208' cy='304' r='2.2'/%3E%3Ccircle cx='1138' cy='384' r='2.2'/%3E%3Ccircle cx='1194' cy='360' r='2.5'/%3E%3Ccircle cx='1258' cy='410' r='3'/%3E%3Ccircle cx='1320' cy='394' r='2.3'/%3E%3Ccircle cx='1366' cy='462' r='2.7'/%3E%3C/g%3E%3Cg stroke='%23081a3a' stroke-width='1' opacity='.18'%3E%3Cpath d='M1288 650v18M1279 659h18M226 132v16M218 140h16M1030 84v14M1023 91h14'/%3E%3C/g%3E%3C/svg%3E");
-  background-position: center 64px;
-  background-repeat: no-repeat;
-  background-size: cover;
-  opacity: 0.88;
+.atlas-live-stage .graph-top-nav.page-toolbar,
+.atlas-live-stage .graph-filter-sidebar {
+  background: linear-gradient(125deg, rgba(19, 41, 77, 0.82), rgba(5, 16, 39, 0.8));
+  backdrop-filter: blur(18px) saturate(125%);
+  border-color: rgba(180, 212, 255, 0.22);
+  box-shadow: 0 10px 32px rgba(0, 5, 20, 0.32);
 }
 
 .graph-top-nav,
@@ -7090,13 +7074,13 @@ body:has(.home-map-page) {
 .home-map-page .home-map-path,
 .home-map-page .live-expanded-edge {
   fill: none;
-  stroke: rgba(130, 145, 154, 0.78);
-  stroke-width: 0.28;
+  stroke: rgba(181, 214, 255, 0.76);
+  stroke-width: 0.78;
   vector-effect: non-scaling-stroke;
 }
 
 .home-map-page .home-map-path.multi {
-  stroke: rgba(174, 150, 82, 0.78);
+  stroke: rgba(224, 235, 255, 0.84);
 }
 
 .home-map-page .home-map-path.active,
@@ -7105,8 +7089,8 @@ body:has(.home-map-page) {
 .home-map-page .live-expanded-edge.highlighted,
 .home-map-page .live-expanded-edge.pathway,
 .home-map-page .live-expanded-edge.selected {
-  stroke: #a8687d;
-  stroke-width: 0.42;
+  stroke: #ffda87;
+  stroke-width: 1.35;
 }
 
 .home-map-page .live-expanded-edge.single-reaction,
@@ -7143,12 +7127,12 @@ body:has(.home-map-page) {
 .home-map-page .home-edge-label,
 .home-map-page .expanded-edge-label,
 .home-map-page .home-map-node text {
-  fill: #121826;
+  fill: #f3f7ff;
   font-family: "Times New Roman", Georgia, serif;
   font-weight: 600;
   text-anchor: middle;
   paint-order: stroke;
-  stroke: rgba(255, 255, 255, 0.86);
+  stroke: rgba(3, 12, 33, 0.94);
   stroke-width: 0.38px;
   letter-spacing: 0;
 }
@@ -7174,10 +7158,11 @@ body:has(.home-map-page) {
   opacity: 0.9;
 }
 
-.home-map-page .home-map-node circle:not(.selected-ring) {
-  fill: rgba(237, 227, 175, 0.84);
-  stroke: rgba(166, 138, 73, 0.42);
+.home-map-page .home-map-node .home-map-node-dot {
+  fill: url(#home-star) #ffe09a;
+  stroke: none;
   stroke-width: 0.16;
+  filter: drop-shadow(0 0 0.35px rgba(255, 196, 86, 0.68));
   cursor: grab;
 }
 
@@ -7199,21 +7184,23 @@ body:has(.home-map-page) {
   cursor: grabbing;
 }
 
-.home-map-page .home-map-node:hover circle:not(.selected-ring) {
-  fill: #f4eab8;
-  stroke: rgba(166, 104, 125, 0.72);
+.home-map-page .home-map-node:hover .home-map-node-dot {
+  stroke: #fff0bc;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  filter: brightness(1.18) drop-shadow(0 0 0.48px #ffc567);
 }
 
 .home-map-page .home-map-node.selected circle:not(.selected-ring),
 .home-map-page .home-map-node.highlighted circle:not(.selected-ring),
 .home-map-page .home-map-node.pathway circle:not(.selected-ring) {
-  fill: #f3e7ad;
-  stroke: #a8687d;
+  fill: #fff4cc;
+  stroke: #ffbc55;
   stroke-width: 0.3;
 }
 
 .home-map-page .home-map-node.neighbor circle:not(.selected-ring) {
-  stroke: rgba(166, 104, 125, 0.58);
+  stroke: #ffc267;
   stroke-width: 0.18;
 }
 

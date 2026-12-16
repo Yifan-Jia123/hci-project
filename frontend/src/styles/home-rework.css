@@ -1236,10 +1236,10 @@
 
 .home-map-page .home-map-node.selected .home-map-node-dot:not(.selected-ring),
 .home-map-page .home-map-node.dragging .home-map-node-dot:active:not(.selected-ring) {
-  fill: #ffdfbc;
-  stroke: #b87845;
+  fill: url(#home-star) #fff8dc;
+  stroke: #ffb747;
   stroke-width: 0.2;
-  filter: none;
+  filter: drop-shadow(0 0 0.55px #ffc357);
   transition: none;
 }
 /* A background line that is individually selected still reads as "active" (and
@@ -1253,7 +1253,8 @@
 .home-map-page .home-map-path.active,
 .home-map-page .live-expanded-edge.selected,
 .home-map-page .live-expanded-edge.scope-background.selected {
-  stroke: #e88b3a;
+  stroke: #ffcd69;
+  stroke-width: 1.5;
   opacity: 1;
 }
 .home-map-page g:not(:hover) > .expanded-edge-label:not(.is-visible) {
