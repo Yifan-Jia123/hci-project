@@ -53,8 +53,6 @@ body { font-size: 16px; }
 @media (max-width: 760px) {
   .global-nav-chevron { display: none; }
   .global-nav-tab { padding: 0 8px; }
-  .global-nav-downloads span:not(.global-nav-downloads-badge) { display: none; }
-  .global-nav-downloads { padding: 0 9px; }
 }
 .home-map-feedback .home-map-retry {
   flex-shrink: 0;

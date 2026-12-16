@@ -1050,11 +1050,14 @@ export async function previewDownload(body: DownloadRequest): Promise<DownloadPr
   return postDownload<DownloadPreview>('/download/preview', body)
 }
 
-/** The enzyme detail page's single-record export. */
-export async function createEnzymeDownload(enzymeId: string, label: string): Promise<DownloadResult> {
+export function createEnzymeDownload(enzymeId: string, label: string) {
+  return createEnzymeBatchDownload([{ enzymeId, label }])
+}
+
+export function createEnzymeBatchDownload(enzymes: { enzymeId: string; label: string }[]): Promise<DownloadResult> {
   return createDownload({
     downloadType: 'enzyme',
-    items: [{ entityType: 'enzyme', entityId: enzymeId, displayLabel: label }],
+    items: enzymes.map(({ enzymeId, label }) => ({ entityType: 'enzyme', entityId: enzymeId, displayLabel: label })),
     fields: [
       'databaseCode', 'primaryName', 'uniprotId', 'organismName',
       'ecNumber', 'reactionEquation', 'direction', 'reactionSmiles',

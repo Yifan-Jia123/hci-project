@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  createEnzymeBatchDownload,
   createEnzymeDownload,
   enzymeDetailQueueEntity,
   loadExpandedEdgeGroup,
@@ -603,7 +604,8 @@ export function CompoundGraphHome({
   const [expandedEdges, setExpandedEdges] = useState<HomeGraphEdge[]>([])
   const [expandedLoading, setExpandedLoading] = useState(false)
   const [mapExpanding, setMapExpanding] = useState(false)
-  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
+  const [multiSelect, setMultiSelect] = useState(false)
+  const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([])
   /** 被点开的合并单元（点合并卡或合并线）—— 抽屉逐条列出它折起来的那些酶。
    *  没有它，被合并的酶就变成「看不到也下载不了」，那是不能接受的。 */
   const [mergedUnit, setMergedUnit] = useState<ExpandedEdgeGroup | null>(null)
@@ -709,11 +711,12 @@ export function CompoundGraphHome({
   }
   const zh = lang === 'zh'
   const [panelCollapsed, setPanelCollapsed] = useState(false)
-  const [singleLine, setSingleLine] = useState(false)
+  const [selectedOnly, setSelectedOnly] = useState(false)
   const [edgeLoadFailed, setEdgeLoadFailed] = useState(false)
   useEffect(() => {
     setPanelCollapsed(false)
-    setSingleLine(false)
+    setSelectedOnly(false)
+    setMultiSelect(false)
   }, [selectedPairKey, selectedNodeId])
   const [copiedSmiles, setCopiedSmiles] = useState<string | null>(null)
   const [smilesCopyError, setSmilesCopyError] = useState(false)
@@ -830,7 +833,7 @@ export function CompoundGraphHome({
         setSelectedNodeId(null)
         setSelectedPairKey(null)
         setExpandedEdges([])
-        setSelectedEdgeId(null)
+        setSelectedEdgeIds([])
         // 换搜索集会整张图换掉，而下面这些 scope/session 状态**重置的是图，不是它们**。
         // 不一起清就会出现「浏览图 + 还活着的通路 session」：`scopeActive` 为真、
         // 结果卡片照常渲染，但高亮键指向已经不在图里的节点。
@@ -1021,9 +1024,29 @@ export function CompoundGraphHome({
   /**
    * 渲染用的单元列表 —— 在**已有的逐酶分组之后**再加一层合并（见
    * `mergeAutoAnnotatedUnits`）。只有 SVG 与卡片栈读它；`expandedEdgeGroups`
-   * 仍是逐酶的真值，`selectedExpandedGroup` / `selectedEdge` / 筛选 / 下载都不受影响。
+   * 仍是逐酶的真值，筛选和下载都不受影响。
    */
   const expandedRenderUnits = useMemo(() => mergeAutoAnnotatedUnits(expandedEdgeGroups), [expandedEdgeGroups])
+  const enzymeStackRef = useRef<HTMLDivElement>(null)
+  const selectedIds = new Set(selectedEdgeIds)
+  const unitsByEdgeId = new Map<string, ExpandedEdgeGroup>()
+  for (const unit of expandedRenderUnits) {
+    for (const id of unit.edgeIds) {
+      if (selectedIds.has(id)) unitsByEdgeId.set(id, unit)
+    }
+  }
+  const selectedUnits = new Set<ExpandedEdgeGroup>()
+  for (const id of selectedEdgeIds) {
+    const unit = unitsByEdgeId.get(id)
+    if (unit) selectedUnits.add(unit)
+  }
+  // Reorder only the cards. The fan's curve offsets depend on the original order.
+  const cardUnits = selectedUnits.size
+    ? [...selectedUnits, ...expandedRenderUnits.filter(unit => !selectedUnits.has(unit))]
+    : expandedRenderUnits
+  useLayoutEffect(() => {
+    if (enzymeStackRef.current) enzymeStackRef.current.scrollTop = 0
+  }, [selectedPairKey, selectedEdgeIds])
   // Enzyme ids that count as "retrieved by the active search". BLAST scopes use
   // the hit map; keyword enzyme scopes use the ids that matched. Compound scopes
   // and the plain browse map have no retrieved set — expanded single edges keep
@@ -1033,7 +1056,6 @@ export function CompoundGraphHome({
     if (scopeSearch?.kind === 'enzyme') return enzymeScopeHitIds
     return null
   }, [blastScope, blastHitMap, enzymeScopeHitIds, scopeSearch])
-  const selectedExpandedGroup = expandedEdgeGroups.find((group) => group.edgeIds.includes(selectedEdgeId || '')) || expandedEdgeGroups[0] || null
   const selectedPairTotal = selectedPair ? Math.max(selectedPair.count, selectedPair.edges.length) : 0
   const visibleEdgeCount = viewModel.pairs.reduce((sum, pair) => sum + Math.max(pair.count, pair.edges.length || 0), 0)
 
@@ -1138,7 +1160,6 @@ export function CompoundGraphHome({
     }
   }
   const sameCompoundChain = (a: string[], b: string[]) => a.length === b.length && a.every((id, index) => id === b[index])
-  const selectedEdge = selectedExpandedGroup?.representative || pairEdges.find((edge) => edge.edgeId === selectedEdgeId) || pairEdges[0] || null
   const trimmedSearchValue = normalizeLookup(searchValue)
   const [history, setHistory] = useState<string[]>(() => {
     try {
@@ -1408,7 +1429,7 @@ export function CompoundGraphHome({
         setSelectedNodeId(null)
         setSelectedPairKey(null)
         setExpandedEdges([])
-        setSelectedEdgeId(null)
+        setSelectedEdgeIds([])
         setActivePathway(null)
         setSelectedLibraryItem(null)
       }
@@ -1526,9 +1547,11 @@ export function CompoundGraphHome({
   }
 
   useEffect(() => {
-    if (selectedEdgeId && pairEdges.some((edge) => edge.edgeId === selectedEdgeId)) return
-    setSelectedEdgeId(pairEdges[0]?.edgeId ?? null)
-  }, [pairEdges, selectedEdgeId])
+    if (unitsByEdgeId.size !== selectedEdgeIds.length) {
+      setSelectedEdgeIds(selectedEdgeIds.filter(id => unitsByEdgeId.has(id)))
+    }
+    if (!selectedUnits.size) setSelectedOnly(false)
+  }, [unitsByEdgeId.size, selectedEdgeIds])
 
   const selectPair = async (pair: PairEntry, targetEdge?: { edgeId?: string; enzymeId?: string; reactionId?: string }) => {
     const request = ++pairSelectionRequest.current
@@ -1537,7 +1560,7 @@ export function CompoundGraphHome({
     setSelectedPairKey(pair.key)
     setExpandedEdges([])
     setExpandedLoading(false)
-    setSelectedEdgeId(null)
+    setSelectedEdgeIds([])
     setMergedUnit(null)
     setSelectedNodeId(null)
     setActivePathway(null)
@@ -1577,9 +1600,9 @@ export function CompoundGraphHome({
       clearPairSelection()
       return
     }
-    const selected = pickTargetEdge(filteredEdges, targetEdge) || filteredEdges[0] || null
+    const selected = pickTargetEdge(filteredEdges, targetEdge)
     setExpandedEdges(filteredEdges)
-    setSelectedEdgeId(selected?.edgeId ?? null)
+    setSelectedEdgeIds(selected ? [selected.edgeId] : [])
   }
 
   const handlePairClick = async (pair: PairEntry) => {
@@ -1609,7 +1632,7 @@ export function CompoundGraphHome({
     setExpandedLoading(false)
     setSelectedPairKey(null)
     setExpandedEdges([])
-    setSelectedEdgeId(null)
+    setSelectedEdgeIds([])
     setSelectedNodeId(null)
     setHighlightedNodeIds(new Set())
     setHighlightedEdgeIds(new Set())
@@ -1624,7 +1647,7 @@ export function CompoundGraphHome({
   /** 打开合并单元的抽屉（点合并卡或合并线）。 */
   const openMergedUnit = (unit: ExpandedEdgeGroup) => {
     // 合并线同时也是「该边组被选中」，与点单条边的观感一致。
-    setSelectedEdgeId(unit.representative.edgeId)
+    if (!multiSelect) setSelectedEdgeIds([unit.representative.edgeId])
     setMergedUnit(unit)
   }
 
@@ -1681,7 +1704,6 @@ export function CompoundGraphHome({
       clearPairSelection()
     } else if (passing.length !== expandedEdges.length) {
       setExpandedEdges(passing)
-      setSelectedEdgeId((current) => (current && passing.some((edge) => edge.edgeId === current) ? current : (passing[0]?.edgeId ?? null)))
     }
   }, [selectedPairKey, anyFilterActive, expandedEdges, activeFilters])
 
@@ -1722,7 +1744,7 @@ export function CompoundGraphHome({
     setSelectedPairKey(null)
     setSelectedNodeId(null)
     setExpandedEdges([])
-    setSelectedEdgeId(null)
+    setSelectedEdgeIds([])
     setSelectedLibraryItem(null)
     setHighlightedNodeIds(new Set())
     setHighlightedEdgeIds(new Set())
@@ -1803,7 +1825,7 @@ export function CompoundGraphHome({
     setSelectedNodeId(compoundId)
     setSelectedPairKey(null)
     setExpandedEdges([])
-    setSelectedEdgeId(null)
+    setSelectedEdgeIds([])
     setActivePathway(null)
     setSelectedLibraryItem(null)
     setHighlightedNodeIds(new Set())
@@ -1821,7 +1843,7 @@ export function CompoundGraphHome({
     setSelectedNodeId(null)
     setSelectedPairKey(null)
     setExpandedEdges([])
-    setSelectedEdgeId(null)
+    setSelectedEdgeIds([])
     setHighlightedNodeIds(new Set())
     setHighlightedEdgeIds(new Set())
     setHighlightedEdgeGroupIds(new Set())
@@ -1906,7 +1928,7 @@ export function CompoundGraphHome({
         setSelectedNodeId(sourceId)
         setSelectedPairKey(null)
         setExpandedEdges([])
-        setSelectedEdgeId(null)
+        setSelectedEdgeIds([])
         setHighlightedNodeIds(new Set([sourceId, targetId]))
         setHighlightedEdgeIds(new Set())
         setHighlightedEdgeGroupIds(new Set())
@@ -2269,7 +2291,7 @@ export function CompoundGraphHome({
     setSelectedPairKey(null)
     setSelectedNodeId(null)
     setExpandedEdges([])
-    setSelectedEdgeId(null)
+    setSelectedEdgeIds([])
     setSelectedLibraryItem(null)
     setActivePathway(card)
     setSelectedPathwayId(card.pathwayId)
@@ -2362,7 +2384,7 @@ export function CompoundGraphHome({
     setPickerGroupLoading([])
     setSelectedPairKey(null)
     setExpandedEdges([])
-    setSelectedEdgeId(null)
+    setSelectedEdgeIds([])
     setSelectedNodeId(null)
     setHighlightedNodeIds(new Set())
     setHighlightedEdgeIds(new Set())
@@ -2385,10 +2407,10 @@ export function CompoundGraphHome({
     setHighlightedEdgeGroupIds(new Set(pair && pair.edgeGroupIds.length > 0 ? pair.edgeGroupIds : [step.groupId || key]))
     if (!edges || edges.length === 0) {
       setExpandedEdges([])
-      setSelectedEdgeId(null)
+      setSelectedEdgeIds([])
     } else {
       setExpandedEdges(edges)
-      setSelectedEdgeId((cur) => (cur && edges.some((edge) => edge.edgeId === cur) ? cur : (edges[0]?.edgeId ?? null)))
+      if (key !== selectedPairKey) setSelectedEdgeIds([])
     }
   }
 
@@ -2547,12 +2569,18 @@ export function CompoundGraphHome({
       {zh ? '收起' : 'Collapse'}
     </button>
   )
-  const drawnUnits = singleLine
-    ? expandedRenderUnits.filter((unit) => unit.edgeIds.includes(selectedEdgeId ?? ''))
+  const drawnUnits = selectedOnly && selectedUnits.size
+    ? expandedRenderUnits.filter(unit => selectedUnits.has(unit))
     : expandedRenderUnits
   const openUnit = (edge: ExpandedEdgeGroup) => {
+    if (multiSelect) {
+      setSelectedEdgeIds(current => selectedUnits.has(edge)
+        ? current.filter(id => !edge.edgeIds.includes(id))
+        : [edge.representative.edgeId, ...current])
+      return
+    }
     if (edge.merged) openMergedUnit(edge)
-    else setSelectedEdgeId(edge.representative.edgeId)
+    else setSelectedEdgeIds([edge.representative.edgeId])
   }
   const mapPositions = nodeDragRef.current ? positionsRef.current : positions
   const flowTitle = (mode: Flow, pair: PairEntry) =>
@@ -2561,10 +2589,16 @@ export function CompoundGraphHome({
     && (!anyFilterActive || pairFilterMeta.get(selectedPair.key)?.visible !== false)
   const fanSource = fanVisible ? mapPositions[selectedPair.sourceId] : null
   const fanTarget = fanVisible ? mapPositions[selectedPair.targetId] : null
-  const depthStyle = (id: string) => ({
-    '--map-depth': depthById.get(id) ?? 0,
-    '--star-depth': (depthById.get(id) ?? 0) * 0.45 + stableJitter(id).x * 0.55,
-  } as CSSProperties)
+  const depthStyle = (id: string) => ({ '--map-depth': depthById.get(id) ?? 0 } as CSSProperties)
+  const starStyle = (id: string) => {
+    const jitter = stableJitter(id)
+    return {
+      ...depthStyle(id),
+      '--star-depth': (depthById.get(id) ?? 0) * 0.45 + jitter.x * 0.55,
+      '--twinkle-duration': `${2.6 + Math.abs(jitter.y) * 0.65}s`,
+      '--twinkle-delay': `${(jitter.x - 1) * 2}s`,
+    } as CSSProperties
+  }
   const homeMapStyle = {
     ['--home-label-scale' as string]: String(labelFontScale),
     ['--home-node-label-size' as string]: `${nodeLabelSize}px`,
@@ -3259,7 +3293,7 @@ export function CompoundGraphHome({
                         const pathwayEdge = Boolean(activePathway && activePathwayStepKeys?.has(pair.key))
                         // 合并单元的 edgeIds 是全体成员的**并集**，所以展开后选中其中
                         // 任何一个成员，这条汇总线都会高亮 —— 期望行为（它就是那些边的线）。
-                        const selectedEdgeGroup = edge.edgeIds.includes(selectedEdgeId || '')
+                        const selectedEdgeGroup = selectedUnits.has(edge)
                         const retrieved = retrievedFlags ? retrievedFlags[index] : true
                         const isBackground = scopedRender && !retrieved
                         // Retrieved (searched) single edges keep the saturated reaction
@@ -3320,7 +3354,7 @@ export function CompoundGraphHome({
                   const displayNodeSize = nodeSize * (emphasized ? 1.07 : neighbor ? 1.04 : 1)
                   const showNodeLabel = visibleLabelIds.has(node.compoundId)
                   return (
-                    <g key={node.compoundId} style={depthStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
+                    <g key={node.compoundId} style={starStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
                       {emphasized && !selected && (
                         <circle
                           className="selected-ring"
@@ -3436,7 +3470,7 @@ export function CompoundGraphHome({
         )}
 
         {!panelCollapsed && selectedPair && !pickerOpen && (
-          <div className="enzyme-card-stack live-enzyme-stack map-draggable-panel" style={panelStyle}>
+          <div ref={enzymeStackRef} className="enzyme-card-stack live-enzyme-stack map-draggable-panel" style={panelStyle}>
             <div className="stack-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <div>
                 <strong>{flowTitle(pairMode(selectedPair), selectedPair)}</strong>
@@ -3453,12 +3487,28 @@ export function CompoundGraphHome({
             {edgeLoadFailed && <button className="atlas-tool" onClick={() => void selectPair(selectedPair)}>
               {zh ? '加载失败，点击重试' : 'Loading failed. Retry'}
             </button>}
-            {expandedRenderUnits.length > 1 && (
-              <button className="atlas-tool" aria-pressed={singleLine} onClick={() => setSingleLine(!singleLine)}>
-                {singleLine ? (zh ? '展开全部连线' : 'Show all lines') : (zh ? '只看选中连线' : 'Only selected line')}
-              </button>
+            {(expandedRenderUnits.length > 1 || multiSelect) && (
+              <div className="enzyme-selection-tools">
+                <button type="button" className="atlas-tool" aria-pressed={multiSelect} onClick={() => {
+                  if (multiSelect) {
+                    setSelectedEdgeIds([])
+                    setSelectedOnly(false)
+                  }
+                  setMultiSelect(!multiSelect)
+                }}>
+                  {zh ? '多选' : 'Multi-select'}{multiSelect && ` (${selectedUnits.size})`}
+                </button>
+                <button type="button" className="atlas-tool" disabled={!selectedUnits.size} aria-pressed={selectedOnly} onClick={() => setSelectedOnly(!selectedOnly)}>
+                  {selectedOnly ? (zh ? '展开全部连线' : 'Show all lines') : (zh ? '只看选中连线' : 'Show selected only')}
+                </button>
+                {multiSelect && <SelectedEnzymeDownload units={selectedUnits} zh={zh} />}
+              </div>
             )}
-            {expandedRenderUnits.map((group) => {
+            {cardUnits.map((group) => {
+              const selected = selectedUnits.has(group)
+              const selectionLabel = selected && (
+                <span className="enzyme-selection-label"><Check size={13} aria-hidden="true" />{zh ? '已选中' : 'Selected'}</span>
+              )
               const edge = group.representative
               const badge = <small className="flow-badge" title={flowTitle(group.directionMode, selectedPair)}>
                 {group.directionMode === 'undirected' ? (zh ? '方向未知' : 'Unknown') : flowSymbol[group.directionMode]}
@@ -3473,12 +3523,13 @@ export function CompoundGraphHome({
                 return (
                   <article
                     key={group.key}
-                    className={`enzyme-card enzyme-card-merged src-${group.sourceType} ${group.edgeIds.includes(selectedEdgeId || '') ? 'selected' : ''}`}
+                    className={`enzyme-card enzyme-card-merged src-${group.sourceType} ${selected ? 'selected' : ''}`}
                   >
                     <button className="card-check" type="button" onClick={() => openMergedUnit(group)} title={t('All {count} entries in this group', { count: members.length })}>
                       <Layers size={18} />
                     </button>
-                    <button className="enzyme-card-copy" type="button" onClick={() => openMergedUnit(group)}>
+                    <button className="enzyme-card-copy" type="button" aria-pressed={selected} onClick={() => openUnit(group)}>
+                      {selectionLabel}
                       <h3 title={singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : t(sourceLabel(group.sourceType || ''))}>{singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : `${t(sourceLabel(group.sourceType || ''))} · ${members.length.toLocaleString()} ${t('entries')}`}</h3>
                       {badge}
                       {singleMember && <p title={singleMember.representative.card?.organismName || undefined}>{singleMember.representative.card?.organismName ? displayName(singleMember.representative.card.organismName, displayOrder, true) : t('Unknown organism')}</p>}
@@ -3490,11 +3541,12 @@ export function CompoundGraphHome({
                 )
               }
               return (
-                <article key={group.key} className={`enzyme-card ${group.edgeIds.includes(selectedEdgeId || '') ? 'selected' : ''}`}>
+                <article key={group.key} className={`enzyme-card ${selected ? 'selected' : ''}`}>
                   <button className="card-check" type="button" onClick={() => onToggleQueue(queueEntity)}>
                     {queued ? <Check size={18} /> : <Download size={18} />}
                   </button>
-                  <button className="enzyme-card-copy" type="button" onClick={() => setSelectedEdgeId(group.representative.edgeId)}>
+                  <button className="enzyme-card-copy" type="button" aria-pressed={selected} onClick={() => openUnit(group)}>
+                    {selectionLabel}
                     <h3 title={edge.card?.primaryName || edge.label}>{edge.card?.primaryName || edge.label}</h3>
                     {badge}
                     {blastHit && (
@@ -5554,6 +5606,44 @@ function createHomeViewModel(graph: HomeGraphData | null, positions: Record<stri
     if (selectedPair) pairMap.set(selectedPairKey, { ...selectedPair, edges: expandedEdges, count: Math.max(expandedEdges.length, selectedPair.count) })
   }
   return { nodes, pairs: [...pairMap.values()] }
+}
+
+function SelectedEnzymeDownload({ units, zh }: { units: Set<ExpandedEdgeGroup>; zh: boolean }) {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+  const enzymes = new Map<string, { enzymeId: string; label: string }>()
+  for (const unit of units) {
+    for (const member of unit.members ?? [unit]) {
+      enzymes.set(member.enzymeId, {
+        enzymeId: member.enzymeId,
+        label: member.representative.card?.primaryName || member.label,
+      })
+    }
+  }
+
+  const download = async () => {
+    setStatus('loading')
+    try {
+      const { fileUrl } = await createEnzymeBatchDownload([...enzymes.values()])
+      if (!fileUrl) {
+        setStatus('error')
+        return
+      }
+      saveFile(fileUrl, fileNameFromUrl(fileUrl))
+      setStatus('idle')
+    } catch {
+      setStatus('error')
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="atlas-tool enzyme-batch-download" disabled={!enzymes.size || status === 'loading'} onClick={download}>
+        {status === 'loading' ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+        {zh ? '批量下载' : 'Download selected'} ({enzymes.size})
+      </button>
+      {status === 'error' && <span role="alert">{zh ? '下载失败，请重试' : 'Download failed. Please retry.'}</span>}
+    </>
+  )
 }
 
 function groupExpandedEdgesByEnzyme(edges: HomeGraphEdge[], referenceSourceId = edges[0]?.sourceCompoundId, referenceTargetId = edges[0]?.targetCompoundId): ExpandedEdgeGroup[] {

@@ -13,7 +13,7 @@
  * 所以这里**不放搜索框**：首页搜的是图谱、检索页搜的是结果集，语义不同，
  * 塞进全局栏只会重新制造歧义。
  */
-import { ChevronDown, Download, Languages, Menu, Network, Search } from 'lucide-react'
+import { ChevronDown, Languages, ListChecks, Menu, Network, Search } from 'lucide-react'
 import type { View } from '../lib/entities'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { SearchSetControl } from './SearchSetControl'
@@ -23,6 +23,7 @@ export type NavView = View
 const PRIMARY = [
   { view: 'home', label: 'Graph Atlas', icon: Network, hint: 'Overview' },
   { view: 'search', label: 'Search library', icon: Search, hint: 'Search library' },
+  { view: 'downloads', label: 'Download list', icon: ListChecks, hint: 'Open download list' },
 ] as const
 
 export function GlobalNav({
@@ -67,13 +68,14 @@ export function GlobalNav({
             <button
               key={target}
               type="button"
-              className={`global-nav-tab${active ? ' is-active' : ''}`}
+              className={`global-nav-tab${target === 'downloads' ? ' global-nav-downloads' : ''}${active ? ' is-active' : ''}`}
               onClick={() => onNavigate(target)}
               aria-current={active ? 'page' : undefined}
               title={t(hint)}
             >
               <Icon size={16} aria-hidden="true" />
               <span>{t(label)}</span>
+              {target === 'downloads' && queueCount > 0 && <span className="global-nav-downloads-badge">{queueCount}</span>}
             </button>
           )
         })}
@@ -88,23 +90,6 @@ export function GlobalNav({
       </nav>
 
       <div className="global-nav-tools">
-        {/*
-          「下载表格」单独做成实心按钮，不进左侧主导航。
-          它是全站唯一的导出入口，用户在任一页面都要够得着 —— 和另外两个
-          只是"看看"的导航项不是一个量级的动作，所以给它更高的视觉权重。
-        */}
-        <button
-          type="button"
-          className={`global-nav-downloads${view === 'downloads' ? ' is-active' : ''}`}
-          onClick={() => onNavigate('downloads')}
-          aria-current={view === 'downloads' ? 'page' : undefined}
-          title={t('Open download list')}
-        >
-          <Download size={16} aria-hidden="true" />
-          <span>{t('Downloads')}</span>
-          {queueCount > 0 && <span className="global-nav-downloads-badge">{queueCount}</span>}
-        </button>
-
         <div className="global-nav-lang" role="group" aria-label="Language / 语言">
           <Languages size={13} aria-hidden="true" />
           {LANGS.map((option) => (

@@ -268,8 +268,7 @@
   grid-template-columns: 260px minmax(0, 1fr) 330px;
 }
 
-.app-shell:not(.home-shell) .search-sidebar,
-.app-shell:not(.home-shell) .downloads-sidebar {
+.app-shell:not(.home-shell) .search-sidebar {
   background: linear-gradient(180deg, rgba(62, 92, 116, 0.96), rgba(82, 119, 148, 0.94));
   border-color: rgba(8, 26, 58, 0.18);
   color: #f8fbff;
@@ -342,8 +341,7 @@
   color: var(--celestial-ink);
 }
 
-.app-shell:not(.home-shell) .search-result:nth-child(2n),
-.app-shell:not(.home-shell) .downloads-panel-group .download-row:nth-child(2n) {
+.app-shell:not(.home-shell) .search-result:nth-child(2n) {
   background: rgba(249, 252, 254, 0.92);
 }
 
@@ -381,6 +379,29 @@
   color: var(--celestial-ink);
 }
 
+.home-map-page.downloads-atlas-page {
+  --atlas-background-image: url("./stars.jpeg");
+  --celestial-ink: #f4f8ff;
+  --celestial-muted: #bccde4;
+  --celestial-line: rgba(173, 203, 245, 0.25);
+  --celestial-line-soft: rgba(173, 203, 245, 0.16);
+  --celestial-paper: rgba(8, 26, 58, 0.9);
+  --queue-surface: rgba(7, 20, 45, 0.64);
+  --queue-header: rgba(50, 82, 128, 0.48);
+  background-attachment: fixed;
+  color: var(--celestial-ink);
+  color-scheme: dark;
+  scrollbar-color: #627ba1 #0d2143;
+}
+
+.app-shell:not(.home-shell) .downloads-page .section-panel {
+  background: linear-gradient(125deg, rgba(19, 41, 77, 0.9), rgba(5, 16, 39, 0.88));
+  border-color: var(--celestial-line);
+  color: var(--celestial-ink);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 32px rgba(0, 5, 20, 0.32);
+}
+
 .app-shell:not(.home-shell) .downloads-shell {
   grid-template-columns: 225px minmax(0, 1fr);
   gap: 18px;
@@ -401,7 +422,7 @@
   min-height: 42px;
   border-radius: 6px 6px 0 0;
   border: 1px solid var(--celestial-line);
-  background: rgba(238, 246, 250, 0.82);
+  background: var(--queue-surface);
   color: var(--celestial-ink);
   font-size: 15px;
   font-weight: 800;
@@ -409,6 +430,10 @@
 
 .app-shell:not(.home-shell) .downloads-tabbar button span {
   color: var(--celestial-muted);
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar button.active span {
+  color: #394963;
 }
 
 .app-shell:not(.home-shell) .downloads-tabbar button.active {
@@ -430,7 +455,7 @@
   border: 1px solid var(--celestial-line);
   border-bottom: 0;
   border-radius: 6px 6px 0 0;
-  background: #e8f1f6;
+  background: var(--queue-header);
   color: var(--celestial-ink);
   font-size: 13px;
   font-weight: 800;
@@ -449,8 +474,12 @@
   padding: 8px 10px;
   border: 1px solid var(--celestial-line);
   border-radius: 0;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--queue-surface);
   box-shadow: none;
+}
+
+.app-shell:not(.home-shell) .downloads-panel-group .download-row:hover {
+  background: var(--queue-header);
 }
 
 .app-shell:not(.home-shell) .downloads-panel-group .download-row:last-child {
@@ -497,8 +526,8 @@
   margin-left: 0;
   padding: 5px 9px;
   border-radius: 999px;
-  background: rgba(237, 227, 175, 0.72);
-  color: #544913;
+  background: rgba(237, 227, 175, 0.16);
+  color: #fdf6dc;
   font-size: 13px;
   font-weight: 800;
 }
@@ -523,7 +552,7 @@
 .app-shell:not(.home-shell) .empty-home {
   border: 1px solid var(--celestial-line);
   border-radius: 0 0 6px 6px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--queue-surface, rgba(255, 255, 255, 0.8));
   color: var(--celestial-muted);
 }
 
@@ -886,7 +915,7 @@
   margin-top: 12px;
   border: 1px solid var(--celestial-line);
   border-radius: 12px;
-  background: rgba(250, 253, 255, 0.78);
+  background: var(--queue-surface);
   box-shadow: 0 10px 24px rgba(16, 43, 85, 0.08);
   overflow: hidden;
 }
@@ -902,7 +931,7 @@
   gap: 6px 12px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--celestial-line-soft);
-  background: linear-gradient(180deg, rgba(237, 227, 175, 0.34), rgba(238, 246, 250, 0.55));
+  background: var(--queue-header);
 }
 
 .app-shell:not(.home-shell) .downloads-pw-group-head .queue-icon.pathway {
@@ -959,7 +988,7 @@
   padding: 7px 10px;
   border: 1px solid var(--celestial-line);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--celestial-paper);
 }
 
 .app-shell:not(.home-shell) .downloads-pw-route:hover {
@@ -992,9 +1021,9 @@
   align-items: center;
   max-width: 100%;
   padding: 3px 9px;
-  border: 1px solid rgba(16, 43, 85, 0.16);
+  border: 1px solid var(--celestial-line);
   border-radius: 999px;
-  background: #f7fbfe;
+  background: var(--queue-header);
   color: var(--celestial-ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1004,7 +1033,7 @@
 .app-shell:not(.home-shell) .downloads-pw-node::after {
   content: "\2192";
   margin: 0 8px;
-  color: rgba(96, 112, 134, 0.75);
+  color: var(--celestial-muted);
   font-weight: 700;
 }
 
@@ -1071,9 +1100,9 @@
   margin-left: 8px;
   padding: 1px 8px;
   border-radius: 999px;
-  background: rgba(237, 227, 175, 0.55);
+  background: var(--celestial-gold);
   border: 1px solid rgba(173, 150, 60, 0.55);
-  color: #6d5715;
+  color: var(--celestial-navy);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -1121,9 +1150,9 @@
   gap: 6px;
   max-width: 100%;
   padding: 2px 9px;
-  border: 1px solid rgba(16, 43, 85, 0.14);
+  border: 1px solid var(--celestial-line);
   border-radius: 999px;
-  background: #fbf4dd;
+  background: rgba(237, 227, 175, 0.12);
   color: var(--celestial-ink, #16233a);
   font-size: 13px;
   white-space: nowrap;
@@ -1189,19 +1218,9 @@
     z-index: 1;
     display: grid;
     gap: 8px;
-    /* Opaque from a third down, so content scrolling under the button fades out
-       instead of colliding with it; the tail matches the sidebar gradient's own
-       end colour (line 273) so the dock does not read as a separate bar.
-       Padding is measured, not chosen: the dock replaced a 2px/18px pair of
-       margins on the button, and anything taller than 8px/16px pushed the CSV
-       panel — whose content just fits its cap — into a pointless scrollbar. */
     padding: 8px 18px 16px;
-    background: linear-gradient(
-      180deg,
-      rgba(80, 116, 144, 0) 0%,
-      rgba(82, 119, 148, 0.94) 34%,
-      rgba(82, 119, 148, 0.94) 100%
-    );
+    background: #0b1c39;
+    box-shadow: 0 -1px var(--celestial-line-soft);
   }
 
   /* The dock owns the inset now, so the two things inside it give theirs up. */
@@ -1280,18 +1299,15 @@
   margin-top: 2px;
 }
 
-.app-shell:not(.home-shell) .downloads-format-note.is-error {
+.app-shell:not(.home-shell) .downloads-format-note.is-error,
+.app-shell:not(.home-shell) .downloads-main .downloads-format-note {
   border-color: rgba(255, 168, 168, 0.45);
   background: rgba(120, 26, 26, 0.34);
   color: #ffe3e3;
 }
 
-/* The same note class doubles as the main panel's light-surface warning. */
 .app-shell:not(.home-shell) .downloads-main .downloads-format-note {
   padding: 9px 12px;
-  border-color: rgba(180, 60, 60, 0.34);
-  background: rgba(180, 60, 60, 0.09);
-  color: #8a2222;
   font-size: 14px;
 }
 
