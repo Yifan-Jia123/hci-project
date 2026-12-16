@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { ArrowRight, Bot, Loader2, Send, X } from 'lucide-react'
 import { askDatabaseAssistant } from '../api'
 import type { AssistantReply } from '../api'
-import { useLang } from '../lib/i18n'
+import { useLang, translate } from '../lib/i18n'
 
 type Message = {
   question: string
@@ -117,7 +117,7 @@ export function DatabaseAssistant({
                     )}
                   </div>
                 )}
-                {message.error && <p className="database-assistant-error">{lang === 'zh' ? '查询失败，请稍后重试。' : 'Search failed. Please retry.'} <small>{message.error}</small></p>}
+                {message.error && <p className="database-assistant-error">{lang === 'zh' ? '查询失败，请稍后重试。' : 'Search failed. Please retry.'} <small>{translate(lang, message.error)}</small></p>}
               </div>
             ))}
             {busy && <p className="database-assistant-loading"><Loader2 size={15} className="spin" />{lang === 'zh' ? '正在查询数据库…' : 'Searching database…'}</p>}
@@ -143,10 +143,12 @@ export function DatabaseAssistant({
           </form>
         </section>
       )}
-      <button className="database-assistant-trigger" type="button" onClick={() => setOpen((current) => !current)} aria-expanded={open} aria-label={lang === 'zh' ? '打开数据库助手' : 'Open database assistant'}>
-        {open ? <X size={21} /> : <Bot size={23} />}
-        {!open && <span>{lang === 'zh' ? '问数据库' : 'Ask Atlas'}</span>}
-      </button>
+      {!open && (
+        <button className="database-assistant-trigger" type="button" onClick={() => setOpen(true)} aria-label={lang === 'zh' ? '打开数据库助手' : 'Open database assistant'}>
+          <Bot size={23} />
+          <span>{lang === 'zh' ? '问数据库' : 'Ask Atlas'}</span>
+        </button>
+      )}
     </div>,
     document.body,
   )

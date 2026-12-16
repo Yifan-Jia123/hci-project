@@ -433,7 +433,7 @@ export function SearchResultsPage({
         })
         .catch((err) => {
           if (cancelled) return
-          setError(err instanceof Error ? err.message : 'Table search failed')
+          setError(err instanceof Error ? err.message : t('Table search failed'))
           setPayload(null)
         })
         .finally(() => {
@@ -522,7 +522,7 @@ export function SearchResultsPage({
       })
       .catch((err) => {
         if (cancelled) return
-        setBlastRowsError(err instanceof Error ? err.message : 'Could not enrich the BLAST hits.')
+        setBlastRowsError(err instanceof Error ? err.message : t('Could not enrich the BLAST hits.'))
         setBlastRows(mergeHits([]))
       })
       .finally(() => {
@@ -744,7 +744,7 @@ export function SearchResultsPage({
 
         <div className="search-table-card-foot">
           <span className="search-table-card-meta">
-            {row.sourceTypes.length > 0 && row.sourceTypes.map((source) => <span key={source} className={`search-table-source-tag ${source}`}>{sourceLabel(source)}</span>)}
+            {row.sourceTypes.length > 0 && row.sourceTypes.map((source) => <span key={source} className={`search-table-source-tag ${source}`}>{t(sourceLabel(source))}</span>)}
             {row.reviewStatus && <span className="search-table-reaction-count">{t('Review status')}: {t(row.reviewStatus)}</span>}
             {row.reactionCount > 0 && <span className="search-table-reaction-count">{t('Reactions')} {row.reactionCount}</span>}
             {row.deepSolnetScore != null && (
@@ -805,16 +805,16 @@ export function SearchResultsPage({
 
         <div className="search-table-body">
           <section className="search-table-filter" aria-label={t("Table result filters")}>
-            {!blastSession && <span className="table-search-scope">{t('Search scope')} · {searchSet.map(sourceLabel).join(', ') || t('All sources')}</span>}
+            {!blastSession && <span className="table-search-scope">{t('Search scope')} · {searchSet.map((source) => t(sourceLabel(source))).join(', ') || t('All sources')}</span>}
             <details name="table-filters" className="search-table-filter-dropdown">
               <summary>
                 <span>{t("Result source")}</span>
-                <small>{selectedSources.map(sourceLabel).join(', ') || t('All')}</small>
+                <small>{selectedSources.map((source) => t(sourceLabel(source))).join(', ') || t('All')}</small>
               </summary>
               <div className="search-table-filter-popover">
               <div className="search-table-source-row">
                 {sourceFilterOptions.map((value) => {
-                  const label = sourceLabel(value)
+                  const label = t(sourceLabel(value))
                   const active = selectedSources.includes(value)
                   // Prevent a combination that cannot return anything: with a search
                   // set in force, a source outside it intersects to zero rows. An
@@ -829,8 +829,8 @@ export function SearchResultsPage({
                       className={`search-table-chip ${active ? 'on' : ''}`}
                       onClick={() => setSelectedSources((current) => (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]))}
                       title={disabled
-                        ? `${t('Outside search scope')} (${searchSet.map(sourceLabel).join(', ')})`
-                        : active ? `Remove ${label}` : `Filter by ${label}`}
+                        ? `${t('Outside search scope')} (${searchSet.map((source) => t(sourceLabel(source))).join(', ')})`
+                        : t(active ? 'Remove {name}' : 'Filter by {name}', { name: label })}
                     >
                       {label}
                     </button>
@@ -882,7 +882,7 @@ export function SearchResultsPage({
                   visibleOrganisms.slice(0, organismLimit).map(([organism, count]) => {
                     const checked = selectedOrganisms.includes(organism)
                     return (
-                      <button key={organism} type="button" aria-pressed={checked} className={`search-table-org-item ${checked ? 'is-checked' : ''}`} onClick={() => toggleOrganism(organism)} title={checked ? `Remove ${organism}` : `Filter by ${organism}`}>
+                      <button key={organism} type="button" aria-pressed={checked} className={`search-table-org-item ${checked ? 'is-checked' : ''}`} onClick={() => toggleOrganism(organism)} title={t(checked ? 'Remove {name}' : 'Filter by {name}', { name: organism })}>
                         <span className={`search-table-check ${checked ? 'checked' : ''}`}>{checked && <Check size={11} />}</span>
                         <span className="search-table-org-name">{organism === UNKNOWN_ORGANISM_LABEL ? t(organism) : organismLabel(organism, lang)}</span>
                         <span className="search-table-org-count">{count ?? '—'}</span>
@@ -951,7 +951,7 @@ export function SearchResultsPage({
                 {blastRowsError && (
                   <div className="search-table-feedback blast-enrich-note">
                     <X size={15} />
-                    {blastRowsError} Showing per-hit cards.
+                    {t(blastRowsError)} {t('Showing per-hit cards.')}
                   </div>
                 )}
 
@@ -1043,7 +1043,7 @@ export function SearchResultsPage({
                 {error && !loading && (
                   <div className="search-table-feedback error-state">
                     <X size={18} />
-                    {error}
+                    {t(error)}
                   </div>
                 )}
 

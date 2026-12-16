@@ -543,6 +543,7 @@
 .app-shell:not(.home-shell) .detail-facts div,
 .app-shell:not(.home-shell) .detail-copy-list div,
 .app-shell:not(.home-shell) .reaction-meta-grid div,
+.app-shell:not(.home-shell) .reaction-compounds > div,
 .app-shell:not(.home-shell) .sequence-summary div {
   border-color: var(--celestial-line-soft);
 }

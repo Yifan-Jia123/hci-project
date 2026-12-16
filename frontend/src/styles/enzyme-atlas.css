@@ -160,6 +160,7 @@
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts dt,
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-copy-list span,
 .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid span,
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div > span,
 .app-shell:not(.home-shell) .enzyme-atlas-page .sequence-summary span,
 .app-shell:not(.home-shell) .enzyme-atlas-page .muted-copy,
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-atlas-hero p,
@@ -172,6 +173,7 @@
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts div,
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-copy-list div,
 .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid div,
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div,
 .app-shell:not(.home-shell) .enzyme-atlas-page .sequence-summary div {
   border-top-color: var(--celestial-line-soft, #dce7ef);
 }

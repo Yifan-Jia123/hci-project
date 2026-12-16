@@ -178,25 +178,15 @@ def _limit_graph_payload(
         if edge.source_compound_id in selected_ids and edge.target_compound_id in selected_ids
         and (center_id is not None or (edge.source_compound_id, edge.target_compound_id) in selected_pair_keys)
     ]
-    visible_edge_ids = {edge.edge_id for edge in limited_edges}
     limited_edge_groups = []
     for group in edge_groups:
         if group.source_compound_id not in selected_ids or group.target_compound_id not in selected_ids:
             continue
         if center_id is None and (group.source_compound_id, group.target_compound_id) not in selected_pair_keys:
             continue
-        kept_edge_ids = [edge_id for edge_id in group.edge_ids if edge_id in visible_edge_ids] or group.edge_ids
-        kept_items = [item for item in group.items if item.edge_id in visible_edge_ids] or group.items
-        limited_edge_groups.append(EdgeGroup(
-            edge_group_id=group.edge_group_id,
-            source_compound_id=group.source_compound_id,
-            target_compound_id=group.target_compound_id,
-            label=group.label,
-            count=group.count,
-            enzyme_count=group.enzyme_count,
-            edge_ids=kept_edge_ids,
-            items=kept_items,
-        ))
+        # Single edges on unrelated pairs can share reaction IDs with this group.
+        # Keep all of its evidence when limiting the map to visible pairs.
+        limited_edge_groups.append(group)
 
     # 顺序必须显式定死。客户端对 edgeGroups 是**按下标**取的
     # (`api.ts: graph.edgeGroups.slice(0, 120)`, 而这里会返回 157 组),
@@ -927,6 +917,7 @@ def _edge_group_item(rec: dict, solubility_meta: Optional[SolubilityMeta] = None
     score, membrane = (solubility_meta or {}).get(enz.enzyme_id, (None, None))
     return EdgeGroupItem(
         edge_id=rec["edge_id"],
+        direction=rec["direction"],
         enzyme_id=enz.enzyme_id,
         label=enz.uniprot_id or enz.enzyme_id,
         organism_name=enz.organism_name,
@@ -1037,11 +1028,9 @@ async def expand_edge_group(
     all_rcs = rc_result.scalars().all()
 
     # Build compound role lookup per reaction
-    rxn_roles: Dict[str, Dict[str, str]] = {}
+    rxn_roles: Dict[str, Set[Tuple[str, str]]] = {}
     for rc in all_rcs:
-        if rc.reaction_id not in rxn_roles:
-            rxn_roles[rc.reaction_id] = {}
-        rxn_roles[rc.reaction_id][rc.compound_id] = rc.role.value
+        rxn_roles.setdefault(rc.reaction_id, set()).add((rc.compound_id, rc.role.value))
 
     edges = []
     for ere, enz in edge_rows:
@@ -1050,6 +1039,14 @@ async def expand_edge_group(
             continue
 
         direction = reaction.direction.value if reaction.direction else "unknown"
+        roles = rxn_roles.get(ere.reaction_id, set())
+        if not (
+            (direction in DIRECTION_ALLOWS_SUBSTRATE_TO_PRODUCT
+             and (from_cpd, "substrate") in roles and (to_cpd, "product") in roles)
+            or (direction in DIRECTION_ALLOWS_PRODUCT_TO_SUBSTRATE
+                and (from_cpd, "product") in roles and (to_cpd, "substrate") in roles)
+        ):
+            continue
         label = enz.uniprot_id or enz.enzyme_id
 
         edges.append(ReactionEdge(

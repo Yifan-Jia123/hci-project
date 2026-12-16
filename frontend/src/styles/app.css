@@ -3528,15 +3528,11 @@ body:has(.graph-home-page) {
 
 /* ---------------------------------------------------------------------------
    合并线（`.merged-source-line`）：展开后一条线代表「某个来源的一整批边」。
-   虚线是它唯一的形态信号 —— 实线 = 具体一个酶，虚线 = 一批。
+   来源用颜色和标签区分。
    色相与卡片左边框、`.search-table-source-tag.*` 同源；但**比标签色亮一档**：
    标签躺在白底上，这条线躺在深蓝地图上，直接用 #a36a08 会糊掉。
    类名由 JSX 拼成 `merged-source-line src-<source>`，所以下面按来源分别给色。
    --------------------------------------------------------------------------- */
-.expanded-edge.merged-source-line {
-  stroke-dasharray: 6 4;
-}
-
 .expanded-edge.merged-source-line.src-trembl {
   stroke: #f0b64c;
 }
@@ -3553,7 +3549,6 @@ body:has(.graph-home-page) {
    (`scope-background`) 同一处理。写在来源色之后，靠更高的选择器权重取胜。 */
 .expanded-edge.merged-source-line.scope-background {
   stroke: rgba(198, 208, 226, 0.4);
-  stroke-dasharray: 3 5;
 }
 
 .home-edge-label,
@@ -4670,7 +4665,8 @@ body:has(.home-map-page) {
 
 .detail-facts div,
 .detail-copy-list div,
-.reaction-meta-grid div {
+.reaction-meta-grid div,
+.reaction-compounds > div {
   display: grid;
   grid-template-columns: 110px minmax(0, 1fr);
   gap: 14px;
@@ -4686,7 +4682,8 @@ body:has(.home-map-page) {
 
 .detail-facts dt,
 .detail-copy-list span,
-.reaction-meta-grid span {
+.reaction-meta-grid span,
+.reaction-compounds > div > span {
   color: rgba(55, 42, 79, 0.56);
   font-size: 14px;
 }
@@ -4778,15 +4775,12 @@ body:has(.home-map-page) {
 
 .reaction-compounds {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 10px;
 }
 
-.reaction-compounds > div > span {
-  display: block;
-  margin-bottom: 8px;
-  color: rgba(55, 42, 79, 0.56);
-  font-size: 14px;
+.reaction-compounds > div {
+  align-items: center;
 }
 
 .atom-map-wrap {
@@ -4980,7 +4974,8 @@ body:has(.home-map-page) {
 
   .detail-facts div,
   .detail-copy-list div,
-  .reaction-meta-grid div {
+  .reaction-meta-grid div,
+  .reaction-compounds > div {
     grid-template-columns: 1fr;
     gap: 6px;
   }
@@ -5831,6 +5826,7 @@ body:has(.home-map-page) {
 .app-shell:not(.home-shell) .detail-facts dt,
 .app-shell:not(.home-shell) .detail-copy-list span,
 .app-shell:not(.home-shell) .reaction-meta-grid span,
+.app-shell:not(.home-shell) .reaction-compounds > div > span,
 .app-shell:not(.home-shell) .reaction-card-head p,
 .app-shell:not(.home-shell) .reaction-card-head > span,
 .app-shell:not(.home-shell) .sequence-link-group > span,
@@ -6141,6 +6137,7 @@ body:has(.home-map-page) {
 .app-shell:not(.home-shell) .detail-facts div,
 .app-shell:not(.home-shell) .detail-copy-list div,
 .app-shell:not(.home-shell) .reaction-meta-grid div,
+.app-shell:not(.home-shell) .reaction-compounds > div,
 .app-shell:not(.home-shell) .sequence-summary div {
   border-top-color: rgba(255, 255, 255, 0.08);
 }
@@ -6148,6 +6145,7 @@ body:has(.home-map-page) {
 .app-shell:not(.home-shell) .detail-facts dt,
 .app-shell:not(.home-shell) .detail-copy-list span,
 .app-shell:not(.home-shell) .reaction-meta-grid span,
+.app-shell:not(.home-shell) .reaction-compounds > div > span,
 .app-shell:not(.home-shell) .sequence-summary span {
   color: rgba(240, 234, 248, 0.52);
 }

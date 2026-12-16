@@ -514,6 +514,7 @@ export type HomeGraphEdge = {
 
 export type HomeGraphEdgeGroupItem = {
   edgeId: string
+  direction: string
   enzymeId: string
   label?: string | null
   organismName?: string | null

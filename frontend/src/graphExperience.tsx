@@ -295,7 +295,7 @@ type Point = { x: number; y: number }
 type PairEntry = {
   /** **无向**（`canonicalCompoundPairKey`）—— 同一对化合物只留一条。 */
   key: string
-  /** 主导方向的端点（确定性选取，见 `buildHomePairs`）：箭头、卡片标题都跟它一致。 */
+  /** 连线几何端点，方向由筛选后的反应决定。 */
   sourceId: string
   targetId: string
   label: string
@@ -683,7 +683,7 @@ export function CompoundGraphHome({
     reactionCount?: number
   } | null>(null)
   const [noResult, setNoResult] = useState(false)
-  const [noResultMessage, setNoResultMessage] = useState<{ key: string; params?: Record<string, string | number> } | null>(null)
+  const [noResultMessage, setNoResultMessage] = useState<{ reverse?: PathwayComposerPayload; key: string; params?: Record<string, string | number> } | null>(null)
   const [enzymeSearchLoading, setEnzymeSearchLoading] = useState(false)
   /** Active BLAST scope: the map shows the hit enzymes' neighbourhood subgraph. */
   const [blastScope, setBlastScope] = useState<{ sessionId: number; queryLength: number; searchedSubjects: number; threshold: number; hits: number } | null>(null)
@@ -940,13 +940,18 @@ export function CompoundGraphHome({
     })
     return map
   }, [graph])
-  // A pathway is a chain of directed compound pairs and every map curve is one
-  // (source → target) pair, so pathway emphasis is matched on the pair key —
-  // never on raw enzyme-edge ids: one enzyme row can back several pairs (bi-bi
-  // reactions, reversible rows), and per-id matching would bleed the highlight
-  // onto sibling pairs of the same enzyme (the "wrong edges lighting up" bug).
-  // 地图上一条线代表**一对化合物**（`PairEntry.key` 已无向化），所以这里也要用无向
-  // key：否则走向与主导方向相反的 pathway step 高亮不到它自己那条线。
+  const anyFilterActive = homeFiltersActive(activeFilters)
+  const directions = useMemo(() => directionIndex(graph, anyFilterActive ? activeFilters : undefined), [graph, activeFilters, anyFilterActive])
+  const routeDirections = useMemo(() => directionIndex(pathwaySession?.graph ?? null), [pathwaySession?.graph])
+  const routeStatus = (ids: string[]) => {
+    const uncertain = ids.slice(1).flatMap((to, i) => routeDirections.get(pairKey(ids[i], to)) === true ? [] : [i + 1])
+    if (!uncertain.length) return zh ? '各步均有方向记录' : 'Direction recorded at every step'
+    return <em className="flow-candidate">{zh ? `候选 · 第 ${uncertain.join('、')} 步方向未知` : `Candidate · unknown direction at step ${uncertain.join(', ')}`}</em>
+  }
+  const pairMode = ({ sourceId, targetId }: PairEntry) => flowMode(
+    directions.get(pairKey(sourceId, targetId)) === true,
+    directions.get(pairKey(targetId, sourceId)) === true,
+  )
   const activePathwayStepKeys = useMemo(() => {
     if (!activePathway) return null
     const chain = activePathway.compoundIds
@@ -957,7 +962,6 @@ export function CompoundGraphHome({
     }
     return keys
   }, [activePathway])
-  const anyFilterActive = homeFiltersActive(activeFilters)
   // A pathway session pins the map to its union graph: browsing must not expand
   // neighbourhoods into it (drag-to-edge is gated on scopeActive at :522).
   const scopeActive = Boolean(scopeSearch || blastScope || pathwaySession)
@@ -1081,14 +1085,13 @@ export function CompoundGraphHome({
         const meta = pairFilterMeta.get(pair.key)
         if (!meta || !meta.visible) return
       }
-      addHop(pair.sourceId, pair.targetId)
-      // 被折掉的另一个方向同样是图上真实可走的一跳（能折的对全部来自 `unknown`，
-      // 搜索邻接表里本来就是两条有向边）。放在同一个可见性门控内，所以被筛选隐藏的
-      // pair 依旧不是合法跳。
-      if (pair.reverseSourceId && pair.reverseTargetId) addHop(pair.reverseSourceId, pair.reverseTargetId)
+      if (directions.has(pairKey(pair.sourceId, pair.targetId))) addHop(pair.sourceId, pair.targetId)
+      if (pair.reverseSourceId && pair.reverseTargetId && directions.has(pairKey(pair.reverseSourceId, pair.reverseTargetId))) {
+        addHop(pair.reverseSourceId, pair.reverseTargetId)
+      }
     })
     return map
-  }, [viewModel.pairs, anyFilterActive, pairFilterMeta])
+  }, [viewModel.pairs, anyFilterActive, pairFilterMeta, directions])
   const traceCurrentId = traceChain ? traceChain[traceChain.length - 1] : null
   /** Compounds the current last node may legally step into next: its visible
    *  out-neighbours minus anything already on the trace (the no-loop rule). */
@@ -1422,6 +1425,9 @@ export function CompoundGraphHome({
           if (!source || !target || !element) return
           element.querySelectorAll<SVGPathElement>('path[data-offset]').forEach((path) => {
             path.setAttribute('d', edgePath(source, target, Number(path.dataset.offset)))
+          })
+          element.querySelectorAll<SVGGElement>('[data-flow-offset]').forEach(mark => {
+            mark.setAttribute('transform', flowTransform(source, target, Number(mark.dataset.flowOffset)))
           })
           const hits = enzymeHitsRef.current
           if (hits?.dataset.pair === pair.key) {
@@ -2278,7 +2284,7 @@ export function CompoundGraphHome({
     const chainGraph = buildPathwayChainGraph(card, pathwaySession.graph)
     if (chainGraph.nodes.length === 0) return
     const layout = createHomeLayout(chainGraph)
-    const chainPositions = fitScopeHomePositions(layout.positions, null)
+    const chainPositions = pathwayPositions(layout.positions, card.compoundIds)
     // Snapshot the union view before swapping. Points are never mutated after a
     // set, so a shallow copy of the positions map is a safe restore point.
     const restore = {
@@ -2452,7 +2458,8 @@ export function CompoundGraphHome({
       if (res.items.length === 0) {
         setNoResult(true)
         setNoResultMessage({
-          key: 'No pathway connects "{start}" to "{end}" within {steps} enzyme steps. Try fewer or different intermediate compounds, or a looser endpoint pairing.',
+          reverse: { startCompoundId: payload.endCompoundId, endCompoundId: payload.startCompoundId, viaCompoundIds: [...payload.viaCompoundIds].reverse() },
+          key: 'No pathway found from “{start}” to “{end}” within {steps} steps. A connection on the map does not guarantee a reverse reaction.',
           params: { start: payload.startCompoundId, end: payload.endCompoundId, steps: 6 },
         })
         return
@@ -2462,7 +2469,7 @@ export function CompoundGraphHome({
       }
       clearPairSelection()
       const layout = createHomeLayout(res.graph)
-      const layoutPositions = fitScopeHomePositions(layout.positions, null)
+      const layoutPositions = pathwayPositions(layout.positions, res.items[0].compoundIds)
       graphRef.current = res.graph
       positionsRef.current = layoutPositions
       setGraph(res.graph)
@@ -2537,6 +2544,8 @@ export function CompoundGraphHome({
     else setSelectedEdgeId(edge.representative.edgeId)
   }
   const mapPositions = nodeDragRef.current ? positionsRef.current : positions
+  const flowTitle = (mode: Flow, pair: PairEntry) =>
+    [compoundTitle(pair.sourceId), mode === 'undirected' ? (zh ? '— 方向未知 —' : '— unknown —') : flowSymbol[mode], compoundTitle(pair.targetId)].join(' ')
   const fanVisible = selectedPair && pairEdges.length > 0 && drawnUnits.length > 1
     && (!anyFilterActive || pairFilterMeta.get(selectedPair.key)?.visible !== false)
   const fanSource = fanVisible ? mapPositions[selectedPair.sourceId] : null
@@ -2693,7 +2702,7 @@ export function CompoundGraphHome({
           <div className="home-filter-group">
             <button className={`home-filter-select ${speciesMenuOpen ? 'is-open' : ''}`} type="button" onClick={() => setSpeciesMenuOpen((open) => !open)} aria-expanded={speciesMenuOpen}>
               <span className="home-filter-select-label">{t("Organism")}</span>
-              <span className="home-filter-select-value">{activeFilters.species.length === 0 ? t('All organisms') : `${activeFilters.species.length} ${t('selected')}`}</span>
+              <span className="home-filter-select-value">{activeFilters.species.length === 0 ? t('All organisms') : zh ? `已选 ${activeFilters.species.length} 个` : `${activeFilters.species.length} selected`}</span>
               <ChevronDown size={14} />
             </button>
             {speciesMenuOpen && (
@@ -2757,8 +2766,8 @@ export function CompoundGraphHome({
               {sourceFilterOptions.map((key) => {
                 const checked = activeFilters.sourceTypes.includes(key)
                 return (
-                  <button key={key} type="button" aria-pressed={checked} className={`home-chip ${checked ? 'on' : ''}`} onClick={() => toggleSourceFilter(key)} title={t(checked ? 'Remove {name}' : 'Filter by {name}', { name: sourceLabel(key) })}>
-                    {sourceLabel(key)}
+                  <button key={key} type="button" aria-pressed={checked} className={`home-chip ${checked ? 'on' : ''}`} onClick={() => toggleSourceFilter(key)} title={t(checked ? 'Remove {name}' : 'Filter by {name}', { name: t(sourceLabel(key)) })}>
+                    {t(sourceLabel(key))}
                   </button>
                 )
               })}
@@ -2880,6 +2889,12 @@ export function CompoundGraphHome({
             )}
           </div>
 
+          <div className="flow-legend">
+            <strong>{zh ? '点击连线或酶标签查看方向' : 'Click a line or enzyme label to see direction'}</strong>
+            <div><b>→</b>{zh ? '沿箭头生成产物' : 'Points to product'}</div>
+            <div><b>↔</b>{zh ? '两个方向均有记录' : 'Both directions recorded'}</div>
+            <div><b>○</b>{zh ? '方向未知，仅作候选' : 'Unknown · candidate only'}</div>
+          </div>
           <div className="graph-zoom-controls" aria-label={t("Map zoom controls")}>
             <button type="button" onClick={() => adjustZoom(zoomScaleRef.current - 0.1)} aria-label={t("Zoom out")}>−</button>
             <span>{Math.round(zoomScale * 100)}%</span>
@@ -2932,7 +2947,8 @@ export function CompoundGraphHome({
           {guideOpen && <aside className="atlas-guide">
             <button className="atlas-tool" style={{ float: 'right' }} onClick={() => setGuideOpen(false)}>{zh ? '关闭' : 'Close'}</button>
             <strong>{zh ? '图例与操作' : 'Graph guide'}</strong>
-            <p>{zh ? '● 圆点表示化合物，浅橙色表示当前选择。橙色粗线表示选中的酶边，虚线表示合并的记录。' : 'Dots are compounds. Peach dots and a thick orange line mark the selection. Dashed lines represent grouped records.'}</p>
+            <p>{zh ? '圆点表示化合物。折叠连线只表示有反应记录，不代表双向可走。点击连线或酶标签，展开查看各条反应的方向。' : 'Dots are compounds. A collapsed line indicates a recorded reaction, without implying reversibility. Click the line or enzyme label to see directions.'}</p>
+            <p>{zh ? '箭头指向产物。↔ 表示两个方向都有记录，可能由不同酶催化。空心圆表示方向未知，检索会尝试两个方向，并标为候选。' : 'Arrows point to products. ↔ means both directions are recorded, possibly by different enzymes. An open circle indicates unknown direction. Searches consider both directions as candidates.'}</p>
             <p>{zh ? '酶 × 22 表示有 22 种不同的酶。点连线展开列表，按 Esc 收起。' : 'Enzyme × 22 means 22 distinct enzymes. Select a line to expand. Esc closes the selection.'}</p>
             <p>{zh ? '拖动圆点排布节点，拖动空白处移动图谱。滚轮缩放，键盘聚焦图谱后可用方向键和 + / −。' : 'Drag nodes or the background. Zoom with the wheel. Focus the map for arrows and + / −.'}</p>
             <label>{zh ? '名称显示' : 'Names'} <select value={displayOrder} onChange={event => setOrder(event.target.value as DisplayOrder)}>
@@ -2999,7 +3015,15 @@ export function CompoundGraphHome({
             <p>{noResultMessage ? t(noResultMessage.key, noResultMessage.params) : t(searchMode === 'pathway' ? 'Try different start/end compounds or fewer intermediate steps.' : 'Try a different compound name, enzyme name, EC number, or organism.')}</p>
             <div className="home-noresult-actions">
               {searchMode === 'pathway' ? (
-                <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Back to browse map")}</button>
+                <button className="home-scope-action" type="button" onClick={() => {
+                  const reverse = noResultMessage?.reverse
+                  if (!reverse) return
+                  const draft = pathwayDraftRef.current
+                  pathwayDraftRef.current = { start: draft.end, end: draft.start, vias: [...draft.vias].reverse() }
+                  setComposerOpen(false)
+                  if (onMapSearch) onMapSearch({ mode: 'pathway', query: '', start: reverse.startCompoundId, end: reverse.endCompoundId, via: reverse.viaCompoundIds })
+                  else void runPathwaySearch(reverse)
+                }}>{zh ? '反向检索' : 'Search in reverse'}</button>
               ) : (
                 <button className="home-scope-action" type="button" onClick={() => onOpenSearch(searchValue.trim() || undefined)}>{t("Search table view")}</button>
               )}
@@ -3126,9 +3150,6 @@ export function CompoundGraphHome({
                 <stop offset="68%" stopColor="#ffbb52" stopOpacity="0.86" />
                 <stop offset="100%" stopColor="#ffad42" stopOpacity="0" />
               </radialGradient>
-              <marker id="home-map-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse">
-                <path d="M0,0 L8,4 L0,8 z" fill="rgba(249, 238, 201, 0.82)" />
-              </marker>
             </defs>
             <rect className="home-map-pan-layer" x="0" y="0" width={HOME_VIEWBOX_WIDTH} height={HOME_VIEWBOX_HEIGHT} />
 
@@ -3196,18 +3217,23 @@ export function CompoundGraphHome({
                   }
                   return (
                     <g key={pair.key} className={distant ? 'home-map-edge-group is-distant' : 'home-map-edge-group'} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
+                      {!isExpanded && <title>{zh ? '点击展开查看反应方向' : 'Click to see reaction directions'}</title>}
                       {!isExpanded && (
                         <>
                           <path
                             data-offset={0} d={edgePath(source, target, 0)}
                             className={`home-map-path ${displayCount > 1 ? 'multi' : ''} ${pairActive ? 'active' : ''} ${highlightedPair ? 'highlighted' : ''} ${pathwayPair ? 'pathway' : ''}`}
                             style={{ strokeWidth: collapsedStroke }}
-                            markerEnd="url(#home-map-arrow)"
                             onPointerDown={(event) => event.stopPropagation()}
                             onClick={(event) => { event.stopPropagation(); void handlePairClick(pair) }}
                           />
                           <path data-offset={0} d={edgePath(source, target, 0)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); void handlePairClick(pair) }} />
-                          <text data-offset={0} data-label-gap={1.8} x={(source.x + target.x) / 2} y={(source.y + target.y) / 2 - 1.8} className={`home-edge-label ${showPairLabel ? 'is-visible' : ''}`}>{pairLineLabel}</text>
+                          <text data-offset={0} data-label-gap={1.8} x={(source.x + target.x) / 2} y={(source.y + target.y) / 2 - 1.8}
+                            className={`home-edge-label ${showPairLabel ? 'is-visible' : ''}`}
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={(event) => { event.stopPropagation(); void handlePairClick(pair) }}>
+                            {pairLineLabel}
+                          </text>
                         </>
                       )}
                       {isExpanded && expandedItems.map((edge, index) => {
@@ -3240,13 +3266,13 @@ export function CompoundGraphHome({
                               data-offset={offset} d={edgePath(source, target, offset)}
                               className={`expanded-edge live-expanded-edge ${reactionColorClass} ${isBackground ? 'scope-background' : ''} ${selectedEdgeGroup ? 'selected' : ''} ${pathwayEdge ? 'pathway' : ''}`}
                               style={{ strokeWidth: expandedStroke }}
-                              markerStart={edge.directionMode === 'reverse' || edge.directionMode === 'bidirectional' ? 'url(#home-map-arrow)' : undefined}
-                              markerEnd={edge.directionMode === 'forward' || edge.directionMode === 'bidirectional' ? 'url(#home-map-arrow)' : undefined}
+                              data-flow={edge.directionMode}
                               onPointerDown={(event) => event.stopPropagation()}
                               onClick={(event) => { event.stopPropagation(); openUnit(edge) }}
                             />
+                            <FlowMark source={source} target={target} offset={offset} mode={edge.directionMode} />
                             <path data-offset={offset} d={edgePath(source, target, offset)} className="home-map-hit" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); openUnit(edge) }} />
-                            <title>{edge.label}</title>
+                            <title>{edge.label} · {flowTitle(edge.directionMode, pair)}</title>
                             <text data-offset={offset} data-label-gap={1.4} x={(source.x + target.x) / 2 + offset * 0.34} y={(source.y + target.y) / 2 + offset * 0.45 - 1.4} className={`expanded-edge-label ${edgeEmphasized || expandedItems.length === 1 ? 'is-visible' : ''}`}>{edge.label}</text>
                           </g>
                         )
@@ -3321,13 +3347,13 @@ export function CompoundGraphHome({
                   )
                 })}
               </g>
-              {fanSource && fanTarget && (
+              {selectedPair && fanSource && fanTarget && (
                 <g ref={enzymeHitsRef} data-pair={selectedPairKey} fill="transparent" fillRule="evenodd" pointerEvents="fill" cursor="pointer"
                   onPointerDown={(event) => event.stopPropagation()}>
                   {drawnUnits.map((edge, index) => (
                     <path key={edge.key} d={enzymeBandPath(fanSource, fanTarget, index, drawnUnits.length)}
                       onClick={(event) => { event.stopPropagation(); openUnit(edge) }}>
-                      <title>{edge.label}</title>
+                      <title>{edge.label} · {flowTitle(edge.directionMode, selectedPair)}</title>
                     </path>
                   ))}
                 </g>
@@ -3392,7 +3418,7 @@ export function CompoundGraphHome({
           <div className="enzyme-card-stack live-enzyme-stack map-draggable-panel" style={panelStyle}>
             <div className="stack-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <div>
-                <strong>{compoundTitle(selectedPair.sourceId)} <ChevronRight size={14} /> {compoundTitle(selectedPair.targetId)}</strong>
+                <strong>{flowTitle(pairMode(selectedPair), selectedPair)}</strong>
                 {/* 折叠后仍报**真实酶数**，后面补一段渲染数 —— 否则 3,595 变成 61，
                     看起来像酶丢了。没有折叠时后半段不显示。 */}
                 <span>{expandedLoading ? (zh ? '正在加载酶…' : 'Loading enzymes…') : zh ? `${expandedEdgeGroups.length} 种酶 · ${pairEdges.length || selectedPairTotal} 条边` : `${expandedEdgeGroups.length} enzymes${expandedRenderUnits.length < expandedEdgeGroups.length ? ` · ${expandedRenderUnits.length} shown` : ''} · ${pairEdges.length || selectedPairTotal} edge${(pairEdges.length || selectedPairTotal) === 1 ? '' : 's'}`}</span>
@@ -3413,6 +3439,9 @@ export function CompoundGraphHome({
             )}
             {expandedRenderUnits.map((group) => {
               const edge = group.representative
+              const badge = <small className="flow-badge" title={flowTitle(group.directionMode, selectedPair)}>
+                {group.directionMode === 'undirected' ? (zh ? '方向未知' : 'Unknown') : flowSymbol[group.directionMode]}
+              </small>
               const enzymeId = edge.card?.enzymeId || edge.enzymeId
               const blastHit = blastHitMap.get(enzymeId)
               const queued = isQueued(enzymeId)
@@ -3429,7 +3458,8 @@ export function CompoundGraphHome({
                       <Layers size={18} />
                     </button>
                     <button className="enzyme-card-copy" type="button" onClick={() => openMergedUnit(group)}>
-                      <h3 title={singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : sourceLabel(group.sourceType || '')}>{singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : `${sourceLabel(group.sourceType || '')} · ${members.length.toLocaleString()} ${t('entries')}`}</h3>
+                      <h3 title={singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : t(sourceLabel(group.sourceType || ''))}>{singleMember ? (singleMember.representative.card?.primaryName || singleMember.label) : `${t(sourceLabel(group.sourceType || ''))} · ${members.length.toLocaleString()} ${t('entries')}`}</h3>
+                      {badge}
                       {singleMember && <p title={singleMember.representative.card?.organismName || undefined}>{singleMember.representative.card?.organismName ? displayName(singleMember.representative.card.organismName, displayOrder, true) : t('Unknown organism')}</p>}
                     </button>
                     <div className="enzyme-card-meta">
@@ -3445,6 +3475,7 @@ export function CompoundGraphHome({
                   </button>
                   <button className="enzyme-card-copy" type="button" onClick={() => setSelectedEdgeId(group.representative.edgeId)}>
                     <h3 title={edge.card?.primaryName || edge.label}>{edge.card?.primaryName || edge.label}</h3>
+                    {badge}
                     {blastHit && (
                       <span className="enzyme-card-blast-chip" title={t("BLAST E-value")}>E-value {formatScopeEValue(blastHit.eValue)}</span>
                     )}
@@ -3508,7 +3539,7 @@ export function CompoundGraphHome({
                       <span className="pathway-row-main">
                         <span className="pathway-row-summary">{compoundName(firstId)} → {compoundName(lastId)}</span>
                         <span className="pathway-row-meta">
-                          {card.stepCount} {t('steps')}
+                          {card.stepCount} {t('steps')} · {routeStatus(card.compoundIds)}
                         </span>
                       </span>
                       <ChevronRight size={14} className="pathway-row-chevron" />
@@ -3586,8 +3617,7 @@ export function CompoundGraphHome({
                 {compoundName(pathwayDetail.chain[pathwayDetail.chain.length - 1])}
               </strong>
               <span>
-                {pathwayDetail.card.stepCount} step{pathwayDetail.card.stepCount === 1 ? '' : 's'} ·{' '}
-                {pathwayDetail.chain.length} compound{pathwayDetail.chain.length === 1 ? '' : 's'}
+                {pathwayDetail.card.stepCount} {t('steps')} · {routeStatus(pathwayDetail.chain)}
               </span>
             </div>
             <button
@@ -4029,6 +4059,8 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   onSearchSetChange: (next: string[]) => void
 }) {
   const t = useT()
+  const { lang } = useLang()
+  const zh = lang === 'zh'
   const [detail, setDetail] = useState<EnzymeDetailData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -4243,18 +4275,18 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                         <span className="detail-chip"><Link2 size={13} /> {detail.databaseCode}</span>
                         {detail.sourceType && (
                           <span className={`search-table-source-tag ${detail.sourceType}`} title={t("This enzyme's data source")}>
-                            {sourceLabel(detail.sourceType)}
+                            {t(sourceLabel(detail.sourceType))}
                           </span>
                         )}
                         {detail.uniprotId && <a className="detail-link" href={detail.uniprotUrl || `https://www.uniprot.org/uniprotkb/${detail.uniprotId}`} target="_blank" rel="noreferrer">UniProt {detail.uniprotId} <ExternalLink size={12} /></a>}
                       </div>
-                      <div className="detail-name-stack"><h2>{detail.primaryName}</h2><p>{detail.organismName || 'Unknown organism'}</p></div>
+                      <div className="detail-name-stack"><h2>{detail.primaryName}</h2><p>{detail.organismName || t('Unknown organism')}</p></div>
                       <div className="tag-row compact">{names.map((name) => <span key={name} className="tag">{name}</span>)}</div>
                       <dl className="detail-facts">
                         <div><dt>{t("Library code")}</dt><dd>{detail.databaseCode}</dd></div>
                         <div><dt>{t("Species")}</dt><dd>{detail.organismName || 'n/a'}</dd></div>
                         <div><dt>UniProt</dt><dd>{detail.uniprotId || 'n/a'}</dd></div>
-                        <div><dt>{t("Data source")}</dt><dd>{detail.sourceType ? sourceLabel(detail.sourceType) : 'n/a'}</dd></div>
+                        <div><dt>{t("Data source")}</dt><dd>{detail.sourceType ? t(sourceLabel(detail.sourceType)) : 'n/a'}</dd></div>
                         <div><dt>{t("Enzyme review")}</dt><dd>{detail.reviewStatus ? t(detail.reviewStatus) : 'n/a'}</dd></div>
                         <div><dt>{t("Gene name")}</dt><dd>{detail.gene?.geneName || 'n/a'}</dd></div>
                         <div><dt>{t("Length")}</dt><dd>{sequenceLength ? `${sequenceLength} aa` : 'n/a'}</dd></div>
@@ -4273,7 +4305,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                         {detail.reactions.map((reaction) => (
                           <article key={reaction.reactionId} className="reaction-card">
                             <div className="reaction-card-head">
-                              <div><strong>{reaction.equation}</strong><p>{reaction.direction}</p></div>
+                              <div><strong>{reaction.equation}</strong><p>{reactionDirectionLabel(reaction.direction, zh)}</p></div>
                               {reaction.rheaUrl ? <a href={reaction.rheaUrl} target="_blank" rel="noreferrer">{reaction.rheaId || 'Rhea'} <ExternalLink size={12} /></a> : <span>{reaction.rheaId || 'Rhea n/a'}</span>}
                             </div>
                             <div className="reaction-meta-grid">
@@ -4284,8 +4316,8 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                                   swiss_prot/official regardless of which enzyme referenced it.
                                   Labelling it plainly made a TrEMBL enzyme look Swiss-Prot —
                                   the enzyme's own source is the "Data source" fact above. */}
-                              <div title="The reaction's own source. Reactions are shared between enzymes, so this is always Swiss-Prot even when the enzyme above is TrEMBL.">
-                                <span>{t("Reaction source")}</span><strong>{reaction.sourceType}</strong>
+                              <div title={t("The reaction's own source. Reactions are shared between enzymes, so this is always Swiss-Prot even when the enzyme above is TrEMBL.")}>
+                                <span>{t("Reaction source")}</span><strong>{t(sourceLabel(reaction.sourceType))}</strong>
                               </div>
                               <div><span>{t("Reaction review")}</span><strong>{t(reaction.reviewStatus)}</strong></div>
                             </div>
@@ -4360,7 +4392,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                             {isoform.sequence && <button className="small-text-button" type="button" onClick={() => void navigator.clipboard?.writeText(isoform.sequence || '')}>{t("Copy")}</button>}
                           </div>
                           {isoformRows.length > 0 ? (
-                            <div className="amino-sequence-view" aria-label={`Isoform ${label} amino acid sequence`}>
+                            <div className="amino-sequence-view" aria-label={t('Isoform {label} amino acid sequence', { label })}>
                               {isoformRows.map((row) => (
                                 <div key={row.start} className="amino-sequence-row">
                                   <div className="sequence-ruler"><span />{row.chunks.map((chunk, chunkIndex) => <span key={`${row.start}:${chunkIndex}`}>{row.start + chunkIndex * 10 + chunk.length - 1}</span>)}</div>
@@ -4600,10 +4632,11 @@ function pairSequenceLinks(links: EnzymeSequenceLink[]): SequenceXrefRow[] {
  *  `chebiUrl` is used verbatim — ChEBI does not accept the colon percent-encoded
  *  (`/chebi/CHEBI%3A57310` is a 404), so it must not be passed through `encodeURIComponent`. */
 function CompoundTag({ compound }: { compound: HomeGraphCompound }) {
+  const t = useT()
   if (!compound.chebiUrl && !compound.chebiId) return <span className="tag">{compound.name}</span>
   const href = compound.chebiUrl || `https://www.ebi.ac.uk/chebi/searchId.do?chebiId=${compound.chebiId}`
   return (
-    <a className="tag is-chebi" href={href} target="_blank" rel="noreferrer" title={`Open ${compound.chebiId || compound.name} in ChEBI`}>
+    <a className="tag is-chebi" href={href} target="_blank" rel="noreferrer" title={t('Open {name} in ChEBI', { name: compound.chebiId || compound.name })}>
       {compound.name}
       <ExternalLink size={9} />
     </a>
@@ -4619,6 +4652,7 @@ function reactionAtomMapUrl(rheaId: string) {
  *  rather than leaving a broken image in the card. */
 function ReactionAtomMap({ rheaId, reactionId }: { rheaId?: string | null; reactionId: string }) {
   const t = useT()
+  const { lang } = useLang()
   const [failed, setFailed] = useState(false)
   if (!rheaId || failed) return null
   return (
@@ -4632,12 +4666,16 @@ function ReactionAtomMap({ rheaId, reactionId }: { rheaId?: string | null; react
       <img
         className="atom-map"
         src={reactionAtomMapUrl(rheaId)}
-        alt={`Atom-mapped structure of ${reactionId}`}
+        alt={t('Atom-mapped structure of {id}', { id: reactionId })}
         loading="lazy"
         onError={() => setFailed(true)}
       />
       <p className="atom-map-credit">
-        Structure and atom numbering from <a href="https://www.rhea-db.org" target="_blank" rel="noreferrer">Rhea</a> (CC BY 4.0, SIB Swiss Institute of Bioinformatics).
+        {lang === 'zh' ? (
+          <>结构和原子编号来自 <a href="https://www.rhea-db.org" target="_blank" rel="noreferrer">Rhea</a>（CC BY 4.0，SIB Swiss Institute of Bioinformatics）。</>
+        ) : (
+          <>Structure and atom numbering from <a href="https://www.rhea-db.org" target="_blank" rel="noreferrer">Rhea</a> (CC BY 4.0, SIB Swiss Institute of Bioinformatics).</>
+        )}
       </p>
     </div>
   )
@@ -4699,6 +4737,13 @@ function scopeMinGapFor(nodeCount: number): number {
  * `focusId` (the searched compound, when it made it into the graph) is pinned
  * to the stage centre so the neighbourhood reads as centred on it.
  */
+function pathwayPositions(positions: Record<string, Point>, chain: string[]) {
+  if (chain.length === 2 && Object.keys(positions).length === 2) {
+    return { [chain[0]]: { x: 33, y: 59 }, [chain[1]]: { x: 67, y: 59 } }
+  }
+  return fitScopeHomePositions(positions)
+}
+
 function fitScopeHomePositions(positions: Record<string, Point>, focusId: string | null = null) {
   const points = Object.values(positions)
   if (points.length === 0) return positions
@@ -4832,10 +4877,7 @@ type DirectedPairBucket = {
  * 于是同一对化合物被画成两条完全重合的线、两个标签叠在同一个坐标上 —— 实测 371 条线
  * 里 80 条是这种重复，正是首页标签互相遮挡的主因（调节点间距永远分不开同坐标的标签）。
  *
- * 折叠**不丢方向信息**：能被折的必是 `unknown` 对（两个方向都合法，搜索邻接表里本来
- * 就是两条有向边），而 `forward`/`reverse` 的对是单方向对（反向记录根本不会生成），
- * 各自独立成桶，箭头照旧。布局层 `buildForceLayoutLinks` 早就无向化了，折叠后「画出来
- * 的」「布局算的」「搜索走的」三者才真正一致。
+ * 仅合并几何形状。箭头由 directionIndex 根据筛选后有方向依据的记录决定。
  *
  * 计数**绝不虚增**：56/58 对 group 孪生的 `edgeIds` 集合完全相同（两侧指向同一批记录），
  * 相加会翻倍。所以只在载荷可以证明完整时求并集，否则取主导方向的原值。
@@ -5609,43 +5651,76 @@ function mergeAutoAnnotatedUnits(groups: ExpandedEdgeGroup[]): ExpandedEdgeGroup
   return [...singles, ...merged]
 }
 
-function directionModeForEdges(edges: HomeGraphEdge[], sourceId = edges[0]?.sourceCompoundId, targetId = edges[0]?.targetCompoundId): ExpandedEdgeGroup['directionMode'] {
-  let hasForward = false
-  let hasReverse = false
-  let hasDirected = false
-  edges.forEach((edge) => {
-    const normalized = normalizeEdgeDirection(edge.direction)
-    const reversedAgainstGroup = edge.sourceCompoundId === targetId && edge.targetCompoundId === sourceId
-    if (normalized === 'bidirectional') {
-      hasForward = true
-      hasReverse = true
-      hasDirected = true
-      return
-    }
-    if (normalized === 'forward') {
-      if (reversedAgainstGroup) hasReverse = true
-      else hasForward = true
-      hasDirected = true
-      return
-    }
-    if (normalized === 'reverse') {
-      if (reversedAgainstGroup) hasForward = true
-      else hasReverse = true
-      hasDirected = true
-    }
-  })
-  if (hasForward && hasReverse) return 'bidirectional'
-  if (hasForward) return 'forward'
-  if (hasReverse) return 'reverse'
-  return hasDirected ? 'bidirectional' : 'undirected'
+// API endpoints already follow the permitted traversal, even for a reverse equation.
+type Flow = ExpandedEdgeGroup['directionMode']
+const flowSymbol = { forward: '→', reverse: '←', bidirectional: '↔', undirected: '?' }
+
+const REACTION_DIRECTION_ZH: Record<string, string> = {
+  forward: '正向',
+  reverse: '反向',
+  reversible: '可逆',
+  bidirectional: '双向',
+  unknown: '未知',
 }
 
-function normalizeEdgeDirection(direction: string | null | undefined) {
-  const clean = normalizeSearchText(direction)
-  if (clean === 'forward') return 'forward'
-  if (clean === 'reverse') return 'reverse'
-  if (clean === 'reversible' || clean === 'bidirectional' || clean === 'both') return 'bidirectional'
-  return 'undirected'
+function reactionDirectionLabel(value: string, zh: boolean) {
+  if (!zh) return value
+  return REACTION_DIRECTION_ZH[value.trim().toLowerCase()] ?? value
+}
+
+function flowMode(forward: boolean, reverse: boolean): Flow {
+  return forward ? (reverse ? 'bidirectional' : 'forward') : reverse ? 'reverse' : 'undirected'
+}
+
+function directionModeForEdges(edges: HomeGraphEdge[], sourceId = edges[0]?.sourceCompoundId, targetId = edges[0]?.targetCompoundId): Flow {
+  let forward = false
+  let reverse = false
+  for (const edge of edges) {
+    if (edge.direction === 'reversible') return 'bidirectional'
+    if (edge.direction !== 'forward' && edge.direction !== 'reverse') continue
+    if (edge.sourceCompoundId === sourceId && edge.targetCompoundId === targetId) forward = true
+    if (edge.sourceCompoundId === targetId && edge.targetCompoundId === sourceId) reverse = true
+  }
+  return flowMode(forward, reverse)
+}
+
+// A missing key means no matching edge. False means only unannotated evidence.
+function directionIndex(data: HomeGraphData | null, filters?: HomeActiveFilters) {
+  const index = new Map<string, boolean>()
+  function add(from: string, to: string, direction: string) {
+    const key = pairKey(from, to)
+    const known = ['forward', 'reverse', 'reversible'].includes(direction)
+    index.set(key, known || index.get(key) === true)
+    if (direction === 'reversible') index.set(pairKey(to, from), true)
+  }
+  data?.edges.forEach(edge => {
+    if (!filters || homeEdgePasses(edge, filters)) add(edge.sourceCompoundId, edge.targetCompoundId, edge.direction)
+  })
+  data?.edgeGroups.forEach(group => group.items?.forEach(item => {
+    if (!filters || homeUnitPasses(item, filters)) add(group.sourceCompoundId, group.targetCompoundId, item.direction)
+  }))
+  return index
+}
+
+function flowTransform(a: Point, b: Point, offset: number) {
+  // The midpoint of a quadratic curve is half its control point offset.
+  const angle = Math.atan2(b.y - a.y, b.x - a.x)
+  const x = (a.x + b.x - Math.sin(angle) * offset) / 2
+  const y = (a.y + b.y + Math.cos(angle) * offset) / 2
+  return `translate(${x} ${y}) rotate(${angle * 180 / Math.PI})`
+}
+
+function FlowMark({ source, target, offset, mode }: { source: Point; target: Point; offset: number; mode: Flow }) {
+  return (
+    <g className={`flow-mark ${mode}`} pointerEvents="none" data-flow-offset={offset}
+      transform={flowTransform(source, target, offset)}>
+      {mode === 'undirected'
+        ? <circle r="0.44" fill="#091b34" stroke="#ffcd80" strokeWidth="0.18" />
+        : <path fill="#fff2ca" stroke="#17253d" strokeWidth="0.1" strokeLinejoin="round"
+            transform={mode === 'reverse' ? 'rotate(180)' : undefined}
+            d={mode === 'bidirectional' ? 'M0.1,-0.58 L1,0 L0.1,0.58 Z M-0.1,-0.58 L-1,0 L-0.1,0.58 Z' : 'M-0.54,-0.63 L0.78,0 L-0.54,0.63 Z'} />}
+    </g>
+  )
 }
 
 function buildHomeSearchSuggestions(query: string, graph: HomeGraphData | null, pairs: PairEntry[], filter: HomeSearchFilter): HomeSearchSuggestion[] {
@@ -6331,7 +6406,7 @@ function PathwayEnzymePickerDrawer({
                           {(enzyme.organismName || enzyme.sourceType || enzyme.deepSolnetScore != null) && (
                             <span className="pw-drawer-candidate-sub">
                               {enzyme.organismName ? <span className="pw-drawer-candidate-organism">{enzyme.organismName}</span> : null}
-                              {enzyme.sourceType ? <span className="pw-drawer-candidate-src">{enzyme.sourceType}</span> : null}
+                              {enzyme.sourceType ? <span className="pw-drawer-candidate-src">{t(sourceLabel(enzyme.sourceType))}</span> : null}
                               {enzyme.deepSolnetScore != null ? (
                                 <span className="pw-drawer-candidate-src" title={t("DeepSolNet model reference score — not a solubility label")}>
                                   {t('DeepSolNet prediction score')} {enzyme.deepSolnetScore.toFixed(3)}{enzyme.membrane === MEMBRANE_VALUE ? ` · ${t('Membrane')}` : ''}
@@ -6452,7 +6527,7 @@ function MergedEnzymeDrawer({
     <aside className="pw-enzyme-drawer merged-enzyme-drawer" role="dialog" aria-label={t('All {count} entries in this group', { count: members.length })}>
       <header className="pw-drawer-header">
         <div>
-          <strong>{t('{source} group', { source: sourceLabel(unit.sourceType || '') })}</strong>
+          <strong>{t('{source} group', { source: t(sourceLabel(unit.sourceType || '')) })}</strong>
           <span>{compoundLabel(unit.sourceId)} → {compoundLabel(unit.targetId)}</span>
         </div>
         <button type="button" className="pw-drawer-close" onClick={onClose} title={t("Close")} aria-label={t("Close the entry list")}>
@@ -6500,7 +6575,7 @@ function MergedEnzymeDrawer({
                       ) : null}
                       <span className="pw-drawer-candidate-sub">
                         {organism ? <span className="pw-drawer-candidate-organism">{organism}</span> : null}
-                        <span className="pw-drawer-candidate-src">{sourceLabel(edge.sourceType)}</span>
+                        <span className="pw-drawer-candidate-src">{t(sourceLabel(edge.sourceType))}</span>
                         {edge.card?.deepSolnetScore != null ? (
                           <span className="pw-drawer-candidate-src" title={t("DeepSolNet model reference score — not a solubility label")}>
                             {t('DeepSolNet prediction score')} {edge.card.deepSolnetScore.toFixed(3)}{edge.card.membrane === MEMBRANE_VALUE ? ` · ${t('Membrane')}` : ''}

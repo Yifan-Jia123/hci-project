@@ -91,7 +91,22 @@ const toPathwayItem = (entity: Entity): DownloadItem | null => {
 }
 
 /** Read back what the writer actually produced, in the file's own terms. */
-function describeStats(stats: Record<string, number>, tab: Tab): string {
+function describeStats(stats: Record<string, number>, tab: Tab, zh = false): string {
+  if (zh) {
+    if (tab === 'pathways') {
+      const parts = [
+        `${stats.pathways ?? 0} 条通路`,
+        `${stats.steps ?? 0} 步`,
+        `各步骤表共 ${stats.enzymes ?? 0} 条酶记录`,
+      ]
+      if (stats.enzyme_rows) parts.push(`酶表 ${stats.enzyme_rows} 行`)
+      return parts.join(' · ')
+    }
+    const parts = [`${stats.enzyme_rows ?? 0} 行`]
+    if (stats.sequences !== undefined) parts.push(`写入 ${stats.sequences} 条序列`)
+    return parts.join(' · ')
+  }
+
   const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
   if (tab === 'pathways') {
@@ -356,16 +371,18 @@ export function DownloadsPage({
       const fileName = fileNameFromUrl(payload.fileUrl)
       saveFile(payload.fileUrl, fileName)
       const unknown = payload.unknownFields.length
-        ? ` · ${payload.unknownFields.length} unrecognised column(s) ignored`
+        ? lang === 'zh'
+          ? ` · 已忽略 ${payload.unknownFields.length} 个无法识别的列`
+          : ` · ${payload.unknownFields.length} unrecognised column(s) ignored`
         : ''
       setResult({
         kind: 'done',
-        text: `${describeStats(payload.stats, activeTab)}${unknown}`,
+        text: `${describeStats(payload.stats, activeTab, lang === 'zh')}${unknown}`,
         fileUrl: payload.fileUrl,
         fileName,
       })
     } catch (error) {
-      setResult({ kind: 'error', text: error instanceof Error ? error.message : 'Download failed' })
+      setResult({ kind: 'error', text: error instanceof Error ? error.message : t('Download failed') })
     } finally {
       setBusy(false)
     }
@@ -384,7 +401,7 @@ export function DownloadsPage({
             <div>
               <div className="panel-kicker">
                 <span className="live-line" />
-                {activeTab === 'enzymes' ? 'Enzyme export' : 'Pathway export'}
+                {activeTab === 'enzymes' ? t('Enzyme export') : t('Pathway export')}
               </div>
               <h2>{t("Export setup")}</h2>
             </div>
@@ -399,7 +416,7 @@ export function DownloadsPage({
             </button>
           </div>
 
-          <p className="downloads-export-note">{TAB_EXPORT_NOTE[activeTab]}</p>
+          <p className="downloads-export-note">{t(TAB_EXPORT_NOTE[activeTab])}</p>
 
           <div className="downloads-option-group">
             <div className="downloads-option-label">{t("Format")}</div>
@@ -419,11 +436,11 @@ export function DownloadsPage({
                     {option.key.toUpperCase()}
                     {format === option.key && <Check size={14} />}
                   </span>
-                  <small>{option.label}</small>
+                  <small>{t(option.label)}</small>
                 </button>
               ))}
             </div>
-            {formatNote && <p className="downloads-format-note">{formatNote}</p>}
+            {formatNote && <p className="downloads-format-note">{t(formatNote)}</p>}
           </div>
 
           <div className="downloads-option-group">
@@ -457,7 +474,9 @@ export function DownloadsPage({
               </button>
             </div>
             {catalogError ? (
-              <p className="downloads-format-note is-error">Could not load the column list: {catalogError}</p>
+              <p className="downloads-format-note is-error">
+                {t('Could not load the column list: {error}', { error: t(catalogError) })}
+              </p>
             ) : !catalog ? (
               <p className="downloads-format-note">{t("Loading columns…")}</p>
             ) : (
@@ -467,7 +486,7 @@ export function DownloadsPage({
                   return (
                     <details key={group.key} className="downloads-field-group" open>
                       <summary>
-                        {group.label}
+                        {t(group.label)}
                         <span className={on ? 'is-on' : ''}>
                           {on}/{group.fields.length}
                         </span>
@@ -483,7 +502,7 @@ export function DownloadsPage({
                               checked={chosenFields.has(field.key)}
                               onChange={() => toggleField(field.key)}
                             />
-                            <span>{field.label}</span>
+                            <span>{t(field.label)}</span>
                           </label>
                         ))}
                       </div>
@@ -502,13 +521,13 @@ export function DownloadsPage({
             {previewError ? (
               <p className="downloads-format-note is-error">
                 <AlertTriangle size={14} />
-                {previewError}
+                {t(previewError)}
               </p>
             ) : !preview ? (
               <p className="downloads-format-note">
                 {items.length === 0
-                  ? 'Nothing queued yet, so there is nothing to describe.'
-                  : 'Pick at least one column to see what the file would hold.'}
+                  ? t('Nothing queued yet, so there is nothing to describe.')
+                  : t('Pick at least one column to see what the file would hold.')}
               </p>
             ) : (
               <>
@@ -531,7 +550,7 @@ export function DownloadsPage({
                     <div className="downloads-preview-chip-list">
                       {preview.columns.map((column) => (
                         <span key={column} className="downloads-preview-chip">
-                          {column}
+                          {t(column)}
                         </span>
                       ))}
                     </div>
@@ -540,8 +559,12 @@ export function DownloadsPage({
                 {preview.unknownFields.length > 0 && (
                   <p className="downloads-format-note is-error">
                     <AlertTriangle size={14} />
-                    {preview.unknownFields.length} unrecognised column
-                    {preview.unknownFields.length === 1 ? '' : 's'} will be ignored.
+                    {t(
+                      preview.unknownFields.length === 1
+                        ? '{count} unrecognised column will be ignored.'
+                        : '{count} unrecognised columns will be ignored.',
+                      { count: preview.unknownFields.length },
+                    )}
                   </p>
                 )}
               </>
@@ -558,7 +581,7 @@ export function DownloadsPage({
               <p className={`downloads-export-status is-${result.kind}`}>
                 {result.kind === 'error' ? <AlertTriangle size={14} /> : <Check size={14} />}
                 <span>
-                  {result.text}
+                  {result.kind === 'error' ? t(result.text) : result.text}
                   {/* The file, by name and by link. A browser can take a download
                       and give nothing back — a blocked download, a save dialog
                       opened behind the window, a folder that is not the one the
@@ -581,10 +604,14 @@ export function DownloadsPage({
             >
               {busy ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
               {busy
-                ? 'Building…'
+                ? t('Building…')
                 : items.length === 0
-                  ? `Nothing queued in ${activeTab}`
-                  : `Download ${activeTab} (${items.length})`}
+                  ? activeTab === 'enzymes'
+                    ? t('Nothing queued in enzymes')
+                    : t('Nothing queued in pathways')
+                  : activeTab === 'enzymes'
+                    ? t('Download enzymes ({count})', { count: items.length })
+                    : t('Download pathways ({count})', { count: items.length })}
             </button>
           </div>
         </aside>
@@ -592,18 +619,22 @@ export function DownloadsPage({
         <div className="downloads-main section-panel">
           <div className="downloads-tabbar">
             <button type="button" className={activeTab === 'enzymes' ? 'active' : ''} onClick={() => { setResult(null); setActiveTab('enzymes') }}>
-              Enzymes <span>({enzymeItems.length} chosen)</span>
+              {t("Enzymes")} <span>({t('{count} chosen', { count: enzymeItems.length })})</span>
             </button>
             <button type="button" className={activeTab === 'pathways' ? 'active' : ''} onClick={() => { setResult(null); setActiveTab('pathways') }}>
-              Pathways <span>({pathwayItems.length} chosen)</span>
+              {t("Pathways")} <span>({t('{count} chosen', { count: pathwayItems.length })})</span>
             </button>
           </div>
 
           {unexportable > 0 && (
             <p className="downloads-format-note is-error">
               <AlertTriangle size={14} />
-              {unexportable} queued record{unexportable === 1 ? '' : 's'} cannot be exported — only enzymes and
-              pathways are downloadable. Remove {unexportable === 1 ? 'it' : 'them'} with the × button.
+              {t(
+                unexportable === 1
+                  ? '{count} queued record cannot be exported — only enzymes and pathways are downloadable. Remove it with the × button.'
+                  : '{count} queued records cannot be exported — only enzymes and pathways are downloadable. Remove them with the × button.',
+                { count: unexportable },
+              )}
             </p>
           )}
 
@@ -627,13 +658,13 @@ export function DownloadsPage({
                         <strong>{entity.name}</strong>
                         <small>{entity.subtitle}</small>
                       </span>
-                      <span className="queue-kind">{kindLabels[entity.kind]}</span>
+                      <span className="queue-kind">{t(kindLabels[entity.kind])}</span>
                       {/* The record link is disabled rather than silently doing
                           nothing: a queued enzyme whose UniProt accession is
                           unknown has no record to open. */}
                       <button
                         className="icon-button"
-                        title={recordUrl ? `Open ${entity.name} on UniProt` : 'No UniProt record for this enzyme'}
+                        title={recordUrl ? t('Open {name} on UniProt', { name: entity.name }) : t('No UniProt record for this enzyme')}
                         disabled={!recordUrl}
                         onClick={() => openRecord(entity)}
                       >
@@ -667,10 +698,15 @@ export function DownloadsPage({
                     <span className="queue-copy">
                       <strong>{group.name}</strong>
                       <small>
-                        {group.routes.length} route{group.routes.length === 1 ? '' : 's'} from the same start to the same end
+                        {t(
+                          group.routes.length === 1
+                            ? '{count} route from the same start to the same end'
+                            : '{count} routes from the same start to the same end',
+                          { count: group.routes.length },
+                        )}
                       </small>
                     </span>
-                    <span className="queue-kind">{kindLabels.pathway}</span>
+                    <span className="queue-kind">{t(kindLabels.pathway)}</span>
                     <span className="downloads-pw-group-count">{group.routes.length}</span>
                     <button
                       className="icon-button"
@@ -703,14 +739,14 @@ export function DownloadsPage({
                             ))}
                           </span>
                           <span className="downloads-pw-route-meta">
-                            {meta.stepCount} step{meta.stepCount === 1 ? '' : 's'} · {meta.compoundIds.length} compound
-                            {meta.compoundIds.length === 1 ? '' : 's'}
+                            {t(meta.stepCount === 1 ? '{count} step' : '{count} steps', { count: meta.stepCount })} ·{' '}
+                            {t(meta.compoundIds.length === 1 ? '{count} compound' : '{count} compounds', { count: meta.compoundIds.length })}
                             {hasEnzymes ? (
                               <span className="downloads-pw-route-badge" title={t("A specific enzyme is picked for every step")}>
                                 {t("Enzymes picked")}
                               </span>
                             ) : (
-                              <span className="downloads-pw-route-badge is-auto" title="No per-step picks; the export uses every enzyme in the database that can catalyse that step">
+                              <span className="downloads-pw-route-badge is-auto" title={t("No per-step picks; the export uses every enzyme in the database that can catalyse that step")}>
                                 {t("Auto")}
                               </span>
                             )}
@@ -731,7 +767,7 @@ export function DownloadsPage({
                                   </span>
                                   <span className="downloads-pw-enzyme-row">
                                     {step.enzymes.length === 0 ? (
-                                      <span className="downloads-pw-enzyme-missing">(no enzyme picked for this step)</span>
+                                      <span className="downloads-pw-enzyme-missing">{t('(no enzyme picked for this step)')}</span>
                                     ) : (
                                       step.enzymes.map((enzyme) => (
                                         <span
@@ -762,7 +798,7 @@ export function DownloadsPage({
               ))
             ) : (
               <div className="empty-home">
-                <p>No pathway records yet.</p>
+                <p>{t('No pathway records yet.')}</p>
               </div>
             )}
           </div>

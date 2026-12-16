@@ -521,6 +521,35 @@
   margin-top: 14px;
 }
 
+.flow-legend {
+  margin: 14px 12px 0;
+  border-top: 1px solid #98b5d44d;
+  padding: 12px 4px 0;
+  color: #e0edff;
+  font-size: 12px;
+  line-height: 1.85;
+}
+.flow-legend b {
+  display: inline-block;
+  width: 38px;
+  font: bold 16px system-ui;
+  color: #ffe4a7;
+}
+.home-map-page .home-edge-label.is-visible,
+.home-map-page .home-map-edge-group:hover .home-edge-label {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.flow-badge, .flow-candidate {
+  font: 600 12px/1.4 system-ui;
+  color: #884414;
+}
+.flow-badge {
+  background: #ffefcf;
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
 .home-filter-head {
   display: flex;
   align-items: center;
