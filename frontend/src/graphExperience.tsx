@@ -633,6 +633,36 @@ export function CompoundGraphHome({
   const [inlineControls, setInlineControls] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [filtersOpen, setFiltersOpen] = useState(!inlineControls)
   const [controlsOpen, setControlsOpen] = useState(false)
+  const controlsButtonRef = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (!controlsOpen || inlineControls || !filtersOpen || hidden) return
+    const button = controlsButtonRef.current
+    const menu = button?.popoverTargetElement
+    const sidebar = button?.closest('.graph-filter-sidebar')
+    if (!button || !(menu instanceof HTMLElement) || !sidebar) return
+
+    // Both rectangles are viewport-relative, including any sidebar scroll.
+    const placeMenu = () => {
+      const trigger = button.getBoundingClientRect()
+      const bounds = sidebar.getBoundingClientRect()
+      const top = clamp(trigger.top, bounds.top, Math.max(bounds.top, bounds.bottom - menu.offsetHeight))
+      menu.style.setProperty('--controls-top', `${top}px`)
+      menu.style.setProperty('--controls-left', `${bounds.right + 26}px`)
+    }
+    placeMenu()
+    const observer = new ResizeObserver(placeMenu)
+    observer.observe(sidebar)
+    observer.observe(menu)
+    sidebar.addEventListener('scroll', placeMenu)
+    window.addEventListener('resize', placeMenu)
+    return () => {
+      observer.disconnect()
+      sidebar.removeEventListener('scroll', placeMenu)
+      window.removeEventListener('resize', placeMenu)
+      menu.style.removeProperty('--controls-top')
+      menu.style.removeProperty('--controls-left')
+    }
+  }, [controlsOpen, inlineControls, filtersOpen, hidden])
   useEffect(() => {
     const narrow = window.matchMedia('(max-width: 760px)')
     const sync = () => {
@@ -3046,6 +3076,7 @@ export function CompoundGraphHome({
 
           <div className={`floating-pill mapping-pill ${controlsOpen ? 'is-open' : ''}`}>
             <button
+              ref={controlsButtonRef}
               type="button"
               popoverTarget={inlineControls ? undefined : 'graph-controls'}
               onClick={inlineControls ? () => setControlsOpen(open => !open) : undefined}

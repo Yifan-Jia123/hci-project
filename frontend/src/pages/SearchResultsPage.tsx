@@ -685,7 +685,14 @@ export function SearchResultsPage({
       <article
         key={resultKey}
         className={`search-table-card ${hit ? 'has-blast-hit' : ''} ${selected ? 'selected' : ''}`}
-        onClick={() => setSelectedResultKey(resultKey)}
+        onClick={event => {
+          if ((event.target as Element).closest('button, a')) return
+          setSelectedResultKey(current => current === resultKey ? null : resultKey)
+        }}
+        onDoubleClick={event => {
+          if ((event.target as Element).closest('button, a')) return
+          onOpenEnzyme(row.enzymeId)
+        }}
         aria-current={selected ? 'true' : undefined}
       >
         <div className="search-table-card-head">

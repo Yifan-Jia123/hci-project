@@ -88,6 +88,47 @@ test('map controls clear the sidebar and expanded details fit the available spac
   assert.ok(inline.y + inline.height <= (await legend.boundingBox()).y)
 })
 
+test('graph controls follow the trigger when the sidebar scrolls or the window resizes', async t => {
+  const page = await newPage(t, 1200)
+  await page.setViewportSize({ width: 1200, height: 650 })
+  await page.goto('/')
+  const sidebar = page.locator('.graph-filter-sidebar')
+  await page.locator('.mapping-pill > button').click()
+  await sidebar.evaluate(el => { el.scrollTop = el.scrollHeight })
+  for (const height of [650, 900]) {
+    await page.setViewportSize({ width: 1200, height })
+    await page.waitForFunction(() => {
+      const button = document.querySelector('.mapping-pill > button').getBoundingClientRect()
+      const panel = document.querySelector('.graph-filter-sidebar').getBoundingClientRect()
+      const menu = document.querySelector('.control-home-menu').getBoundingClientRect()
+      return menu.left >= panel.right && menu.top >= panel.top &&
+        Math.abs(menu.top - Math.min(button.top, panel.bottom - menu.height)) < 1
+    }, undefined, { timeout: 5000 })
+  }
+})
+
+test('single clicks toggle the current result and a double click opens that enzyme', async t => {
+  const page = await newPage(t, 1366)
+  const response = page.waitForResponse(r => r.url().includes('/search/table?') && r.ok())
+  await page.goto('/search?q=' + encodeURIComponent(query))
+  const { data } = await (await response).json()
+  const cards = page.locator('.search-table-card')
+  const first = cards.first()
+  const title = first.locator('h3')
+  await title.click()
+  assert.equal(await first.getAttribute('aria-current'), 'true')
+  await title.click()
+  assert.equal(await page.locator('.search-table-card.selected').count(), 0)
+  await cards.nth(1).locator('h3').click()
+  await title.click()
+  assert.equal(await page.locator('.search-table-card.selected').count(), 1)
+  await first.locator('.search-table-card-check').dblclick()
+  assert.equal(await first.getAttribute('aria-current'), 'true')
+  assert.equal(new URL(page.url()).pathname, '/search')
+  await title.dblclick()
+  await page.waitForURL('**/enzymes/' + encodeURIComponent(data.items[0].enzymeId))
+})
+
 test('queue selection leaves the title clear and export fields use two columns', async t => {
   const page = await newPage(t, 1366)
   const previews = []
@@ -98,6 +139,8 @@ test('queue selection leaves the title clear and export fields use two columns',
   const card = page.locator('.search-table-card').first()
   await card.locator('.search-table-card-check').click()
   await card.locator('.search-table-card-check.checked').waitFor()
+  assert.equal(await card.getAttribute('aria-current'), null)
+  await card.locator('h3').click()
   assert.equal(await card.evaluate(el => getComputedStyle(el, '::after').content), 'none')
   await page.locator('.global-nav-downloads').click()
   await page.locator('.downloads-field-item').first().waitFor()

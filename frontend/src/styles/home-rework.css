@@ -505,17 +505,15 @@
   display: none;
 }
 
-/* The native popover escapes the sidebar's scroll container. Keep the
-   collapse handle clear and shift the menu up near the bottom edge. */
+/* Keep the popover out of view until its trigger has been measured. */
 .home-map-page .control-home-menu[popover] {
   position: fixed;
   inset: auto;
-  left: 288px;
-  top: clamp(12px, 52dvh, 100dvh - 270px);
-  top: clamp(12px, anchor(top), 100dvh - 258px);
+  left: var(--controls-left, -100vw);
+  top: var(--controls-top);
   margin: 0;
   width: 252px;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - var(--global-nav-h) - var(--filter-top) - var(--filter-bottom));
   overflow-y: auto;
   box-shadow: 0 12px 32px #02091366;
 }
