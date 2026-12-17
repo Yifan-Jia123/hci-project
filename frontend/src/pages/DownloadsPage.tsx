@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Entity } from '../types'
-import { enzymeAccession, getExternalRecordUrl, kindLabels } from '../lib/entities'
+import { enzymeAccession, getExternalRecordUrl } from '../lib/entities'
 import { organismLabel } from '../lib/chineseNames'
 import { createDownload, fetchDownloadFields } from '../api'
 import type {
@@ -535,7 +535,6 @@ export function DownloadsPage({
             ) : (
               <div className="download-table-header" aria-hidden="true">
                 <span>{t("Record")}</span>
-                <span>{t("Category")}</span>
                 <span>{t("Actions")}</span>
               </div>
             )}
@@ -610,7 +609,6 @@ export function DownloadsPage({
                         {t(group.routes.length === 1 ? '{count} route' : '{count} routes', { count: group.routes.length })}
                       </small>
                     </span>
-                    <span className="queue-kind">{t(kindLabels.pathway)}</span>
                     <span className="downloads-pw-group-count">{group.routes.length}</span>
                     <button
                       className="icon-button"

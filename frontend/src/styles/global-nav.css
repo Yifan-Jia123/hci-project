@@ -54,19 +54,19 @@
 }
 
 .global-nav-logo {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  background: rgba(237, 227, 175, 0.16);
-  border: 1px solid rgba(237, 227, 175, 0.32);
-  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
 }
 
 .global-nav-logo img {
-  width: 22px;
-  height: 22px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
 }
 

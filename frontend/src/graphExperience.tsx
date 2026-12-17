@@ -1065,6 +1065,7 @@ export function CompoundGraphHome({
    */
   const expandedRenderUnits = useMemo(() => mergeAutoAnnotatedUnits(expandedEdgeGroups), [expandedEdgeGroups])
   const enzymeStackRef = useRef<HTMLDivElement>(null)
+  const stackPairKeyRef = useRef<string | null>(null)
   const selectedIds = new Set(selectedEdgeIds)
   const unitsByEdgeId = new Map<string, ExpandedEdgeGroup>()
   for (const unit of expandedRenderUnits) {
@@ -1078,12 +1079,18 @@ export function CompoundGraphHome({
     if (unit) selectedUnits.add(unit)
   }
   // Reorder only the cards. The fan's curve offsets depend on the original order.
-  const cardUnits = selectedUnits.size
+  // 多选时保持原顺序：勾选一张卡片就把它提到顶部会让列表来回跳动。
+  const cardUnits = !multiSelect && selectedUnits.size
     ? [...selectedUnits, ...expandedRenderUnits.filter(unit => !selectedUnits.has(unit))]
     : expandedRenderUnits
   useLayoutEffect(() => {
-    if (enzymeStackRef.current) enzymeStackRef.current.scrollTop = 0
-  }, [selectedPairKey, selectedEdgeIds])
+    const pairChanged = stackPairKeyRef.current !== selectedPairKey
+    stackPairKeyRef.current = selectedPairKey
+    const el = enzymeStackRef.current
+    if (!el) return
+    // 多选勾选卡片时保持当前滚动位置，只在切换边或单选命中时回到顶部。
+    if (pairChanged || !multiSelect) el.scrollTop = 0
+  }, [selectedPairKey, selectedEdgeIds, multiSelect])
   // Enzyme ids that count as "retrieved by the active search". BLAST scopes use
   // the hit map; keyword enzyme scopes use the ids that matched. Compound scopes
   // and the plain browse map have no retrieved set — expanded single edges keep
@@ -3634,7 +3641,7 @@ export function CompoundGraphHome({
                 </button>
               </div>
             </div>
-            <div className="popover-id">ChEBI ID <TermHelp term="ChEBI" /> {selectedNode.chebiId || selectedNode.compoundId}</div>
+            <div className="popover-id">{selectedNode.chebiId || selectedNode.compoundId} <TermHelp term="ChEBI" /></div>
             <div className="compound-structure">
               {compoundImageUrl(selectedNode) && !failedStructureIds.has(selectedNode.compoundId)
                 ? <img src={compoundImageUrl(selectedNode) || undefined} alt={`${selectedNode.name} structure`} onError={() => setFailedStructureIds((current) => new Set(current).add(selectedNode.compoundId))} />
@@ -3901,9 +3908,9 @@ export function CompoundGraphHome({
         {/*
           底部统计条：默认浏览态不再显示（原先那四个「化合物总数 / 酶边总数 /
           可见化合物对 / 可见图谱边」）。只有真的在某个范围里看东西时才有意义 ——
-          通路结果、检索范围、BLAST 命中 —— 那几种状态才渲染。
+          通路结果、检索范围才渲染；BLAST 命中不显示这条。
         */}
-        {(detailOpen && pathwayDetail) || pathwaySession || scopeSearch || blastScope ? (
+        {(detailOpen && pathwayDetail) || pathwaySession || scopeSearch ? (
           <div className="map-footer-stats home-map-stats" role="status">
             {detailOpen && pathwayDetail ? (
               <>
@@ -3917,20 +3924,14 @@ export function CompoundGraphHome({
                 <span>{t('Compounds in union')}: {pathwaySession.graph.nodes.length}</span>
                 <span>{t('Pathways returned')}: {pathwaySession.cards.length} / {pathwaySession.total}</span>
               </>
-            ) : scopeSearch ? (
-              <>
-                <span className="home-stats-scope">
-                  {t('Scope')} · “{scopeSearch.query}”
-                  {scopeSearch.kind === 'compound'
-                    ? ` · ${t('Compound scope')}${scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}`
-                    : ` · ${t('Map candidates')}: ${scopeSearch.total} · ${t('Representative enzymes')}: ${scopeSearch.shown}`}
-                </span>
-                <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
-                <span title={t('Each enzyme-reaction ID is counted once, including grouped edges.')}>{t('Enzyme-reaction records in scope')}: {enzymeReactionRecordCount}</span>
-              </>
             ) : (
               <>
-                <span className="home-stats-scope">{t('Scope')} · BLASTp · {t('{count} hits', { count: blastScope?.hits ?? 0 })} · {t('Query length')}: {blastScope?.queryLength} aa</span>
+                <span className="home-stats-scope">
+                  {t('Scope')} · “{scopeSearch?.query}”
+                  {scopeSearch?.kind === 'compound'
+                    ? ` · ${t('Compound scope')}${scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}`
+                    : ` · ${t('Map candidates')}: ${scopeSearch?.total} · ${t('Representative enzymes')}: ${scopeSearch?.shown}`}
+                </span>
                 <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
                 <span title={t('Each enzyme-reaction ID is counted once, including grouped edges.')}>{t('Enzyme-reaction records in scope')}: {enzymeReactionRecordCount}</span>
               </>
@@ -4344,6 +4345,12 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   /** The element that actually scrolls — the page itself is locked by
    *  `html:has(.home-map-page) { overflow: hidden }`. */
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const [copyNotice, setCopyNotice] = useState<{ x: number; y: number; key: number } | null>(null)
+  const copyNoticeTimer = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (copyNoticeTimer.current) window.clearTimeout(copyNoticeTimer.current)
+  }, [])
 
   useEffect(() => {
     if (!enzymeId) return
@@ -4420,6 +4427,24 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   // supplies its isoform id.
   const canonicalIsoform = canonicalKey ? isoforms.find((isoform) => normalizeSequence(isoform.sequence) === canonicalKey) || null : null
   const variantIsoforms = canonicalIsoform ? isoforms.filter((isoform) => isoform !== canonicalIsoform) : isoforms
+
+  const handleCopySequence = async (sequence: string, point: { clientX: number; clientY: number }) => {
+    if (!sequence || !navigator.clipboard?.writeText) return
+    try {
+      await navigator.clipboard.writeText(sequence)
+    } catch {
+      return
+    }
+    // Keep the pill wholly on-screen even when the button sits near an edge.
+    const margin = 60
+    setCopyNotice({
+      x: Math.min(Math.max(point.clientX, margin), window.innerWidth - margin),
+      y: Math.max(point.clientY, margin),
+      key: Date.now(),
+    })
+    if (copyNoticeTimer.current) window.clearTimeout(copyNoticeTimer.current)
+    copyNoticeTimer.current = window.setTimeout(() => setCopyNotice(null), 1500)
+  }
 
   const handleDownload = async () => {
     if (!detail) return
@@ -4599,19 +4624,17 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                   <section className="enzyme-module" data-module="sequence" id="enzyme-module-sequence">
                     <div className="section-title-row">
                       <h3>{t("Sequence")}</h3>
-                      {canonicalSequence && <button className="small-text-button" type="button" onClick={() => void navigator.clipboard?.writeText(canonicalSequence)}>{t("Copy")}</button>}
                     </div>
 
                     {!canonicalSequence && isoforms.length === 0 && <p className="muted-copy">{t("No amino acid sequence available.")}</p>}
 
                     {canonicalSequence && (
                       <div className="detail-card enzyme-sequence-block">
-                        {(canonicalIsoform?.isoformId || variantIsoforms.length > 0) && (
-                          <div className="enzyme-sequence-head">
-                            <strong>{t("Canonical")}</strong>
-                            {canonicalIsoform?.isoformId && <span className="enzyme-sequence-badge is-id">Isoform {canonicalIsoform.isoformId}</span>}
-                          </div>
-                        )}
+                        <div className="enzyme-sequence-head">
+                          <strong>{t("Canonical")}</strong>
+                          {canonicalIsoform?.isoformId && <span className="enzyme-sequence-badge is-id">Isoform {canonicalIsoform.isoformId}</span>}
+                          <button className="small-text-button" type="button" onClick={(event) => void handleCopySequence(canonicalSequence, event)}>{t("Copy")}</button>
+                        </div>
                         <div className="amino-sequence-view" aria-label={t("Canonical amino acid sequence")}>
                           {sequenceRows.map(row => <SequenceLine key={row.start} row={row} />)}
                         </div>
@@ -4645,7 +4668,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                             {massDeltaLabel && (
                               <span className={`enzyme-isoform-delta ${massDeltaValue && massDeltaValue > 0 ? 'is-up' : 'is-down'}`}>{massDeltaLabel}</span>
                             )}
-                            {isoform.sequence && <button className="small-text-button" type="button" onClick={() => void navigator.clipboard?.writeText(isoform.sequence || '')}>{t("Copy")}</button>}
+                            {isoform.sequence && <button className="small-text-button" type="button" onClick={(event) => void handleCopySequence(isoform.sequence || '', event)}>{t("Copy")}</button>}
                           </div>
                           {isoformRows.length > 0 ? (
                             <div className="amino-sequence-view" aria-label={t('Isoform {label} amino acid sequence', { label })}>
@@ -4743,6 +4766,11 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
         </div>
       </section>
 
+      {copyNotice && (
+        <div key={copyNotice.key} className="enzyme-copy-toast" role="status" style={{ left: copyNotice.x, top: copyNotice.y }}>
+          {t('Copied successfully')}
+        </div>
+      )}
     </div>
   )
 }
@@ -4925,9 +4953,6 @@ function ReactionAtomMap({ rheaId, reactionId }: { rheaId?: string | null; react
     <div className="atom-map-wrap">
       <div className="atom-map-head">
         <span>{t("Atom map")}</span>
-        <a href={`https://www.rhea-db.org/rhea/${encodeURIComponent(rheaId.split(':').pop() || rheaId)}`} target="_blank" rel="noreferrer">
-          {rheaId} <ExternalLink size={11} />
-        </a>
       </div>
       <img
         className="atom-map"

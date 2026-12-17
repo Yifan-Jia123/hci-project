@@ -490,7 +490,7 @@
 
 .app-shell:not(.home-shell) .download-table-header {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 140px 116px;
+  grid-template-columns: minmax(0, 1fr) 116px;
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid var(--celestial-line);
@@ -500,10 +500,6 @@
   color: var(--celestial-ink);
   font-size: 13px;
   font-weight: 800;
-}
-
-.app-shell:not(.home-shell) .download-table-header span:first-child {
-  grid-column: 1 / 3;
 }
 
 .app-shell:not(.home-shell) .download-row,
@@ -543,10 +539,6 @@
   grid-template-columns: minmax(0, 1.8fr) minmax(112px, 0.75fr) minmax(0, 1.25fr) 60px;
   gap: 12px;
   padding: 10px 14px;
-}
-
-.app-shell:not(.home-shell) .downloads-enzyme-header span:first-child {
-  grid-column: auto;
 }
 
 .app-shell:not(.home-shell) .downloads-enzyme-header span:last-child {
@@ -1146,10 +1138,6 @@
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
-}
-
-.app-shell:not(.home-shell) .downloads-pw-group-head .queue-kind {
-  margin-right: 4px;
 }
 
 .app-shell:not(.home-shell) .downloads-pw-group-count {

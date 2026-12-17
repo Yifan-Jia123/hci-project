@@ -481,9 +481,10 @@ test('partial pages never imply zero counts, and a failed organism request can b
   await page.locator('.global-nav-menu > summary').click()
   assert.equal(await menu.getAttribute('open'), null)
   await page.locator('.search-set-dropdown > summary').click()
+  const scoped = page.waitForResponse(r => r.url().includes('/search/table?') && r.url().includes('source_types=swiss_prot'))
   await page.locator('.search-set-option').filter({ hasText: 'Swiss-Prot' }).click()
   assert.equal(await page.locator('.global-nav-menu').getAttribute('open'), null)
-  assert.match(await page.locator('.table-search-scope').innerText(), /Swiss-Prot/)
+  await scoped
 })
 
 test('organism totals include all pages and honor source, EC and multi-term restrictions', async t => {

@@ -836,7 +836,7 @@ export function SearchResultsPage({
         <div className="search-table-card-foot">
           <span className="search-table-card-meta">
             {row.sourceTypes.length > 0 && row.sourceTypes.map((source) => <span key={source} className={`search-table-source-tag ${source}`}>{t(sourceLabel(source))}</span>)}
-            {row.reviewStatus && <span className="search-table-reaction-count">{t('Review status')}: {t(row.reviewStatus)}</span>}
+            {row.reviewStatus && <span className="search-table-reaction-count">{t(row.reviewStatus)}</span>}
             {row.reactionCount > 0 && <span className="search-table-reaction-count">{t('Reactions')} {row.reactionCount}</span>}
             {row.deepSolnetScore != null && (
               <span className="search-table-reaction-count" title={t("DeepSolNet model reference score — not a solubility label")}>
@@ -896,7 +896,6 @@ export function SearchResultsPage({
 
         <div className="search-table-body">
           <section className="search-table-filter" aria-label={t("Table result filters")}>
-            {!blastSession && <span className="table-search-scope">{t('Search scope')} · {searchSet.map((source) => t(sourceLabel(source))).join(', ') || t('All sources')}</span>}
             <details name="table-filters" className="search-table-filter-dropdown">
               <summary>
                 <span>{t("Result source")}</span>
@@ -1023,7 +1022,6 @@ export function SearchResultsPage({
                 {blastPayload && (
                   <div className="blast-results-context">
                     <div className="blast-results-context-copy">
-                      <span className="blast-results-context-kicker">{t("Sequence search · BLASTp")}</span>
                       <strong>BLAST results — {blastHitTotal} hit{blastHitTotal === 1 ? '' : 's'} from a {blastPayload.queryLength} aa query</strong>
                       <span>threshold E-value ≤ {blastThresholdLabel(blastPayload.threshold)} · {blastPayload.searchedSubjects} subjects searched · ranked by E-value · same table and filters as a keyword search.</span>
                     </div>

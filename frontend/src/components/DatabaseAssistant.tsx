@@ -80,11 +80,11 @@ export function DatabaseAssistant({
             <span className="database-assistant-title"><Bot size={18} />{lang === 'zh' ? '数据库助手' : 'Database assistant'}</span>
             <button type="button" onClick={() => setOpen(false)} aria-label={lang === 'zh' ? '关闭助手' : 'Close assistant'}><X size={18} /></button>
           </header>
-          <div className="database-assistant-context">
-            {enzymeId
-              ? (lang === 'zh' ? '正在参考当前酶记录与数据库检索结果' : 'Using this enzyme record and database search')
-              : (lang === 'zh' ? '根据数据库记录回答，并提供可打开的条目' : 'Answers from database records with links')}
-          </div>
+          {enzymeId && (
+            <div className="database-assistant-context">
+              {lang === 'zh' ? '正在参考当前酶记录与数据库检索结果' : 'Using this enzyme record and database search'}
+            </div>
+          )}
           <div className="database-assistant-messages" ref={messagesRef} aria-live="polite">
             {messages.length === 0 && (
               <div className="database-assistant-welcome">

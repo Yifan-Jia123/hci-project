@@ -214,7 +214,6 @@ export function BlastDrawer({
               <ScanSearch size={17} />
             </span>
             <div>
-              <div className="blast-drawer-kicker">{t("Sequence search · BLASTp")}</div>
               <h2>{t("Find homologous enzymes")}</h2>
             </div>
           </div>
@@ -227,7 +226,6 @@ export function BlastDrawer({
           <div className="blast-query-head">
             <div className="blast-query-title">
               <strong>{t("Paste a protein sequence")}</strong>
-              <small>{t('FASTA header optional · at least {min} amino acids', { min: MIN_AA })}</small>
             </div>
             {/* 搜索集变 → 这个数跟着变（后端与建库共用谓词，见 loadBlastSubjects）。
                 问不到时显示 "…"：宁可不说，也不说一个不属于当前搜索集的数。 */}

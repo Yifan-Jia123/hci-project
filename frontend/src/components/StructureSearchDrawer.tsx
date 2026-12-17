@@ -69,7 +69,7 @@ export function StructureSearchDrawer({
       if (event.source !== iframeRef.current?.contentWindow) return
       if (event.data?.eventType !== 'init') return
       setEditorReady(true)
-      setStatus('Ketcher ready')
+      setStatus('')
     }
 
     window.addEventListener('message', handleMessage)
@@ -187,7 +187,9 @@ export function StructureSearchDrawer({
         </div>
 
         <div className="structure-drawer-body">
-          <div className={`structure-drawer-status ${error ? 'is-error' : ''}`} role="status">{t(status)}</div>
+          {status && (
+            <div className={`structure-drawer-status ${error ? 'is-error' : ''}`} role="status">{t(status)}</div>
+          )}
 
           <div className="structure-editor-block">
             <iframe ref={iframeRef} title={t("Ketcher structure editor")} src="/ketcher_standalone/index.html" onLoad={() => setEditorDocument(iframeRef.current?.contentDocument ?? null)} />

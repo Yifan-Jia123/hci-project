@@ -310,7 +310,6 @@ export const ZH: Record<string, string> = {
 
   // ---- BLAST ----
   'Sequence search (BLASTp)': '序列检索（BLASTp）',
-  'Sequence search · BLASTp': '序列检索 · BLASTp',
   'Sequence search against the enzyme library': '对酶库做序列检索',
   'Find homologous enzymes': '查找同源酶',
   'Paste a protein sequence': '粘贴蛋白质序列',
@@ -385,7 +384,6 @@ export const ZH: Record<string, string> = {
   'Search compounds or enzymes (e.g. limonene, germacrene D synthase)': '检索中文名、英文名或编号（如柠檬烯、小鼠、CHEBI:15384）',
   'Search limonene, germacrene D synthase, EC 4.2.3.75, Q9ZSY2…': '检索中文名、英文名或编号（如柠檬烯、小鼠、Q9ZSY2）',
   'Loading Ketcher editor...': '正在加载结构编辑器…',
-  'Ketcher ready': '结构编辑器已就绪',
   'Resolving molecule...': '正在解析分子结构…',
   'Draw a molecule first': '请先绘制分子结构',
   'Please draw a molecule in the editor.': '请先在编辑器中绘制分子结构。',
@@ -430,6 +428,7 @@ export const ZH: Record<string, string> = {
   'Each enzyme-reaction ID is counted once, including grouped edges.': '按酶与反应的关联编号去重，包含折叠连线中的记录。',
   'Show SMILES': '展开 SMILES 结构字符串',
   'Copied': '已复制',
+  'Copied successfully': '复制成功',
   'Copy SMILES': '复制 SMILES',
   'Copy failed. Select the text to copy manually.': '复制失败，请选中文字手动复制。',
 
@@ -507,7 +506,6 @@ export const ZH: Record<string, string> = {
   'Paste a protein sequence first.': '请先粘贴蛋白质序列。',
   'Sequence too short.': '序列过短。',
   'BLAST search failed.': 'BLAST 检索失败。',
-  'FASTA header optional · at least {min} amino acids': 'FASTA 表头可选 · 至少 {min} 个氨基酸',
   '{count} subjects': '{count} 条序列',
   'e.g.\n\n>putative terpene synthase\nMS… (paste the whole protein)': '例如：\n\n>putative terpene synthase\nMS…（粘贴完整的蛋白质序列）',
   '10 (lenient)': '10（宽松）',
