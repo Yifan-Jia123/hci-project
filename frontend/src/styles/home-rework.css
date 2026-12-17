@@ -2317,13 +2317,22 @@
  * click-to-close: the detail map stays fully operable behind the panel and map
  * interaction never closes it (only its own 关闭 button / 加入下载表 do). The body
  * shows ONE current step at a time under a step-bar of chips. */
+/* Share the drawer width with the assistant, which is mounted on body. */
+body:has(.home-map-page:not(.map-hidden) .pw-enzyme-drawer) {
+  --open-graph-drawer: min(400px, 92vw);
+}
+
+body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
+  --open-graph-drawer: min(460px, 94vw);
+}
+
 .pw-enzyme-drawer {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
   z-index: 1150;
-  width: min(400px, 92vw);
+  width: var(--open-graph-drawer);
   display: flex;
   flex-direction: column;
   background: #f6f9fd;
@@ -2629,6 +2638,7 @@
 
 .pw-drawer-candidate-sub {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-top: 1px;
@@ -2647,14 +2657,14 @@
 }
 
 .pw-drawer-candidate-src {
-  flex: 0 0 auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 999px;
   background: rgba(8, 26, 58, 0.08);
   color: rgba(8, 26, 58, 0.66);
   letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .pw-drawer-footer {
@@ -2676,6 +2686,7 @@
 
 .pw-drawer-add {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 7px;
   height: 34px;
@@ -2698,8 +2709,17 @@
    复用 `.pw-enzyme-drawer` 的整套骨架与 `.pw-drawer-candidate*` 行样式（同一个视觉
    语言），这里只补它多出来的三件东西：筛选栏、条数说明、「Show more」。
    --------------------------------------------------------------------------- */
-.merged-enzyme-drawer {
-  width: min(460px, 94vw);
+@media (max-width: 460px) {
+  .pw-drawer-footer {
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .pw-drawer-add {
+    justify-content: center;
+    width: 100%;
+  }
 }
 
 /* 筛选栏：钉在头部与列表之间。3,595 条的列表靠滚动看，筛选框必须始终可达。 */

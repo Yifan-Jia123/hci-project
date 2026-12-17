@@ -92,11 +92,56 @@ test('map controls clear the sidebar and expanded details fit the available spac
   for (const selector of ['.atlas-tools', '.database-assistant-trigger']) {
     assert.ok(stack.y + stack.height < (await page.locator(selector).boundingBox()).y)
   }
+  await page.locator('.enzyme-card-merged .enzyme-card-meta button').first().click()
+  const drawer = page.locator('.merged-enzyme-drawer')
+  const add = drawer.locator('.pw-drawer-add')
+  const assistant = page.locator('.database-assistant-trigger')
+  await add.click({ trial: true })
+  const drawerLeft = (await drawer.boundingBox()).x
+  const trigger = await assistant.boundingBox()
+  assert.ok(trigger.x + trigger.width < drawerLeft)
+  await assistant.click()
+  const panel = await page.locator('.database-assistant-panel').boundingBox()
+  assert.ok(panel.x >= 0 && panel.x + panel.width < drawerLeft)
+  await page.locator('.database-assistant-header button').click()
+
   await page.setViewportSize({ width: 390, height: 844 })
+  await assistant.waitFor({ state: 'hidden' })
+  await add.click({ trial: true })
+  assert.ok(await drawer.locator('footer').evaluate(el => el.scrollWidth <= el.clientWidth))
+  await drawer.locator('.pw-drawer-close').click()
+  await assistant.waitFor()
   await page.locator('.home-sidebar-reopen').click()
   await controls.click()
   const inline = await menu.boundingBox()
   assert.ok(inline.y + inline.height <= (await legend.boundingBox()).y)
+})
+
+test('enzyme details show identity once in the facts table and preserve actions and fonts', async t => {
+  const page = await newPage(t, 1366)
+  await page.goto('/enzymes/ENZ000744')
+  const detail = page.locator('.enzyme-detail-page')
+  const facts = detail.locator('.detail-facts')
+  await facts.waitFor()
+  const text = await detail.innerText()
+  for (const value of ['ENZ000744', 'E0D7H5', 'Brassicicene C biosynthetic gene cluster protein 3', await facts.locator('dd').first().innerText()]) {
+    assert.equal(text.split(value).length - 1, 1, value)
+  }
+  assert.match(await facts.getByRole('link', { name: 'E0D7H5' }).getAttribute('href'), /uniprot\.org\/uniprotkb\/E0D7H5/)
+  const queue = detail.locator('button[aria-pressed]').first()
+  await queue.click()
+  assert.equal(await queue.getAttribute('aria-pressed'), 'true')
+  await queue.click()
+  assert.equal(await queue.getAttribute('aria-pressed'), 'false')
+  for (const language of ['中文', 'EN']) {
+    await page.locator('.global-nav-lang-option').getByText(language).click()
+    const fonts = await detail.locator('h1, h3, button, dt, dd, a, code').evaluateAll(nodes =>
+      [...new Set(nodes.map(node => getComputedStyle(node).fontFamily))])
+    assert.equal(fonts.length, 1)
+  }
+  await page.setViewportSize({ width: 320, height: 780 })
+  assert.ok(await facts.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await detail.getByRole('button', { name: 'Export record' }).click({ trial: true })
 })
 
 test('graph controls follow the trigger when the sidebar scrolls or the window resizes', async t => {
@@ -297,6 +342,8 @@ test('pages stay at the bottom, reach the last match and reuse recently viewed r
   }
   const first = page.locator('.search-table-card h3').first()
   const ready = async n => {
+    // The old page can still be idle before the new page's fetch effect starts.
+    await first.filter({ hasText: new RegExp('^Result ' + n + '$') }).waitFor()
     await page.locator('.search-pagination[aria-busy=false]').waitFor()
     assert.equal(await first.innerText(), 'Result ' + n)
   }
@@ -425,8 +472,11 @@ test('partial pages never imply zero counts, and a failed organism request can b
   await menu.getByText(/显示更多物种/).waitFor()
   assert.equal(await menu.locator('.search-table-org-item').count(), 100)
   await menu.locator('input').fill('Zeta')
+  await menu.locator('.search-table-org-item').nth(1).waitFor({ state: 'detached' })
+  await menu.locator('.search-table-org-item').filter({ hasText: 'Zeta' }).waitFor()
   assert.equal(await menu.locator('.search-table-org-count').innerText(), '1')
   await menu.locator('input').fill('未知物种')
+  await menu.locator('.search-table-org-item').filter({ hasText: '未知物种' }).waitFor()
   assert.equal(await menu.locator('.search-table-org-count').innerText(), '1')
   await page.locator('.global-nav-menu > summary').click()
   assert.equal(await menu.getAttribute('open'), null)

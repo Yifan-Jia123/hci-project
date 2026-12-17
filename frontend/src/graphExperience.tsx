@@ -4304,6 +4304,16 @@ function normalizeSequence(raw: string | null | undefined): string {
   return (raw || '').replace(/\s+/g, '').toUpperCase()
 }
 
+// Some sources append the same EC number to every alias and also list
+// short names in parentheses in the primary name. Keep the original data for export.
+function displayAliases({ primaryName, secondaryNames }: EnzymeDetailData) {
+  const primary = primaryName.trim()
+  const ec = primary.match(/\s+\(EC [\d.-]+\)$/)?.[0]
+  const shortName = (name: string) => ec && name.endsWith(ec) ? name.slice(0, -ec.length).trim() : name
+  const aliases = new Set(secondaryNames.map(name => shortName(name.trim())))
+  return [...aliases].filter(name => name && name !== shortName(primary) && !primary.includes(`(${name})`))
+}
+
 export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQueue, isQueued, queueCount, onOpenDownloads, onOpenBlast, onOpenSearch, onOpenMap, onOpenPathwaySearch, onOpenMapScoped, searchSet, onSearchSetChange }: {
   enzymeId: string | null
   showReferences?: boolean
@@ -4341,6 +4351,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
     setLoading(true)
     setError(null)
     setDownloadState('idle')
+    setDetail(null)
     loadEnzymeDetail(enzymeId)
       .then((payload) => { if (!cancelled) setDetail(payload) })
       .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Unable to load enzyme detail') })
@@ -4392,13 +4403,13 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   }
 
   const queued = enzymeId ? isQueued(enzymeId) : false
-  const names = detail ? [detail.primaryName, ...detail.secondaryNames].filter(Boolean) : []
+  const aliases = detail ? displayAliases(detail) : []
   // Some records only carry the canonical sequence on their isoform rows.
   const canonicalSequence = detail?.sequence || detail?.isoforms.find((isoform) => isoform.canonicalSequence)?.canonicalSequence || null
   const sequenceRows = canonicalSequence ? formatSequenceRows(canonicalSequence) : []
-  const sequenceLength = detail?.length || canonicalSequence?.length || null
   const sequenceXrefRows = pairSequenceLinks(detail?.sequenceLinks || [])
-  const canonicalLengthValue = detail?.length ?? detail?.isoforms.find((isoform) => isoform.canonicalLength)?.canonicalLength ?? null
+  const canonicalKey = normalizeSequence(canonicalSequence)
+  const canonicalLengthValue = detail?.length ?? detail?.isoforms.find((isoform) => isoform.canonicalLength)?.canonicalLength ?? (canonicalKey.length || null)
   const canonicalMassValue = parseMass(detail?.mass) ?? parseMass(detail?.isoforms.find((isoform) => isoform.canonicalMass)?.canonicalMass)
   const isoforms = detail?.isoforms || []
   // UniProt numbers the canonical sequence as isoform -1, so the rows routinely
@@ -4407,7 +4418,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   // block would print the sequence twice under a meaningless "No length
   // difference" chip, so it is folded into the canonical block and merely
   // supplies its isoform id.
-  const canonicalKey = normalizeSequence(canonicalSequence)
   const canonicalIsoform = canonicalKey ? isoforms.find((isoform) => normalizeSequence(isoform.sequence) === canonicalKey) || null : null
   const variantIsoforms = canonicalIsoform ? isoforms.filter((isoform) => isoform !== canonicalIsoform) : isoforms
 
@@ -4495,33 +4505,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
 
           <div className="enzyme-atlas-main" ref={scrollRef}>
             <div className="enzyme-detail-page">
-              <section className="detail-atlas-hero">
-                <div>
-                  <div className="eyebrow"><Dna size={14} /> {t('Enzyme detail')}</div>
-                  <h1>{detail?.primaryName || enzymeId || t('No enzyme selected')}</h1>
-                  <p>{detail?.organismName || (loading ? t('Loading enzyme detail...') : '—')}</p>
-                </div>
-                <div className="detail-hero-actions atlas-detail-actions">
-                  <button className="secondary-button" type="button" onClick={onBack}><ArrowLeft size={15} /> {t('Back')}</button>
-                  {/* The entry is handed over whole rather than as an id: the
-                      queue's exportable-kind guard resolves ids through the
-                      graph sample, which holds no enzymes, so a bare id was
-                      dropped without a word. Disabled until the record lands,
-                      like the export button beside it. */}
-                  {enzymeId && (
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={!detail}
-                      aria-pressed={queued}
-                      title={detail ? t(queued ? 'Remove from download list' : 'Add to download list') : t('Loading the record')}
-                      onClick={() => detail && onToggleQueue(enzymeDetailQueueEntity(detail))}
-                    >{queued ? <Check size={15} /> : <ListPlus size={16} />}{t(queued ? 'Queued' : 'Add to list')}</button>
-                  )}
-                  <button className="secondary-button" type="button" onClick={handleDownload} disabled={!detail || downloadState === 'loading'}>{downloadState === 'loading' ? <Loader2 size={15} className="spin" /> : <Download size={15} />} {t('Export record')}</button>
-                </div>
-              </section>
-
               {loading && <div className="detail-status"><Loader2 size={18} className="spin" /> {t('Loading enzyme detail...')}</div>}
               {error && <div className="detail-status error-state"><X size={18} /> {t(error)}</div>}
               {!enzymeId && !loading && (
@@ -4530,32 +4513,47 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
 
               {detail && (
                 <>
-                  {/* 1. 基本信息 — identity and gene record. The UniProt jump link
-                      lives on the card itself; every other external database is
-                      already linked from Cross-references, so there is no link card. */}
                   <section className="enzyme-module" data-module="basic" id="enzyme-module-basic">
-                    <div className="section-title-row"><h3>{t("Basic Information")}</h3></div>
-                    <div className="detail-card main-detail-card">
-                      <div className="detail-card-topline">
-                        <span className="detail-chip"><Link2 size={13} /> {detail.databaseCode}</span>
-                        {detail.sourceType && (
-                          <span className={`search-table-source-tag ${detail.sourceType}`} title={t("This enzyme's data source")}>
-                            {t(sourceLabel(detail.sourceType))}
-                          </span>
-                        )}
-                        {detail.uniprotId && <a className="detail-link" href={detail.uniprotUrl || `https://www.uniprot.org/uniprotkb/${detail.uniprotId}`} target="_blank" rel="noreferrer">UniProt {detail.uniprotId} <ExternalLink size={12} /></a>}
+                    <div className="section-title-row enzyme-basic-header">
+                      <h1>{t("Basic Information")}</h1>
+                      <div className="detail-hero-actions">
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          aria-pressed={queued}
+                          title={t(queued ? 'Remove from download list' : 'Add to download list')}
+                          onClick={() => onToggleQueue(enzymeDetailQueueEntity(detail))}
+                        >
+                          {queued ? <Check size={16} /> : <ListPlus size={16} />}
+                          {t(queued ? 'Queued' : 'Add to list')}
+                        </button>
+                        <button className="secondary-button" type="button" onClick={handleDownload} disabled={downloadState === 'loading'}>
+                          {downloadState === 'loading' ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
+                          {t('Export record')}
+                        </button>
                       </div>
-                      <div className="detail-name-stack"><h2>{detail.primaryName}</h2><p>{detail.organismName || t('Unknown organism')}</p></div>
-                      <div className="tag-row compact">{names.map((name) => <span key={name} className="tag">{name}</span>)}</div>
+                    </div>
+                    <div className="detail-card main-detail-card">
                       <dl className="detail-facts">
+                        <div><dt>{t("Enzyme name")}</dt><dd>{detail.primaryName || '—'}</dd></div>
+                        {aliases.length > 0 && (
+                          <div><dt>{t("Secondary Names")}</dt><dd>{aliases.join(zh ? '、' : ' · ')}</dd></div>
+                        )}
                         <div><dt>{t("Library code")}</dt><dd>{detail.databaseCode}</dd></div>
                         <div><dt>{t("Species")}</dt><dd>{detail.organismName || 'n/a'}</dd></div>
-                        <div><dt>UniProt</dt><dd>{detail.uniprotId || 'n/a'}</dd></div>
+                        <div>
+                          <dt>UniProt</dt>
+                          <dd>{detail.uniprotId ? (
+                            <a href={detail.uniprotUrl || `https://www.uniprot.org/uniprotkb/${detail.uniprotId}`} target="_blank" rel="noreferrer">
+                              {detail.uniprotId} <ExternalLink size={13} />
+                            </a>
+                          ) : '—'}</dd>
+                        </div>
                         <div><dt>{t("Data source")}</dt><dd>{detail.sourceType ? t(sourceLabel(detail.sourceType)) : 'n/a'}</dd></div>
                         <div><dt>{t("Enzyme review")}</dt><dd>{detail.reviewStatus ? t(detail.reviewStatus) : 'n/a'}</dd></div>
                         <div><dt>{t("Gene name")}</dt><dd>{detail.gene?.geneName || 'n/a'}</dd></div>
-                        <div><dt>{t("Length")}</dt><dd>{sequenceLength ? `${sequenceLength} aa` : 'n/a'}</dd></div>
-                        <div><dt>{t('Mass (Da)')}</dt><dd>{detail.mass ? Math.round(detail.mass).toLocaleString() : 'n/a'}</dd></div>
+                        <div><dt>{t("Length")}</dt><dd>{canonicalLengthValue ? `${canonicalLengthValue} aa` : 'n/a'}</dd></div>
+                        <div><dt>{t('Mass (Da)')}</dt><dd>{canonicalMassValue != null ? Math.round(canonicalMassValue).toLocaleString() : 'n/a'}</dd></div>
                         <div><dt>{t("DeepSolNet prediction score")}</dt><dd>{detail.deepSolnetScore != null ? detail.deepSolnetScore.toFixed(3) : 'n/a'}</dd></div>
                         <div><dt>{t("Membrane")}</dt><dd>{t(membraneLabel(detail.membrane))}</dd></div>
                       </dl>
@@ -4608,21 +4606,14 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
 
                     {canonicalSequence && (
                       <div className="detail-card enzyme-sequence-block">
-                        <div className="enzyme-sequence-head">
-                          <strong>{t("Canonical")}</strong>
-                          {canonicalIsoform?.isoformId && <span className="enzyme-sequence-badge is-id">Isoform {canonicalIsoform.isoformId}</span>}
-                          <span className="enzyme-sequence-badge">{sequenceLength || canonicalSequence.length} aa</span>
-                          {canonicalMassValue != null
-                            ? <span className="enzyme-sequence-badge">{Math.round(canonicalMassValue).toLocaleString()} Da</span>
-                            : detail.mass ? <span className="enzyme-sequence-badge">{Math.round(detail.mass).toLocaleString()} Da</span> : null}
-                        </div>
+                        {(canonicalIsoform?.isoformId || variantIsoforms.length > 0) && (
+                          <div className="enzyme-sequence-head">
+                            <strong>{t("Canonical")}</strong>
+                            {canonicalIsoform?.isoformId && <span className="enzyme-sequence-badge is-id">Isoform {canonicalIsoform.isoformId}</span>}
+                          </div>
+                        )}
                         <div className="amino-sequence-view" aria-label={t("Canonical amino acid sequence")}>
-                          {sequenceRows.map((row) => (
-                            <div key={row.start} className="amino-sequence-row">
-                              <div className="sequence-ruler"><span />{row.chunks.map((chunk, index) => <span key={`${row.start}:${index}`}>{row.start + index * 10 + chunk.length - 1}</span>)}</div>
-                              <div className="sequence-line"><span>{row.start}</span><code>{row.chunks.join(' ')}</code></div>
-                            </div>
-                          ))}
+                          {sequenceRows.map(row => <SequenceLine key={row.start} row={row} />)}
                         </div>
                       </div>
                     )}
@@ -4658,12 +4649,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                           </div>
                           {isoformRows.length > 0 ? (
                             <div className="amino-sequence-view" aria-label={t('Isoform {label} amino acid sequence', { label })}>
-                              {isoformRows.map((row) => (
-                                <div key={row.start} className="amino-sequence-row">
-                                  <div className="sequence-ruler"><span />{row.chunks.map((chunk, chunkIndex) => <span key={`${row.start}:${chunkIndex}`}>{row.start + chunkIndex * 10 + chunk.length - 1}</span>)}</div>
-                                  <div className="sequence-line"><span>{row.start}</span><code>{row.chunks.join(' ')}</code></div>
-                                </div>
-                              ))}
+                              {isoformRows.map(row => <SequenceLine key={row.start} row={row} />)}
                             </div>
                           ) : <p className="muted-copy">{t("No sequence recorded for this isoform.")}</p>}
                         </div>
@@ -4817,6 +4803,21 @@ function referenceUrl(item: EnzymeEvidenceDetail): string | null {
   if (item.doi) return `https://doi.org/${item.doi}`
   if (item.pubmedId) return `https://pubmed.ncbi.nlm.nih.gov/${item.pubmedId}/`
   return item.url || null
+}
+
+// Keep each end position aligned with its residues even in a proportional font.
+function SequenceLine({ row }: { row: SequenceRow }) {
+  return (
+    <div className="amino-sequence-row">
+      <span>{row.start}</span>
+      {row.chunks.map((chunk, index) => (
+        <div key={index}>
+          <span>{row.start + index * 10 + chunk.length - 1}</span>
+          <code>{chunk}</code>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function formatSequenceRows(sequence: string): SequenceRow[] {
@@ -6970,7 +6971,6 @@ function MergedEnzymeDrawer({
           {rows.length === members.length
             ? t('{count} entries', { count: members.length })
             : t('{count} of {total} entries', { count: rows.length, total: members.length })}
-          {queuedCount > 0 ? ` · ${t('{count} in the download list', { count: queuedCount })}` : ''}
         </p>
       </div>
 
@@ -7029,10 +7029,10 @@ function MergedEnzymeDrawer({
 
       <footer className="pw-drawer-footer">
         <span className="pw-drawer-count">
-          {t('{picked}/{total} in the download list', { picked: queuedCount, total: rows.length })}
+          {t('Queued')} {queuedCount} / {rows.length}
         </span>
         <button type="button" className="pw-drawer-add" onClick={queueAll} disabled={rows.length === 0}>
-          <ListPlus size={16} /> {t('Queue all {count} entries', { count: rows.length })}
+          <ListPlus size={16} /> {t('Add all to list ({count})', { count: rows.length })}
         </button>
       </footer>
     </aside>

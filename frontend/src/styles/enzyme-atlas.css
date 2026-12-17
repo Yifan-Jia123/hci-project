@@ -4,9 +4,15 @@
    in app.css / inner-pages.css without editing them. */
 
 .enzyme-atlas-page {
+  --enzyme-font: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
   /* `.home-map-page` already pins this to 100vh + overflow:hidden, which kills
      document scrolling — `.enzyme-atlas-main` below is the real scroll box. */
   position: relative;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page,
+.app-shell:not(.home-shell) .enzyme-atlas-page :is(button, input, select, code, h1, h2, h3, h4) {
+  font-family: var(--enzyme-font);
 }
 
 .app-shell:has(.enzyme-atlas-page) {
@@ -163,8 +169,6 @@
 .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div > span,
 .app-shell:not(.home-shell) .enzyme-atlas-page .sequence-summary span,
 .app-shell:not(.home-shell) .enzyme-atlas-page .muted-copy,
-.app-shell:not(.home-shell) .enzyme-atlas-page .detail-atlas-hero p,
-.app-shell:not(.home-shell) .enzyme-atlas-page .detail-name-stack p,
 .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-card-head p,
 .app-shell:not(.home-shell) .enzyme-atlas-page .reference-row p {
   color: var(--celestial-muted, #607086);
@@ -178,35 +182,44 @@
   border-top-color: var(--celestial-line-soft, #dce7ef);
 }
 
-/* --- Sequence viewer ------------------------------------------------------
-   `app.css` paints `.amino-sequence-view` near-black for the non-home shell
-   (app.css:6418) and its `.sequence-line code` near-white (app.css:6427) — but
-   the length ruler only ever had a light-theme colour (app.css:4878, which has
-   no dark counterpart at all). On the dark panel the residue numbers therefore
-   sat at roughly 1.3:1 contrast and the scale was unreadable. The enzyme page
-   renders on the light celestial background, so the panel goes back to light
-   and the ruler darkens to the page's muted ink. The shell prefix is again
-   deliberate: it out-specifies the 3-class app.css selector. */
+/* Keep the six groups of ten residues aligned across rows. */
 .app-shell:not(.home-shell) .enzyme-atlas-page .amino-sequence-view {
+  display: grid;
+  grid-template-columns: 40px repeat(6, max-content);
+  gap: 7px 16px;
+  align-items: end;
   border-color: var(--celestial-line, #c7d5e0);
   background: rgba(247, 250, 252, 0.9);
 }
 
-.app-shell:not(.home-shell) .enzyme-atlas-page .sequence-line code {
+.enzyme-atlas-page .amino-sequence-row {
+  display: contents;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.amino-sequence-row > div {
+  display: grid;
+  justify-self: start;
+  justify-items: end;
+}
+
+.amino-sequence-row span {
+  color: #53667d;
+  font-size: 13px;
+  user-select: none;
+}
+
+.amino-sequence-row > span {
+  grid-column: 1;
+  line-height: 22px;
+}
+
+.amino-sequence-row code {
   color: #243043;
-}
-
-/* `code` carries the UA default `font-family: monospace`, which beats
-   inheritance from `.amino-sequence-row` — on Chinese Windows that resolves to
-   the NSimSun bitmap face, barely legible at 13px. Name real Latin monospace
-   faces first (Consolas on Windows, Menlo on macOS). */
-.enzyme-atlas-page .sequence-line code {
-  font-family: Consolas, "Cascadia Mono", "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
-}
-
-.enzyme-atlas-page .sequence-ruler,
-.enzyme-atlas-page .sequence-line > span {
-  color: var(--celestial-muted, #607086);
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: 0.035em;
 }
 
 /* --- Modules -------------------------------------------------------------- */
@@ -220,8 +233,77 @@
   margin-top: 24px;
 }
 
-.enzyme-module .section-title-row h3 {
-  margin: 0 0 10px;
+.enzyme-module .section-title-row {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.enzyme-module .section-title-row :is(h1, h3) {
+  margin: 0;
+  color: #102749;
+  font-size: 21px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.enzyme-module .section-title-row h3::before {
+  content: none;
+}
+
+.enzyme-basic-header .detail-hero-actions {
+  flex-direction: row;
+  gap: 8px;
+}
+
+.enzyme-basic-header .detail-hero-actions .secondary-button {
+  width: auto;
+  min-height: 36px;
+  padding-inline: 12px;
+  font-size: 14px;
+}
+
+.enzyme-atlas-page .detail-facts {
+  margin: 0;
+  gap: 0;
+}
+
+.enzyme-atlas-page .detail-facts > div {
+  grid-template-columns: minmax(160px, 21%) minmax(0, 1fr);
+  align-items: baseline;
+  padding: 8px 0;
+}
+
+.enzyme-atlas-page .detail-facts > div:first-child {
+  padding-top: 0;
+}
+
+.enzyme-atlas-page .detail-facts > div:last-child {
+  padding-bottom: 0;
+}
+
+.enzyme-atlas-page .detail-facts div:first-child dd {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.enzyme-atlas-page .detail-facts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #18528c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-detail-page {
+    padding: 16px 12px 72px;
+  }
+
+  .enzyme-atlas-page .detail-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
 }
 
 .enzyme-subsection-row {
@@ -253,6 +335,11 @@
 
 .enzyme-sequence-head .small-text-button {
   margin-left: auto;
+}
+
+.enzyme-module .small-text-button {
+  color: #18528c;
+  font-size: 14px;
 }
 
 .enzyme-sequence-badge {
@@ -372,7 +459,6 @@
 .enzyme-xref-acc {
   color: var(--celestial-navy, #081a3a);
   font-weight: 700;
-  font-family: Consolas, "Cascadia Mono", "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
   overflow-wrap: anywhere;
 }
 
@@ -415,10 +501,8 @@
 
 /* --- Reactions ------------------------------------------------------------ */
 
-/* Reaction SMILES run to hundreds of characters with no spaces to break on, so
-   they need to wrap mid-token and set in a monospace face to stay scannable. */
+/* Allow long SMILES strings to wrap within the value column. */
 .enzyme-atlas-page .reaction-meta-grid .is-smiles strong {
-  font-family: Consolas, "Cascadia Mono", "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.5;
