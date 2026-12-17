@@ -630,10 +630,16 @@ export function CompoundGraphHome({
    *  The aside stays mounted and is moved out with transform + visibility rather
    *  than display:none — the latter cannot be transitioned, and unmounting would
    *  drop the filter-menu open/closed state. */
-  const [filtersOpen, setFiltersOpen] = useState(() => !window.matchMedia('(max-width: 760px)').matches)
+  const [inlineControls, setInlineControls] = useState(() => window.matchMedia('(max-width: 760px)').matches)
+  const [filtersOpen, setFiltersOpen] = useState(!inlineControls)
+  const [controlsOpen, setControlsOpen] = useState(false)
   useEffect(() => {
     const narrow = window.matchMedia('(max-width: 760px)')
-    const sync = () => setFiltersOpen(!narrow.matches)
+    const sync = () => {
+      setFiltersOpen(!narrow.matches)
+      setInlineControls(narrow.matches)
+      setControlsOpen(false)
+    }
     narrow.addEventListener('change', sync)
     return () => narrow.removeEventListener('change', sync)
   }, [])
@@ -697,7 +703,6 @@ export function CompoundGraphHome({
    *  enzyme scope is active (browse / compound scope / BLAST uses blastHitMap). */
   const [enzymeScopeHitIds, setEnzymeScopeHitIds] = useState<Set<string> | null>(null)
   const [blastLoading, setBlastLoading] = useState(false)
-  const [controlsOpen, setControlsOpen] = useState(false)
   const { lang } = useLang()
   const [order, setOrder] = useState<DisplayOrder | null>(null)
   const displayOrder = order ?? (lang === 'zh' ? 'zh' : 'original')
@@ -1345,6 +1350,9 @@ export function CompoundGraphHome({
     })?.name
   }, [trimmedSearchValue, visibleSearchSuggestions, viewModel.nodes])
   const showSearchSuggestions = searchFocused && (trimmedSearchValue.length > 0 || history.length > 0)
+  const detailPanelStyle: CSSProperties | undefined = panelPosition
+    ? { left: panelPosition.x, right: 'auto', '--drag-top': `${panelPosition.y}px` } as CSSProperties
+    : undefined
   const panelStyle: CSSProperties | undefined = panelPosition
     ? { left: panelPosition.x, top: panelPosition.y, right: 'auto', bottom: 'auto' }
     : undefined
@@ -1654,8 +1662,7 @@ export function CompoundGraphHome({
     if (target?.closest('button, a, input, textarea, select')) return
     const panel = event.currentTarget.closest('.map-draggable-panel')
     if (!(panel instanceof HTMLElement)) return
-    const rect = panel.getBoundingClientRect()
-    const originPoint = panelPosition || { x: rect.left, y: rect.top }
+    const originPoint = { x: panel.offsetLeft, y: panel.offsetTop }
     panelDragRef.current = {
       pointerId: event.pointerId,
       startClientX: event.clientX,
@@ -1794,11 +1801,16 @@ export function CompoundGraphHome({
     // 回来时选中的边/配对莫名其妙没了。
     if (hidden) return
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') clearPairSelection()
+      if (event.key !== 'Escape') return
+      if (controlsOpen) {
+        if (inlineControls) setControlsOpen(false)
+        return
+      }
+      clearPairSelection()
     }
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
-  }, [hidden])
+  }, [hidden, controlsOpen, inlineControls])
 
   const toggleSpeciesFilter = (species: string) => {
     setActiveFilters((prev) => ({
@@ -3033,12 +3045,24 @@ export function CompoundGraphHome({
           </div>
 
           <div className={`floating-pill mapping-pill ${controlsOpen ? 'is-open' : ''}`}>
-            <button type="button" onClick={() => setControlsOpen((open) => !open)} aria-expanded={controlsOpen}>
+            <button
+              type="button"
+              popoverTarget={inlineControls ? undefined : 'graph-controls'}
+              onClick={inlineControls ? () => setControlsOpen(open => !open) : undefined}
+              aria-expanded={controlsOpen}
+              aria-controls="graph-controls"
+            >
               <span>{t("Graph controls")}</span>
-              <ChevronDown size={16} />
+              {inlineControls ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
             </button>
-            {controlsOpen && (
-              <div className="floating-menu source-menu compact-home-menu control-home-menu">
+            {filtersOpen && !hidden && (
+              <div
+                id="graph-controls"
+                className="control-home-menu"
+                popover={inlineControls ? undefined : 'auto'}
+                hidden={inlineControls && !controlsOpen}
+                onToggle={event => setControlsOpen(event.newState === 'open')}
+              >
                 <div className="control-group">
                   <label htmlFor="home-node-size">{t("Node size")}</label>
                   <div className="control-slider-row">
@@ -3061,7 +3085,12 @@ export function CompoundGraphHome({
                   </div>
                 </div>
                 <div className="control-menu-actions">
-                  <button type="button" onClick={() => { resetLayout(); setControlsOpen(false) }}>{t("Reset layout")}</button>
+                  <button
+                    type="button"
+                    popoverTarget={inlineControls ? undefined : 'graph-controls'}
+                    popoverTargetAction="hide"
+                    onClick={() => { resetLayout(); setControlsOpen(false) }}
+                  >{t("Reset layout")}</button>
                 </div>
               </div>
             )}
@@ -3087,7 +3116,7 @@ export function CompoundGraphHome({
         <button
           className={`home-sidebar-collapse ${filtersOpen ? '' : 'is-hidden'}`}
           type="button"
-          onClick={() => setFiltersOpen(false)}
+          onClick={() => { setFiltersOpen(false); setControlsOpen(false) }}
           aria-label={t("Collapse filters")}
           title={t("Collapse filters")}
         >
@@ -3558,7 +3587,7 @@ export function CompoundGraphHome({
           <button className="atlas-tool atlas-restore" onClick={() => setPanelCollapsed(false)}>{zh ? '展开详情' : 'Show details'}</button>
         )}
         {!panelCollapsed && !selectedPair && selectedNode && (
-          <div className="compound-popover live-compound-popover map-draggable-panel" style={panelStyle}>
+          <div className="compound-popover live-compound-popover map-draggable-panel" style={detailPanelStyle}>
             <div className="popover-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <strong title={selectedNode.name}>{displayName(selectedNode.name, displayOrder)}</strong>
               <div className="popover-heading-actions">
@@ -3586,7 +3615,8 @@ export function CompoundGraphHome({
               {selectedNode.smiles && (
                 <details className="compound-smiles">
                   <summary>{t('Show SMILES')}</summary>
-                  <TermHelp term="SMILES" /><textarea readOnly aria-label="SMILES" value={selectedNode.smiles} spellCheck={false} />
+                  <code tabIndex={0} aria-label="SMILES">{selectedNode.smiles}</code>
+                  <TermHelp term="SMILES" />
                   <button type="button" onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(selectedNode.smiles!)
@@ -3607,7 +3637,7 @@ export function CompoundGraphHome({
         )}
 
         {!panelCollapsed && selectedPair && !pickerOpen && (
-          <div ref={enzymeStackRef} className="enzyme-card-stack live-enzyme-stack map-draggable-panel" style={panelStyle}>
+          <div ref={enzymeStackRef} className="enzyme-card-stack live-enzyme-stack map-draggable-panel" style={detailPanelStyle}>
             <div className="stack-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <div>
                 <strong>{flowTitle(pairMode(selectedPair), selectedPair)}</strong>

@@ -159,8 +159,23 @@ body { font-size: 16px; }
     font-size: 14px;
   }
   .home-sidebar-label { display: inline; }
+  .home-map-page .home-sidebar-reopen:has(~ :is(.live-compound-popover, .live-enzyme-stack)) {
+    width: 32px;
+    padding: 0;
+  }
+  .home-map-page .home-sidebar-reopen:has(~ :is(.live-compound-popover, .live-enzyme-stack)) .home-sidebar-label {
+    display: none;
+  }
   .home-map-page .graph-filter-sidebar:not(.is-collapsed) ~ .atlas-tools { visibility: hidden; }
-  .home-map-page .map-draggable-panel {
+  .home-map-page .live-compound-popover,
+  .home-map-page .live-enzyme-stack {
+    --panel-bottom: 136px;
+    left: 40px;
+    margin: 0;
+    min-width: 0;
+    max-width: calc(100vw - 52px);
+  }
+  .home-map-page .map-draggable-panel:not(.live-compound-popover, .live-enzyme-stack) {
     top: calc(var(--graph-band-bottom) + 8px);
     max-height: calc(100% - var(--graph-band-bottom) - 140px);
   }

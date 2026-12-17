@@ -678,20 +678,6 @@
   box-shadow: 0 14px 30px rgba(8, 26, 58, 0.15), inset 4px 0 0 #a68a49;
 }
 
-.search-table-card.selected::after {
-  content: "Selected";
-  position: absolute;
-  top: 10px;
-  right: 54px;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: rgba(166, 138, 73, 0.14);
-  color: #6f5926;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
 .search-table-card:hover {
   border-color: rgba(8, 26, 58, 0.3);
   box-shadow: 0 14px 30px rgba(8, 26, 58, 0.14);

@@ -1368,42 +1368,25 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Download setup panel.
-
-   The sidebar now carries the real export controls (format radio, a 32-field
-   column picker, a preview of the file, the download button), so it is wider
-   than the 225px it needed when it only held six decorative buttons, and its
-   content no longer fits one screen. It is `position: sticky`, so it also
-   scrolls on its own while pinned, and the button is docked to its bottom edge
-   rather than left at the end of the content.
-   --------------------------------------------------------------------------- */
-
-/* Guarded by min-width on purpose. The 1180px breakpoint above collapses this
-   shell to a single column, and it sits earlier in the file at the same
-   specificity — an unconditional width here would win on source order and pin a
-   phone to two columns, leaving the main panel about 39px wide. */
-@media (min-width: 1181px) {
+/* Keep the format and download actions visible while the field groups scroll. */
+@media (min-width: 980px) {
   .app-shell:not(.home-shell) .downloads-shell {
-    grid-template-columns: minmax(0, 1fr) 264px;
+    grid-template-columns: minmax(0, 1fr) clamp(344px, 27vw, 400px);
   }
 
-  /* Only while the panel is sticky. Capped to the viewport it is pinned into,
-     because a panel that starts below the page heading and is allowed to grow
-     past 100vh would put its own last rows on screen only after a page scroll,
-     on top of the scroll the panel already needs for its content. Below the
-     breakpoint it is `position: static` and should just let the page scroll. */
   .app-shell:not(.home-shell) .downloads-sidebar {
-    max-height: calc(100vh - 40px);
+    position: sticky;
+    top: calc(var(--global-nav-h) + 20px);
+    max-height: calc(100dvh - var(--global-nav-h) - 40px);
+    grid-template-rows: auto auto minmax(130px, 1fr) auto;
     overflow-y: auto;
   }
 
-  /* The panel is the only scroll container here, so the dock pins to its bottom
-     edge rather than the viewport's, and returns to normal flow at the end of
-     the content — nothing can hide behind it permanently.
-     Guarded by the same min-width for the same reason: below it the sidebar
-     stops being a scroll container, and `bottom: 0` would resolve against the
-     page instead and float the button over the whole document. */
+  .app-shell:not(.home-shell) .downloads-field-picker {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
   .app-shell:not(.home-shell) .downloads-submit-dock {
     position: sticky;
     bottom: 0;
@@ -1423,16 +1406,24 @@
 }
 
 .app-shell:not(.home-shell) .downloads-sidebar {
-  gap: 12px;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-/* Format radio. Entries show only the format name; the selected one flips to
-   the sidebar's gold so "which format is armed" is unmissable. */
+.app-shell:not(.home-shell) .downloads-format-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.app-shell:not(.home-shell) .downloads-format-item:only-child {
+  grid-column: 1 / -1;
+}
+
 .app-shell:not(.home-shell) .downloads-format-item {
   display: grid;
   align-content: center;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 34px;
+  padding: 5px 10px;
   text-align: left;
 }
 
@@ -1440,10 +1431,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 14px;
+  gap: 6px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
 .app-shell:not(.home-shell) .downloads-format-item.is-selected {
@@ -1481,96 +1472,6 @@
 .app-shell:not(.home-shell) .downloads-main .downloads-format-note {
   padding: 9px 12px;
   font-size: 14px;
-}
-
-/* "Will produce" — what `/download/preview` reports for the current setup. The
-   row count is the point of the block: it is what the database can actually
-   resolve, so it can be smaller than the queue. */
-.app-shell:not(.home-shell) .downloads-preview-summary {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 14px;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-summary strong {
-  color: #fdf6dc;
-  font-size: 17px;
-  font-weight: 800;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-summary span {
-  color: rgba(255, 255, 255, 0.4);
-}
-
-.app-shell:not(.home-shell) .downloads-preview-file {
-  margin: 0;
-  padding: 4px 8px;
-  border-radius: 5px;
-  background: rgba(8, 26, 58, 0.32);
-  color: rgba(255, 255, 255, 0.7);
-  font-family: Consolas, "Cascadia Mono", Menlo, monospace;
-  font-size: 12.5px;
-  word-break: break-all;
-}
-
-/* Collapsed unless the format rewrote the header, in which case opening it is
-   the only way to see what actually gets written. */
-.app-shell:not(.home-shell) .downloads-preview-columns {
-  overflow: hidden;
-  border: 1px solid rgba(146, 166, 202, 0.2);
-  border-radius: 6px;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-columns > summary {
-  display: flex;
-  /* Not `center`: the label wraps to two lines at this width, and centring the
-     caret against the whole block drops it into the middle of the text. */
-  align-items: flex-start;
-  gap: 6px;
-  padding: 7px 10px;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-columns > summary::-webkit-details-marker {
-  display: none;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-columns > summary::before {
-  content: "▸";
-  /* Optically centred on the first line now that the box aligns to its top. */
-  margin-top: 2px;
-  color: rgba(237, 227, 175, 0.8);
-  transition: transform 0.15s ease;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-columns[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.app-shell:not(.home-shell) .downloads-preview-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  max-height: 132px;
-  overflow-y: auto;
-  padding: 0 10px 9px;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-chip {
-  padding: 2px 7px;
-  border: 1px solid rgba(146, 166, 202, 0.26);
-  border-radius: 999px;
-  background: rgba(146, 166, 202, 0.12);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .app-shell:not(.home-shell) .downloads-option-label {
@@ -1673,19 +1574,12 @@
   background: rgba(237, 227, 175, 0.16);
 }
 
-/* 32 fields in 5 collapsible groups. The list is capped so the whole panel fits
-   a 1000px viewport without scrolling — the panel is sticky, so anything past
-   its own height pushes the download button below the fold.
-   `grid-auto-rows: max-content` is load-bearing. This is a grid with a definite
-   max-height and one column, so the default `auto` rows get stretched to share
-   the container height — every group collapsed to ~63px and its own
-   `overflow: hidden` then hid all but the first checkbox. */
 .app-shell:not(.home-shell) .downloads-columns-list {
   grid-auto-rows: max-content;
   align-content: start;
   gap: 6px;
-  max-height: 280px;
   overflow-y: auto;
+  scrollbar-width: thin;
   padding-right: 2px;
 }
 
@@ -1746,11 +1640,19 @@
 
 .app-shell:not(.home-shell) .downloads-field-items {
   display: grid;
-  gap: 1px;
-  padding: 2px 8px 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px 4px 6px;
+}
+
+@media (max-width: 360px) {
+  .app-shell:not(.home-shell) .downloads-field-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .app-shell:not(.home-shell) .downloads-field-item {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1920,20 +1822,6 @@ body:has(.downloads-atlas-page),
   background: rgba(237, 227, 175, 0.14);
   color: var(--graph-gold, #ede3af);
   cursor: default;
-}
-
-/* The export panel is sticky, and this page has a 58px bar pinned above it, so
-   both halves of the shared rule need adjusting — and only while the panel is
-   actually sticky, which is where the shared rule guards its own cap. */
-@media (min-width: 1181px) {
-  .app-shell:not(.home-shell) .downloads-atlas-page .downloads-sidebar {
-    /* `top: 18px` would slide the panel's own header under the bar. */
-    top: 76px;
-    /* The shared cap reserves 40px for a bar this page does not have the same
-       way: 76px down plus 960px of panel puts its docked download button 36px
-       below the fold, which is the one control that must not be there. */
-    max-height: calc(100vh - 96px);
-  }
 }
 
 @media (max-width: 1120px) {

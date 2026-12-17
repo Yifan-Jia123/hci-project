@@ -388,6 +388,7 @@
 
 .home-map-page .graph-filter-sidebar {
   width: 244px;
+  grid-auto-rows: max-content;
   overflow: hidden auto;
   scrollbar-width: thin;
   /* 展开方向:visibility 立刻恢复可见(延迟 0),否则往回划的那 220ms 里整块不可见。 */
@@ -483,11 +484,68 @@
   min-height: 40px;
 }
 
-.home-map-page .graph-filter-sidebar .control-home-menu {
-  position: static;
-  width: auto;
-  margin-top: 6px;
-  box-shadow: none;
+.graph-filter-sidebar .mapping-pill > button[aria-expanded="true"] {
+  background: rgba(237, 227, 175, 0.14);
+  color: var(--graph-gold);
+}
+
+.home-map-page .control-home-menu {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  margin: 0 10px;
+  border: 1px solid rgba(180, 212, 255, 0.3);
+  border-radius: 8px;
+  background: linear-gradient(125deg, #13294d, #081a3a);
+  color: #f8fbff;
+}
+
+.home-map-page .control-home-menu[hidden],
+.home-map-page .control-home-menu[popover]:not(:popover-open) {
+  display: none;
+}
+
+/* The native popover escapes the sidebar's scroll container. Keep the
+   collapse handle clear and shift the menu up near the bottom edge. */
+.home-map-page .control-home-menu[popover] {
+  position: fixed;
+  inset: auto;
+  left: 288px;
+  top: clamp(12px, 52dvh, 100dvh - 270px);
+  top: clamp(12px, anchor(top), 100dvh - 258px);
+  margin: 0;
+  width: 252px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  box-shadow: 0 12px 32px #02091366;
+}
+
+.home-map-page .control-home-menu .control-group label {
+  color: inherit;
+  margin: 0;
+}
+
+.home-map-page .control-home-menu .control-slider {
+  accent-color: var(--graph-gold);
+  margin: 0;
+}
+
+.home-map-page .control-home-menu .control-value {
+  color: var(--graph-gold);
+}
+
+.home-map-page .control-home-menu .control-menu-actions button {
+  border: 1px solid rgba(237, 227, 175, 0.5);
+  border-radius: 6px;
+  color: var(--graph-gold);
+  background: rgba(237, 227, 175, 0.1);
+  padding: 8px;
+  font: 600 14px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.home-map-page .control-home-menu .control-menu-actions button:hover {
+  background: rgba(237, 227, 175, 0.2);
 }
 
 .home-map-page .home-live-map {
@@ -2828,10 +2886,28 @@
   outline-offset: 0.35px;
 }
 .home-map-page .live-enzyme-stack, .home-map-page .live-compound-popover {
+  --panel-bottom: var(--filter-bottom);
+  --panel-top: clamp(var(--filter-top), var(--drag-top, var(--filter-top)), 100% - var(--panel-bottom) - 200px);
+  top: var(--panel-top);
+  bottom: auto;
+  max-height: calc(100% - var(--panel-top) - var(--panel-bottom));
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   resize: horizontal;
   min-width: min(290px, 85vw);
   max-width: min(600px, 94vw);
 }
+@media (min-width: 761px) {
+  .home-map-page .live-compound-popover {
+    left: clamp(288px, 21vw, 310px);
+  }
+}
+
+/* Reserve a row for the graph guide above the database assistant. */
+.home-map-page .live-enzyme-stack {
+  --panel-bottom: 136px;
+}
+
 .home-map-page .home-search-result-list button {
   display: flex;
   width: 100%;

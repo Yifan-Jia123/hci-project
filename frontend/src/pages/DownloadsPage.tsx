@@ -12,11 +12,10 @@ import {
 import type { Entity } from '../types'
 import { enzymeAccession, getExternalRecordUrl, kindLabels } from '../lib/entities'
 import { organismLabel } from '../lib/chineseNames'
-import { createDownload, fetchDownloadFields, previewDownload } from '../api'
+import { createDownload, fetchDownloadFields } from '../api'
 import type {
   DownloadFieldCatalog,
   DownloadItem,
-  DownloadPreview,
   DownloadRequest,
   DownloadResult,
 } from '../api'
@@ -162,9 +161,6 @@ export function DownloadsPage({
     fileUrl?: string
     fileName?: string
   } | null>(null)
-  const [preview, setPreview] = useState<DownloadPreview | null>(null)
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const [previewStale, setPreviewStale] = useState(false)
   const [zipHelpOpen, setZipHelpOpen] = useState(false)
   const zipHelpRef = useRef<HTMLSpanElement | null>(null)
 
@@ -270,9 +266,6 @@ export function DownloadsPage({
     : (catalog?.groups ?? []).reduce((sum, group) => sum + group.fields.length, 0)
   const chosenFields = useMemo(() => new Set(activeFields), [activeFields])
 
-  /** The request for the current setup. `/download/preview` and
-   *  `/download/files` take the same body, so the page previews exactly what it
-   *  would write. */
   const buildPayload = (): DownloadRequest | null => {
     if (!format) return null
     const pathwayPayload = pathwayItems.map(toPathwayItem).filter(Boolean) as DownloadItem[]
@@ -286,74 +279,6 @@ export function DownloadsPage({
       ...(activeTab === 'pathways' ? { enzymeItems: enzymeItems.map(toEnzymeItem) } : {}),
     }
   }
-
-  /** Everything the export depends on, as one string. The queue arrays are rebuilt
-   *  on every render, so the effect below cannot depend on them directly — this is
-   *  the content signature that says whether the request actually changed. */
-  const requestKey = useMemo(
-    () =>
-      JSON.stringify([
-        activeTab,
-        format,
-        activeFields,
-        downloadedItems.map((item) => [
-          item.id,
-          item.kind,
-          item.pathway?.startId ?? null,
-          item.pathway?.endId ?? null,
-          (item.pathway?.enzymesByStep ?? []).map((step) => [
-            step.step,
-            step.enzymes.map((enzyme) => enzyme.enzymeId),
-          ]),
-        ]),
-      ]),
-    [activeTab, format, activeFields, downloadedItems],
-  )
-
-  useEffect(() => {
-    const payload = buildPayload()
-    if (!payload || payload.fields.length === 0 || payload.items.length === 0) {
-      // The download button is disabled for these same reasons; there is nothing
-      // to describe.
-      setPreview(null)
-      setPreviewError(null)
-      setPreviewStale(false)
-      return
-    }
-    let cancelled = false
-    // The column checkboxes fire in bursts, so hold off until the state settles.
-    // The previous preview stays on screen (marked stale) rather than blanking.
-    setPreviewStale(true)
-    const timer = window.setTimeout(() => {
-      previewDownload(payload)
-        .then((next) => {
-          if (cancelled) return
-          setPreview(next)
-          setPreviewError(null)
-          setPreviewStale(false)
-        })
-        .catch((error: Error) => {
-          if (cancelled) return
-          setPreview(null)
-          setPreviewError(error.message)
-          setPreviewStale(false)
-        })
-    }, 350)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-    // `requestKey` is the content signature of every input read above, which is
-    // what keeps this from re-running on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey])
-
-  /** FASTA adds the sequence to every record whatever was picked, so the file's
-   *  own list is not necessarily the pick. */
-  const headerDiffers =
-    preview !== null &&
-    (preview.columns.length !== activeFields.length ||
-      activeFields.some((key, index) => preview.columns[index] !== labelByKey.get(key)))
 
   const setPick = (next: string[] | ((current: string[]) => string[])) => {
     setResult(null)
@@ -452,7 +377,7 @@ export function DownloadsPage({
             </div>
           </div>
 
-          <div className="downloads-option-group">
+          <div className="downloads-option-group downloads-field-picker">
             <div className="downloads-option-label">
               {activeTab === 'pathways' ? t("Enzyme table fields") : t("Columns")}
               <span className="downloads-column-count">
@@ -522,69 +447,6 @@ export function DownloadsPage({
             )}
           </div>
 
-          <div className="downloads-option-group">
-            <div className="downloads-option-label">
-              {t("Export preview")} · {format?.toUpperCase()}
-              {previewStale && <Loader2 size={11} className="spin" />}
-            </div>
-            {previewError ? (
-              <p className="downloads-format-note is-error">
-                <AlertTriangle size={14} />
-                {t(previewError)}
-              </p>
-            ) : !preview ? (
-              items.length > 0 && activeFields.length === 0 ? (
-                <p className="downloads-format-note">
-                  {t('Pick at least one column to see what the file would hold.')}
-                </p>
-              ) : null
-            ) : (
-              <>
-                {/* A pathway archive holds several tables, so its count is the
-                    enzyme rows across all of them — "rows" would read as one
-                    table's length. */}
-                <p className="downloads-preview-summary">
-                  <strong>{preview.rowCount}</strong>
-                  {lang === 'zh' ? (activeTab === 'pathways' ? ' 条酶记录' : ' 行') : activeTab === 'pathways' ? ' enzyme rows in the archive' : ` row${preview.rowCount === 1 ? '' : 's'}`}
-                  <span>·</span>
-                  <strong>{preview.columns.length}</strong>{lang === 'zh' ? ' 列' : preview.columns.length === 1 ? ' column' : ' columns'}
-                </p>
-                <p className="downloads-preview-file">{preview.estimatedFileName}</p>
-                {/* The picker already shows the selection, so the column list is
-                    only worth the room when the file's header disagrees with it
-                    — which is what a format like FASTA does. */}
-                {preview.columns.length > 0 && (
-                  <details className="downloads-preview-columns" open={headerDiffers}>
-                    <summary>{t("Exported columns")}</summary>
-                    <div className="downloads-preview-chip-list">
-                      {preview.columns.map((column) => (
-                        <span key={column} className="downloads-preview-chip">
-                          {t(column)}
-                        </span>
-                      ))}
-                    </div>
-                  </details>
-                )}
-                {preview.unknownFields.length > 0 && (
-                  <p className="downloads-format-note is-error">
-                    <AlertTriangle size={14} />
-                    {t(
-                      preview.unknownFields.length === 1
-                        ? '{count} unrecognised column will be ignored.'
-                        : '{count} unrecognised columns will be ignored.',
-                      { count: preview.unknownFields.length },
-                    )}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Both the action and the report of its outcome stay docked to the
-              panel's bottom edge. The column list and the preview's own column
-              list scroll inside the panel, so without this the button can sit
-              below a scroll — two scrolls away from the page that exists to
-              press it. */}
           <div className="downloads-submit-dock">
             {result && (
               <p className={`downloads-export-status is-${result.kind}`}>

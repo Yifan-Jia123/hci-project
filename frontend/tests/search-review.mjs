@@ -50,6 +50,73 @@ async function newPage(t, width = 390) {
   return page
 }
 
+test('map controls clear the sidebar and expanded details fit the available space', async t => {
+  const page = await newPage(t, 1366)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  const controls = page.locator('.mapping-pill > button')
+  const menu = page.locator('.control-home-menu')
+  const legend = page.locator('.flow-legend')
+  const sidebar = await page.locator('.graph-filter-sidebar').boundingBox()
+  const before = await legend.boundingBox()
+  await controls.click()
+  await menu.waitFor()
+  const popup = await menu.boundingBox()
+  assert.ok(popup.x >= sidebar.x + sidebar.width && popup.y + popup.height <= 768)
+  assert.deepEqual(await legend.boundingBox(), before)
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'hidden' })
+
+  await page.locator('.graph-zoom-controls button').nth(1).click()
+  await page.locator('.home-map-node-dot').first().press('Enter')
+  await page.locator('.compound-smiles summary').click()
+  const card = page.locator('.live-compound-popover')
+  assert.ok(await card.evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))
+  assert.ok(await page.locator('.compound-smiles code').innerText())
+  await page.locator('.popover-close-button').click()
+
+  await page.locator('.home-map-path.multi').first().dispatchEvent('click')
+  await page.locator('.live-enzyme-stack .enzyme-card').first().waitFor()
+  const stack = await page.locator('.live-enzyme-stack').boundingBox()
+  for (const selector of ['.atlas-tools', '.database-assistant-trigger']) {
+    assert.ok(stack.y + stack.height < (await page.locator(selector).boundingBox()).y)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.home-sidebar-reopen').click()
+  await controls.click()
+  const inline = await menu.boundingBox()
+  assert.ok(inline.y + inline.height <= (await legend.boundingBox()).y)
+})
+
+test('queue selection leaves the title clear and export fields use two columns', async t => {
+  const page = await newPage(t, 1366)
+  const previews = []
+  page.on('request', request => {
+    if (request.url().endsWith('/download/preview')) previews.push(request.url())
+  })
+  await page.goto('/search?q=' + encodeURIComponent(query))
+  const card = page.locator('.search-table-card').first()
+  await card.locator('.search-table-card-check').click()
+  await card.locator('.search-table-card-check.checked').waitFor()
+  assert.equal(await card.evaluate(el => getComputedStyle(el, '::after').content), 'none')
+  await page.locator('.global-nav-downloads').click()
+  await page.locator('.downloads-field-item').first().waitFor()
+  assert.equal(await page.locator('.downloads-format-item').count(), 6)
+  for (const selector of ['.downloads-format-item', '.downloads-field-item']) {
+    const items = page.locator(selector)
+    const first = await items.first().boundingBox()
+    const second = await items.nth(1).boundingBox()
+    assert.ok(first.y === second.y && first.x + first.width <= second.x)
+  }
+  assert.equal(await page.locator('.downloads-preview-summary, .downloads-preview-columns').count(), 0)
+  await page.locator('.downloads-format-item').filter({ hasText: 'FASTA' }).click()
+  await page.locator('.downloads-column-quick button').last().click()
+  assert.ok(await page.locator('.download-submit-pill').isDisabled())
+  await page.locator('.downloads-format-item').filter({ hasText: 'CSV' }).click()
+  assert.ok(await page.locator('.download-submit-pill').isEnabled())
+  assert.deepEqual(previews, [])
+})
+
 async function composingEnter(page, input) {
   const url = page.url()
   const previous = await input.inputValue()

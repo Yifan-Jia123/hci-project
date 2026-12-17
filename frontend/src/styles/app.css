@@ -4482,11 +4482,6 @@ body:has(.home-map-page) {
   cursor: not-allowed;
 }
 
-.control-home-menu {
-  display: grid;
-  gap: 12px;
-}
-
 .control-group {
   display: grid;
   gap: 6px;
@@ -7034,10 +7029,6 @@ body:has(.home-map-page) {
   font-weight: 700;
 }
 
-/* 但 Graph controls 是个浅色浮层菜单,深色数值在那上面是对的 —— 上面那条要留着。
-   真正读不出来的是 DeepSolNet Score 那一格:它在深色侧栏里,却继承了同一条深色。
-   所以这条只能收窄到侧栏里的 .home-filter-subgroup,不能用 .graph-filter-sidebar 兜底
-   —— 菜单在 DOM 上也是侧栏的后代,用侧栏选择器会把它一起刷白(实测白底白字)。 */
 .home-map-page .graph-filter-sidebar .home-filter-subgroup .control-value {
   color: rgba(248, 251, 255, 0.92);
 }
@@ -7367,11 +7358,10 @@ body:has(.home-map-page) {
 }
 
 .home-map-page .live-compound-popover {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  padding: 18px 18px 16px;
-  max-height: min(640px, calc(100dvh - 230px));
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
+  padding: 16px;
 }
 
 .home-map-page .popover-heading,
@@ -7460,10 +7450,17 @@ body:has(.home-map-page) {
   line-height: 1.2;
 }
 
+/* Let the image yield space to long names and expanded SMILES before scrolling. */
+.home-map-page .live-compound-popover > :not(.compound-structure) {
+  flex-shrink: 0;
+}
+
 .home-map-page .compound-structure {
   width: min(100%, 230px);
-  aspect-ratio: 1;
-  margin: 16px auto 14px;
+  flex: 0 1 230px;
+  min-height: 100px;
+  grid-template-rows: minmax(0, 1fr);
+  margin: 12px auto;
   border: 0;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.38);
@@ -7513,21 +7510,25 @@ body:has(.home-map-page) {
   cursor: pointer;
 }
 
-.compound-smiles textarea {
+.compound-smiles code {
   display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 100px;
-  max-height: 240px;
-  margin: 10px 0;
-  padding: 10px;
+  user-select: text;
+  margin: 8px 0;
+  padding: 6px 8px;
   border: 1px solid #94a3b8;
   border-radius: 6px;
   background: #f8fafc;
   color: #0e1726;
-  font: 13px/1.6 ui-monospace, Consolas, monospace;
+  font: 13px/1.45 ui-monospace, Consolas, monospace;
   overflow-wrap: anywhere;
-  resize: vertical;
+}
+
+.compound-smiles > .atlas-term {
+  margin-right: 8px;
+}
+
+.home-map-page .compound-smiles .atlas-term [role=tooltip] {
+  inset: auto auto 26px 0;
 }
 
 .compound-smiles button {
@@ -7540,8 +7541,7 @@ body:has(.home-map-page) {
 }
 
 .compound-smiles [role="status"] {
-  display: block;
-  margin-top: 6px;
+  margin-left: 8px;
   color: #46536a;
 }
 
