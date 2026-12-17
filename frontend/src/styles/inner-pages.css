@@ -268,8 +268,7 @@
   grid-template-columns: 260px minmax(0, 1fr) 330px;
 }
 
-.app-shell:not(.home-shell) .search-sidebar,
-.app-shell:not(.home-shell) .downloads-sidebar {
+.app-shell:not(.home-shell) .search-sidebar {
   background: linear-gradient(180deg, rgba(62, 92, 116, 0.96), rgba(82, 119, 148, 0.94));
   border-color: rgba(8, 26, 58, 0.18);
   color: #f8fbff;
@@ -342,8 +341,7 @@
   color: var(--celestial-ink);
 }
 
-.app-shell:not(.home-shell) .search-result:nth-child(2n),
-.app-shell:not(.home-shell) .downloads-panel-group .download-row:nth-child(2n) {
+.app-shell:not(.home-shell) .search-result:nth-child(2n) {
   background: rgba(249, 252, 254, 0.92);
 }
 
@@ -381,10 +379,47 @@
   color: var(--celestial-ink);
 }
 
+.home-map-page.downloads-atlas-page {
+  --atlas-background-image: url("./downloads-bg.jpeg");
+  --celestial-ink: #f4f8ff;
+  --celestial-muted: #bccde4;
+  --celestial-line: rgba(173, 203, 245, 0.25);
+  --celestial-line-soft: rgba(173, 203, 245, 0.16);
+  --celestial-paper: rgba(8, 26, 58, 0.9);
+  --queue-surface: rgba(7, 20, 45, 0.64);
+  --queue-header: rgba(50, 82, 128, 0.48);
+  background-attachment: fixed;
+  /* Cover the viewport without upscaling the 2720x1530 bitmap past 1:1. */
+  background-size: auto, cover;
+  background-size: auto, min(max(100vw, calc(100vh * 16 / 9)), 2720px) auto;
+  color: var(--celestial-ink);
+  color-scheme: dark;
+  scrollbar-color: #627ba1 #0d2143;
+}
+
+.app-shell:not(.home-shell) .downloads-page .section-panel {
+  background: linear-gradient(125deg, rgba(19, 41, 77, 0.9), rgba(5, 16, 39, 0.88));
+  border-color: var(--celestial-line);
+  color: var(--celestial-ink);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 32px rgba(0, 5, 20, 0.32);
+}
+
 .app-shell:not(.home-shell) .downloads-shell {
-  grid-template-columns: 225px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 225px;
   gap: 18px;
   align-items: start;
+}
+
+/* DOM order keeps the export controls before the table for assistive tech and
+   keyboard flow; visual order puts the table on the left and the export setup
+   sidebar on the right. */
+.app-shell:not(.home-shell) .downloads-shell > .downloads-main {
+  order: 1;
+}
+
+.app-shell:not(.home-shell) .downloads-shell > .downloads-sidebar {
+  order: 2;
 }
 
 .app-shell:not(.home-shell) .downloads-main.section-panel {
@@ -394,27 +429,58 @@
 
 .app-shell:not(.home-shell) .downloads-tabbar {
   padding: 14px 14px 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: stretch;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab {
   min-height: 42px;
   border-radius: 6px 6px 0 0;
   border: 1px solid var(--celestial-line);
-  background: rgba(238, 246, 250, 0.82);
+  background: var(--queue-surface);
   color: var(--celestial-ink);
   font-size: 15px;
   font-weight: 800;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button span {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab span {
   color: var(--celestial-muted);
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button.active {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab.active span {
+  color: #394963;
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab.active {
   border-color: rgba(211, 190, 99, 0.6);
   background: var(--celestial-gold);
   color: var(--celestial-navy);
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--celestial-line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--celestial-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab:hover:not(:disabled) {
+  border-color: rgba(237, 227, 175, 0.74);
+  background: rgba(237, 227, 175, 0.16);
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .app-shell:not(.home-shell) .downloads-panel-group {
@@ -424,20 +490,16 @@
 
 .app-shell:not(.home-shell) .download-table-header {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 140px 116px;
+  grid-template-columns: minmax(0, 1fr) 116px;
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid var(--celestial-line);
   border-bottom: 0;
   border-radius: 6px 6px 0 0;
-  background: #e8f1f6;
+  background: var(--queue-header);
   color: var(--celestial-ink);
   font-size: 13px;
   font-weight: 800;
-}
-
-.app-shell:not(.home-shell) .download-table-header span:first-child {
-  grid-column: 1 / 3;
 }
 
 .app-shell:not(.home-shell) .download-row,
@@ -449,8 +511,12 @@
   padding: 8px 10px;
   border: 1px solid var(--celestial-line);
   border-radius: 0;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--queue-surface);
   box-shadow: none;
+}
+
+.app-shell:not(.home-shell) .downloads-panel-group .download-row:hover {
+  background: var(--queue-header);
 }
 
 .app-shell:not(.home-shell) .downloads-panel-group .download-row:last-child {
@@ -465,6 +531,113 @@
   background: var(--celestial-navy);
   border-color: var(--celestial-navy);
   color: #ffffff;
+}
+
+/* Enzyme queue table: the name opens the enzyme page, the accession opens
+   UniProt, the species fills the freed width, and one × removes the row. */
+.app-shell:not(.home-shell) .downloads-enzyme-header {
+  grid-template-columns: minmax(0, 1.8fr) minmax(112px, 0.75fr) minmax(0, 1.25fr) 60px;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-header span:last-child {
+  justify-self: end;
+}
+
+.app-shell:not(.home-shell) .download-row.download-row-enzyme,
+.app-shell:not(.home-shell) .downloads-panel-group .download-row.download-row-enzyme {
+  grid-template-columns: minmax(0, 1.8fr) minmax(112px, 0.75fr) minmax(0, 1.25fr) 60px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-name {
+  justify-self: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--celestial-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-name:hover {
+  color: #f3e9bc;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-name:focus-visible,
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot:focus-visible {
+  outline: 2px solid var(--celestial-gold);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-width: 0;
+  color: #d8e7ff;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot svg {
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot:hover {
+  color: var(--celestial-gold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot:hover svg {
+  opacity: 1;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-species {
+  min-width: 0;
+  color: var(--celestial-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.app-shell:not(.home-shell) .downloads-enzyme-missing {
+  color: rgba(188, 205, 228, 0.55);
+}
+
+.app-shell:not(.home-shell) .download-row-enzyme .icon-button {
+  justify-self: end;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--celestial-muted);
+}
+
+.app-shell:not(.home-shell) .download-row-enzyme .icon-button:hover {
+  border-color: rgba(237, 227, 175, 0.6);
+  background: rgba(237, 227, 175, 0.14);
+  color: var(--celestial-ink);
 }
 
 .app-shell:not(.home-shell) .queue-icon {
@@ -497,8 +670,8 @@
   margin-left: 0;
   padding: 5px 9px;
   border-radius: 999px;
-  background: rgba(237, 227, 175, 0.72);
-  color: #544913;
+  background: rgba(237, 227, 175, 0.16);
+  color: #fdf6dc;
   font-size: 13px;
   font-weight: 800;
 }
@@ -509,6 +682,13 @@
   background: var(--celestial-gold);
   color: var(--celestial-navy);
   font-weight: 800;
+}
+
+.app-shell:not(.home-shell) .download-submit-pill:disabled {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(146, 166, 202, 0.3);
+  color: rgba(244, 248, 255, 0.62);
+  opacity: 1;
 }
 
 .app-shell:not(.home-shell) .downloads-summary .summary-panel {
@@ -523,7 +703,7 @@
 .app-shell:not(.home-shell) .empty-home {
   border: 1px solid var(--celestial-line);
   border-radius: 0 0 6px 6px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--queue-surface, rgba(255, 255, 255, 0.8));
   color: var(--celestial-muted);
 }
 
@@ -543,6 +723,7 @@
 .app-shell:not(.home-shell) .detail-facts div,
 .app-shell:not(.home-shell) .detail-copy-list div,
 .app-shell:not(.home-shell) .reaction-meta-grid div,
+.app-shell:not(.home-shell) .reaction-compounds > div,
 .app-shell:not(.home-shell) .sequence-summary div {
   border-color: var(--celestial-line-soft);
 }
@@ -767,7 +948,7 @@
 
 @media (max-width: 1500px) {
   .app-shell:not(.home-shell) .downloads-shell {
-    grid-template-columns: 225px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 225px;
   }
 
   .app-shell:not(.home-shell) .search-shell {
@@ -853,6 +1034,39 @@
     border-radius: 6px;
   }
 
+  .app-shell:not(.home-shell) .download-row.download-row-enzyme,
+  .app-shell:not(.home-shell) .downloads-panel-group .download-row.download-row-enzyme {
+    grid-template-columns: minmax(0, 1fr) 34px;
+    grid-template-areas:
+      "name remove"
+      "uniprot remove"
+      "species remove";
+    gap: 4px 10px;
+    padding: 10px 12px;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme .downloads-enzyme-name {
+    grid-area: name;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme .downloads-enzyme-uniprot {
+    grid-area: uniprot;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme .downloads-enzyme-species {
+    grid-area: species;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme .icon-button {
+    grid-area: remove;
+    align-self: center;
+    width: 34px;
+  }
+
+  .app-shell:not(.home-shell) .download-row-enzyme + .download-row-enzyme {
+    margin-top: 8px;
+  }
+
   .app-shell:not(.home-shell) .download-row .icon-button {
     width: 34px;
   }
@@ -885,7 +1099,7 @@
   margin-top: 12px;
   border: 1px solid var(--celestial-line);
   border-radius: 12px;
-  background: rgba(250, 253, 255, 0.78);
+  background: var(--queue-surface);
   box-shadow: 0 10px 24px rgba(16, 43, 85, 0.08);
   overflow: hidden;
 }
@@ -901,7 +1115,7 @@
   gap: 6px 12px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--celestial-line-soft);
-  background: linear-gradient(180deg, rgba(237, 227, 175, 0.34), rgba(238, 246, 250, 0.55));
+  background: var(--queue-header);
 }
 
 .app-shell:not(.home-shell) .downloads-pw-group-head .queue-icon.pathway {
@@ -924,10 +1138,6 @@
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
-}
-
-.app-shell:not(.home-shell) .downloads-pw-group-head .queue-kind {
-  margin-right: 4px;
 }
 
 .app-shell:not(.home-shell) .downloads-pw-group-count {
@@ -958,7 +1168,7 @@
   padding: 7px 10px;
   border: 1px solid var(--celestial-line);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--celestial-paper);
 }
 
 .app-shell:not(.home-shell) .downloads-pw-route:hover {
@@ -991,9 +1201,9 @@
   align-items: center;
   max-width: 100%;
   padding: 3px 9px;
-  border: 1px solid rgba(16, 43, 85, 0.16);
+  border: 1px solid var(--celestial-line);
   border-radius: 999px;
-  background: #f7fbfe;
+  background: var(--queue-header);
   color: var(--celestial-ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1003,7 +1213,7 @@
 .app-shell:not(.home-shell) .downloads-pw-node::after {
   content: "\2192";
   margin: 0 8px;
-  color: rgba(96, 112, 134, 0.75);
+  color: var(--celestial-muted);
   font-weight: 700;
 }
 
@@ -1070,9 +1280,9 @@
   margin-left: 8px;
   padding: 1px 8px;
   border-radius: 999px;
-  background: rgba(237, 227, 175, 0.55);
+  background: var(--celestial-gold);
   border: 1px solid rgba(173, 150, 60, 0.55);
-  color: #6d5715;
+  color: var(--celestial-navy);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -1120,9 +1330,9 @@
   gap: 6px;
   max-width: 100%;
   padding: 2px 9px;
-  border: 1px solid rgba(16, 43, 85, 0.14);
+  border: 1px solid var(--celestial-line);
   border-radius: 999px;
-  background: #fbf4dd;
+  background: rgba(237, 227, 175, 0.12);
   color: var(--celestial-ink, #16233a);
   font-size: 13px;
   white-space: nowrap;
@@ -1146,61 +1356,34 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Download setup panel.
-
-   The sidebar now carries the real export controls (format radio, a 32-field
-   column picker, a preview of the file, the download button), so it is wider
-   than the 225px it needed when it only held six decorative buttons, and its
-   content no longer fits one screen. It is `position: sticky`, so it also
-   scrolls on its own while pinned, and the button is docked to its bottom edge
-   rather than left at the end of the content.
-   --------------------------------------------------------------------------- */
-
-/* Guarded by min-width on purpose. The 1180px breakpoint above collapses this
-   shell to a single column, and it sits earlier in the file at the same
-   specificity — an unconditional width here would win on source order and pin a
-   phone to two columns, leaving the main panel about 39px wide. */
-@media (min-width: 1181px) {
+/* Keep the format and download actions visible while the field groups scroll. */
+@media (min-width: 980px) {
   .app-shell:not(.home-shell) .downloads-shell {
-    grid-template-columns: 264px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(344px, 27vw, 400px);
   }
 
-  /* Only while the panel is sticky. Capped to the viewport it is pinned into,
-     because a panel that starts below the page heading and is allowed to grow
-     past 100vh would put its own last rows on screen only after a page scroll,
-     on top of the scroll the panel already needs for its content. Below the
-     breakpoint it is `position: static` and should just let the page scroll. */
   .app-shell:not(.home-shell) .downloads-sidebar {
-    max-height: calc(100vh - 40px);
+    position: sticky;
+    top: calc(var(--global-nav-h) + 20px);
+    max-height: calc(100dvh - var(--global-nav-h) - 40px);
+    grid-template-rows: auto auto minmax(130px, 1fr) auto;
     overflow-y: auto;
   }
 
-  /* The panel is the only scroll container here, so the dock pins to its bottom
-     edge rather than the viewport's, and returns to normal flow at the end of
-     the content — nothing can hide behind it permanently.
-     Guarded by the same min-width for the same reason: below it the sidebar
-     stops being a scroll container, and `bottom: 0` would resolve against the
-     page instead and float the button over the whole document. */
+  .app-shell:not(.home-shell) .downloads-field-picker {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
   .app-shell:not(.home-shell) .downloads-submit-dock {
     position: sticky;
     bottom: 0;
     z-index: 1;
     display: grid;
     gap: 8px;
-    /* Opaque from a third down, so content scrolling under the button fades out
-       instead of colliding with it; the tail matches the sidebar gradient's own
-       end colour (line 273) so the dock does not read as a separate bar.
-       Padding is measured, not chosen: the dock replaced a 2px/18px pair of
-       margins on the button, and anything taller than 8px/16px pushed the CSV
-       panel — whose content just fits its cap — into a pointless scrollbar. */
     padding: 8px 18px 16px;
-    background: linear-gradient(
-      180deg,
-      rgba(80, 116, 144, 0) 0%,
-      rgba(82, 119, 148, 0.94) 34%,
-      rgba(82, 119, 148, 0.94) 100%
-    );
+    background: #0b1c39;
+    box-shadow: 0 -1px var(--celestial-line-soft);
   }
 
   /* The dock owns the inset now, so the two things inside it give theirs up. */
@@ -1211,26 +1394,24 @@
 }
 
 .app-shell:not(.home-shell) .downloads-sidebar {
-  gap: 12px;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.app-shell:not(.home-shell) .downloads-export-note {
-  margin: 0;
-  padding: 0 18px;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 13.5px;
-  line-height: 1.5;
+.app-shell:not(.home-shell) .downloads-format-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
-/* Format radio. Each entry is two lines (key, then the human label), so the
-   shared `.downloads-format-item` box is re-laid out as a grid; the selected
-   one flips to the sidebar's gold so "which format is armed" is unmissable. */
+.app-shell:not(.home-shell) .downloads-format-item:only-child {
+  grid-column: 1 / -1;
+}
+
 .app-shell:not(.home-shell) .downloads-format-item {
   display: grid;
-  gap: 2px;
   align-content: center;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 34px;
+  padding: 5px 10px;
   text-align: left;
 }
 
@@ -1238,26 +1419,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 14px;
+  gap: 6px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.05em;
-}
-
-.app-shell:not(.home-shell) .downloads-format-item small {
-  color: rgba(255, 255, 255, 0.66);
-  font-size: 12.5px;
-  line-height: 1.35;
+  letter-spacing: 0.04em;
 }
 
 .app-shell:not(.home-shell) .downloads-format-item.is-selected {
   border-color: rgba(237, 227, 175, 0.95);
   background: rgba(237, 227, 175, 0.92);
   color: var(--celestial-navy, #16233a);
-}
-
-.app-shell:not(.home-shell) .downloads-format-item.is-selected small {
-  color: rgba(22, 35, 58, 0.74);
 }
 
 .app-shell:not(.home-shell) .downloads-format-note {
@@ -1279,109 +1450,16 @@
   margin-top: 2px;
 }
 
-.app-shell:not(.home-shell) .downloads-format-note.is-error {
+.app-shell:not(.home-shell) .downloads-format-note.is-error,
+.app-shell:not(.home-shell) .downloads-main .downloads-format-note {
   border-color: rgba(255, 168, 168, 0.45);
   background: rgba(120, 26, 26, 0.34);
   color: #ffe3e3;
 }
 
-/* The same note class doubles as the main panel's light-surface warning. */
 .app-shell:not(.home-shell) .downloads-main .downloads-format-note {
   padding: 9px 12px;
-  border-color: rgba(180, 60, 60, 0.34);
-  background: rgba(180, 60, 60, 0.09);
-  color: #8a2222;
   font-size: 14px;
-}
-
-/* "Will produce" — what `/download/preview` reports for the current setup. The
-   row count is the point of the block: it is what the database can actually
-   resolve, so it can be smaller than the queue. */
-.app-shell:not(.home-shell) .downloads-preview-summary {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 14px;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-summary strong {
-  color: #fdf6dc;
-  font-size: 17px;
-  font-weight: 800;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-summary span {
-  color: rgba(255, 255, 255, 0.4);
-}
-
-.app-shell:not(.home-shell) .downloads-preview-file {
-  margin: 0;
-  padding: 4px 8px;
-  border-radius: 5px;
-  background: rgba(8, 26, 58, 0.32);
-  color: rgba(255, 255, 255, 0.7);
-  font-family: Consolas, "Cascadia Mono", Menlo, monospace;
-  font-size: 12.5px;
-  word-break: break-all;
-}
-
-/* Collapsed unless the format rewrote the header, in which case opening it is
-   the only way to see what actually gets written. */
-.app-shell:not(.home-shell) .downloads-preview-columns {
-  overflow: hidden;
-  border: 1px solid rgba(146, 166, 202, 0.2);
-  border-radius: 6px;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-columns > summary {
-  display: flex;
-  /* Not `center`: the label wraps to two lines at this width, and centring the
-     caret against the whole block drops it into the middle of the text. */
-  align-items: flex-start;
-  gap: 6px;
-  padding: 7px 10px;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-columns > summary::-webkit-details-marker {
-  display: none;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-columns > summary::before {
-  content: "▸";
-  /* Optically centred on the first line now that the box aligns to its top. */
-  margin-top: 2px;
-  color: rgba(237, 227, 175, 0.8);
-  transition: transform 0.15s ease;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-columns[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.app-shell:not(.home-shell) .downloads-preview-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  max-height: 132px;
-  overflow-y: auto;
-  padding: 0 10px 9px;
-}
-
-.app-shell:not(.home-shell) .downloads-preview-chip {
-  padding: 2px 7px;
-  border: 1px solid rgba(146, 166, 202, 0.26);
-  border-radius: 999px;
-  background: rgba(146, 166, 202, 0.12);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .app-shell:not(.home-shell) .downloads-option-label {
@@ -1389,6 +1467,65 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.app-shell:not(.home-shell) .downloads-format-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.app-shell:not(.home-shell) .downloads-help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  text-transform: none;
+}
+
+.app-shell:not(.home-shell) .downloads-help-button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.app-shell:not(.home-shell) .downloads-help-button:hover,
+.app-shell:not(.home-shell) .downloads-help-button.is-open {
+  background: rgba(237, 227, 175, 0.16);
+  color: #fdf6dc;
+}
+
+.app-shell:not(.home-shell) .downloads-help-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  width: 232px;
+  padding: 10px 12px;
+  border: 1px solid rgba(237, 227, 175, 0.35);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #16283c, #0b1c39);
+  box-shadow: 0 18px 40px rgba(0, 5, 20, 0.5);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}
+
+.app-shell:not(.home-shell) .downloads-help-card strong {
+  color: #fdf6dc;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .app-shell:not(.home-shell) .downloads-column-count {
@@ -1425,19 +1562,12 @@
   background: rgba(237, 227, 175, 0.16);
 }
 
-/* 32 fields in 5 collapsible groups. The list is capped so the whole panel fits
-   a 1000px viewport without scrolling — the panel is sticky, so anything past
-   its own height pushes the download button below the fold.
-   `grid-auto-rows: max-content` is load-bearing. This is a grid with a definite
-   max-height and one column, so the default `auto` rows get stretched to share
-   the container height — every group collapsed to ~63px and its own
-   `overflow: hidden` then hid all but the first checkbox. */
 .app-shell:not(.home-shell) .downloads-columns-list {
   grid-auto-rows: max-content;
   align-content: start;
   gap: 6px;
-  max-height: 280px;
   overflow-y: auto;
+  scrollbar-width: thin;
   padding-right: 2px;
 }
 
@@ -1498,11 +1628,19 @@
 
 .app-shell:not(.home-shell) .downloads-field-items {
   display: grid;
-  gap: 1px;
-  padding: 2px 8px 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px 4px 6px;
+}
+
+@media (max-width: 360px) {
+  .app-shell:not(.home-shell) .downloads-field-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .app-shell:not(.home-shell) .downloads-field-item {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1618,6 +1756,7 @@
   overflow-x: clip;
 }
 
+html:has(.downloads-atlas-page),
 body:has(.downloads-atlas-page),
 #root:has(.downloads-atlas-page) {
   height: auto;
@@ -1647,41 +1786,9 @@ body:has(.downloads-atlas-page),
   gap: 14px;
 }
 
-/* The sidebar's panel header carries the one queue-wide action. Compact and
-   translucent so it reads as part of the header rather than a second primary
-   button next to the format list. */
-/* The header now holds a title and a button in a 264px panel, which wrapped
-   "Export setup" onto two lines. The title keeps its line; the button is the
-   one that gives way. */
+/* The header no longer holds the clear-queue button; keep the title on one line. */
 .app-shell:not(.home-shell) .downloads-page .downloads-sidebar .panel-header h2 {
   white-space: nowrap;
-}
-
-.app-shell:not(.home-shell) .downloads-clear-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: 0 0 auto;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.app-shell:not(.home-shell) .downloads-clear-button:hover:not(:disabled) {
-  border-color: rgba(237, 227, 175, 0.8);
-  background: rgba(237, 227, 175, 0.2);
-}
-
-.app-shell:not(.home-shell) .downloads-clear-button:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
 }
 
 .downloads-topnav-slot {
@@ -1703,20 +1810,6 @@ body:has(.downloads-atlas-page),
   background: rgba(237, 227, 175, 0.14);
   color: var(--graph-gold, #ede3af);
   cursor: default;
-}
-
-/* The export panel is sticky, and this page has a 58px bar pinned above it, so
-   both halves of the shared rule need adjusting — and only while the panel is
-   actually sticky, which is where the shared rule guards its own cap. */
-@media (min-width: 1181px) {
-  .app-shell:not(.home-shell) .downloads-atlas-page .downloads-sidebar {
-    /* `top: 18px` would slide the panel's own header under the bar. */
-    top: 76px;
-    /* The shared cap reserves 40px for a bar this page does not have the same
-       way: 76px down plus 960px of panel puts its docked download button 36px
-       below the fold, which is the one control that must not be there. */
-    max-height: calc(100vh - 96px);
-  }
 }
 
 @media (max-width: 1120px) {

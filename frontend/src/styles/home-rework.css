@@ -377,8 +377,18 @@
    窗口太矮时装不下。基础样式给的是 `overflow: visible` 和可压缩的网格行,
    结果是「Graph controls」那一行（它的 min-height 被重置成 0）被压扁、
    按钮溢出去盖住下一行。改成滚动,并且把行高钉住不让它压扁。 */
+.atlas-live-stage {
+  --filter-top: var(--graph-band-gap);
+  --filter-bottom: 16px;
+}
+
+.atlas-live-stage:has(.home-map-stats) {
+  --filter-bottom: 72px;
+}
+
 .home-map-page .graph-filter-sidebar {
   width: 244px;
+  grid-auto-rows: max-content;
   overflow: hidden auto;
   scrollbar-width: thin;
   /* 展开方向:visibility 立刻恢复可见(延迟 0),否则往回划的那 220ms 里整块不可见。 */
@@ -412,7 +422,7 @@
 .home-map-page .home-sidebar-reopen {
   position: absolute;
   left: 0;
-  top: calc((var(--graph-band-gap) + 100% - 72px) / 2);
+  top: calc((var(--filter-top) + 100% - var(--filter-bottom)) / 2);
   transform: translateY(-50%);
   z-index: 6;
   display: inline-flex;
@@ -474,11 +484,66 @@
   min-height: 40px;
 }
 
-.home-map-page .graph-filter-sidebar .control-home-menu {
-  position: static;
-  width: auto;
-  margin-top: 6px;
-  box-shadow: none;
+.graph-filter-sidebar .mapping-pill > button[aria-expanded="true"] {
+  background: rgba(237, 227, 175, 0.14);
+  color: var(--graph-gold);
+}
+
+.home-map-page .control-home-menu {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  margin: 0 10px;
+  border: 1px solid rgba(180, 212, 255, 0.3);
+  border-radius: 8px;
+  background: linear-gradient(125deg, #13294d, #081a3a);
+  color: #f8fbff;
+}
+
+.home-map-page .control-home-menu[hidden],
+.home-map-page .control-home-menu[popover]:not(:popover-open) {
+  display: none;
+}
+
+/* Keep the popover out of view until its trigger has been measured. */
+.home-map-page .control-home-menu[popover] {
+  position: fixed;
+  inset: auto;
+  left: var(--controls-left, -100vw);
+  top: var(--controls-top);
+  margin: 0;
+  width: 252px;
+  max-height: calc(100dvh - var(--global-nav-h) - var(--filter-top) - var(--filter-bottom));
+  overflow-y: auto;
+  box-shadow: 0 12px 32px #02091366;
+}
+
+.home-map-page .control-home-menu .control-group label {
+  color: inherit;
+  margin: 0;
+}
+
+.home-map-page .control-home-menu .control-slider {
+  accent-color: var(--graph-gold);
+  margin: 0;
+}
+
+.home-map-page .control-home-menu .control-value {
+  color: var(--graph-gold);
+}
+
+.home-map-page .control-home-menu .control-menu-actions button {
+  border: 1px solid rgba(237, 227, 175, 0.5);
+  border-radius: 6px;
+  color: var(--graph-gold);
+  background: rgba(237, 227, 175, 0.1);
+  padding: 8px;
+  font: 600 14px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.home-map-page .control-home-menu .control-menu-actions button:hover {
+  background: rgba(237, 227, 175, 0.2);
 }
 
 .home-map-page .home-live-map {
@@ -518,7 +583,44 @@
 }
 
 .home-map-page .graph-filter-sidebar > .graph-zoom-controls {
-  margin-top: 14px;
+  margin-block: 8px;
+}
+
+@media (max-height: 760px) {
+  .home-map-page .graph-filter-sidebar .home-filter-group {
+    margin-block: 2px;
+    padding-bottom: 5px;
+    gap: 4px;
+  }
+}
+
+.flow-legend {
+  margin: 6px 10px 0;
+  border-top: 1px solid #98b5d44d;
+  padding: 8px 0 0;
+  color: #e0edff;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.flow-legend b {
+  display: inline-block;
+  width: 38px;
+  font: bold 16px system-ui;
+  color: #ffe4a7;
+}
+.home-map-page .home-edge-label.is-visible,
+.home-map-page .home-map-edge-group:hover .home-edge-label {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.flow-badge, .flow-candidate {
+  font: 600 12px/1.4 system-ui;
+  color: #884414;
+}
+.flow-badge {
+  background: #ffefcf;
+  border-radius: 4px;
+  padding: 0 5px;
 }
 
 .home-filter-head {
@@ -560,10 +662,7 @@
 .home-map-page .home-sidebar-collapse {
   position: absolute;
   left: 262px;
-  /* 竖直居中于侧栏。把手是侧栏的兄弟节点，`100%` 算的是**父容器**高度而不是侧栏高度,
-     所以不能直接写 50% —— 得用侧栏自己的两条边(上边 var(--graph-band-gap)、
-     下边 100% - 72px,与 .graph-filter-sidebar 的 top/bottom 同源)取中点。 */
-  top: calc((var(--graph-band-gap) + 100% - 72px) / 2);
+  top: calc((var(--filter-top) + 100% - var(--filter-bottom)) / 2);
   transform: translateY(-50%);
   z-index: 6;
   display: inline-flex;
@@ -1102,8 +1201,8 @@
   margin-right: 6px;
   vertical-align: middle;
   border-radius: 50%;
-  background: #2f9e68;
-  box-shadow: 0 0 0 3px rgba(47, 158, 104, 0.18);
+  background: #a68a49;
+  box-shadow: 0 0 0 3px rgba(166, 138, 73, 0.2);
 }
 
 /* 四个 scope 分支都只渲染 **3 个 span**(查看 graphExperience.tsx:2971/2977/2983/2994),
@@ -1122,15 +1221,15 @@
 }
 
 /* ---------------------------------------------------------------------------
-   BLAST scope on the map. The shared home-map scope pill is reused; a teal
-   rail + label set the run apart from a keyword enzyme scope.
+   BLAST scope on the map. The shared home-map scope pill is reused; a gold
+   rail + label keep the run on the site's navy/gold theme.
 --------------------------------------------------------------------------- */
 .home-map-page .home-scope-feedback.blast-scope-feedback {
-  border-color: rgba(114, 224, 196, 0.55);
+  border-color: rgba(237, 227, 175, 0.55);
 }
 
 .home-map-page .home-scope-feedback.blast-scope-feedback .scope-query {
-  color: #9beacf;
+  color: var(--graph-gold, #f0e5b2);
 }
 
 .home-scope-feedback.blast-scope-feedback .scope-query::before {
@@ -1141,11 +1240,12 @@
   display: inline-block;
   vertical-align: 0;
   border-radius: 50%;
-  background: #3ecf9f;
-  box-shadow: 0 0 0 3px rgba(62, 207, 159, 0.2);
+  background: var(--graph-gold, #f0e5b2);
+  box-shadow: 0 0 0 3px rgba(237, 227, 175, 0.2);
 }
 
-/* E-value chip on a hit enzyme card in the map's side stack. */
+/* E-value chip on a hit enzyme card in the map's side stack. Filled gold on
+   navy keeps it distinct from the outlined gold score chip beside it. */
 .home-map-page .enzyme-card .enzyme-card-blast-chip {
   display: inline-flex;
   align-items: center;
@@ -1153,10 +1253,10 @@
   margin: 0 0 6px;
   /* 1px 6px, 不是 1px 8px —— 见下面 score chip 的注释, 两个 chip 同款必须同 padding。 */
   padding: 1px 6px;
-  border: 1px solid rgba(114, 224, 196, 0.45);
+  border: 1px solid rgba(237, 227, 175, 0.7);
   border-radius: 999px;
-  background: rgba(114, 224, 196, 0.14);
-  color: #9beacf;
+  background: rgba(237, 227, 175, 0.92);
+  color: #081a3a;
   font: 600 12px/1.6 Inter, ui-sans-serif, system-ui, sans-serif;
   letter-spacing: 0;
   white-space: nowrap;
@@ -1236,10 +1336,10 @@
 
 .home-map-page .home-map-node.selected .home-map-node-dot:not(.selected-ring),
 .home-map-page .home-map-node.dragging .home-map-node-dot:active:not(.selected-ring) {
-  fill: #ffdfbc;
-  stroke: #b87845;
+  fill: url(#home-star) #fff8dc;
+  stroke: #ffb747;
   stroke-width: 0.2;
-  filter: none;
+  filter: drop-shadow(0 0 0.55px #ffc357);
   transition: none;
 }
 /* A background line that is individually selected still reads as "active" (and
@@ -1253,7 +1353,8 @@
 .home-map-page .home-map-path.active,
 .home-map-page .live-expanded-edge.selected,
 .home-map-page .live-expanded-edge.scope-background.selected {
-  stroke: #e88b3a;
+  stroke: #ffcd69;
+  stroke-width: 1.5;
   opacity: 1;
 }
 .home-map-page g:not(:hover) > .expanded-edge-label:not(.is-visible) {
@@ -1882,10 +1983,10 @@
   align-items: center;
   justify-content: center;
   gap: 8px 10px;
-  max-width: min(760px, calc(100vw - 400px));
+  width: min(760px, calc(100% - 32px));
   padding: 7px 12px;
   border: 1px solid rgba(237, 227, 175, 0.6);
-  border-radius: 999px;
+  border-radius: 16px;
   background: linear-gradient(180deg, rgba(16, 35, 62, 0.98), rgba(9, 24, 47, 0.98));
   box-shadow: 0 18px 44px rgba(8, 26, 58, 0.38);
   color: var(--ink, #ecf6ff);
@@ -1897,6 +1998,38 @@
 
 .home-map-page .pw-trace-bar button {
   pointer-events: auto;
+}
+
+.home-map-page .pw-trace-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  max-height: 14vh;
+  overflow: auto;
+  pointer-events: auto;
+  color: #fff1bc;
+  font-size: 13px;
+}
+.pw-trace-options button {
+  border: 1px solid #89e7cf;
+  background: #14434c;
+  color: #d7fff5;
+  padding: 6px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pw-trace-options button:is(:hover, :focus-visible) {
+  background: #23695e;
+}
+@media (min-width: 761px) {
+  .home-map-page .graph-filter-sidebar:not(.is-collapsed) ~ .pw-trace-bar {
+    left: calc(50% + 132px);
+    width: min(760px, calc(100% - 300px));
+  }
 }
 
 .home-map-page .pw-trace-strong {
@@ -1916,6 +2049,9 @@
 }
 
 .home-map-page .pw-trace-current {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 2px 9px;
   border: 1px solid rgba(237, 227, 175, 0.4);
   border-radius: 999px;
@@ -1988,85 +2124,82 @@
   vector-effect: non-scaling-stroke;
 }
 
-.home-map-page circle.trace-goal-ring {
-  stroke: rgba(129, 216, 200, 0.95);
-  stroke-width: 0.7;
-  animation: home-trace-pulse 1.2s ease-in-out infinite;
-}
-
-.home-map-page circle.trace-current-ring {
+.home-map-page .home-map-node.trace-current circle.trace-current-ring {
+  fill: none;
   stroke: #fff7d8;
-  stroke-width: 0.85;
+  stroke-width: 2;
 }
 
-.home-map-page circle.trace-candidate-ring {
-  stroke: rgba(240, 229, 178, 0.95);
-  stroke-width: 0.55;
-  stroke-dasharray: 1.7 1.35;
-  animation: home-trace-pulse 1.2s ease-in-out infinite;
+.home-map-page .home-map-node.trace-reachable :is(.trace-goal-ring, .trace-candidate-ring) {
+  stroke: #89ffe2;
+  stroke-width: 2.5;
+}
+.home-map-page .home-map-node.trace-reachable .home-map-node-dot {
+  cursor: pointer;
+}
+.home-map-page .home-map-node.trace-reachable .home-map-node-name {
+  fill: #adffeb;
 }
 
-@keyframes home-trace-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
+/* Trace focus: keep the traced path crisp and let every other line sink into
+   the starfield with a soft blur. */
+.home-map-camera.is-tracing .map-base .home-map-edge-group.trace-muted {
+  opacity: 0.16;
+  filter: blur(0.5px) saturate(0.5);
+  pointer-events: none;
+}
+
+.home-map-camera.is-tracing .map-base .home-map-edge-group.trace-path {
+  opacity: 1;
+  filter: drop-shadow(0 0 0.4px rgba(255, 218, 135, 0.7));
+}
+
+.home-map-camera.is-tracing .map-base .home-map-node.trace-muted {
+  opacity: 0.38;
+}
+
+.home-map-camera.is-tracing .map-base .home-map-node.trace-muted .home-map-node-dot {
+  animation: none;
+}
+
+.home-map-camera.is-tracing .map-base .home-map-node.trace-muted .home-map-node-name {
+  opacity: 0;
 }
 
 /* ==========================================================================
    Pathway detail sub-view (single-route map view) + per-step enzyme picker.
    ========================================================================== */
 
-/* “详情” at the far right of each pathway result row — navy/gold round button
-   matching the queue toggle's visual language (a flex third child). */
-.home-map-page .pathway-detail-button {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 8px 0 7px;
-  border: 1px solid rgba(8, 26, 58, 0.28);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  color: rgba(8, 26, 58, 0.78);
-  font: 600 13px/1 Inter, ui-sans-serif, system-ui, sans-serif;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.home-map-page .pathway-detail-button:hover {
-  border-color: rgba(8, 26, 58, 0.6);
-  background: #ffffff;
-  color: #0e1726;
-}
-
-/* Detail bar: owns the top-centre capsule slot (composer / launcher / trace bar
-   are all hidden while the in-map detail sub-view is open, so this never
-   overlaps a floating panel). */
+/* Detail card: floats at the upper right while the route itself is fitted below
+   and left of it, so the card never covers the chain nodes. */
 .home-map-page .pw-detail-bar {
   position: absolute;
-  top: calc(var(--graph-band-bottom) + 8px);
-  left: 50%;
+  top: calc(var(--graph-band-bottom) + 16px);
+  right: 24px;
+  left: auto;
   z-index: 9;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "back download"
+    "summary summary";
   align-items: center;
-  gap: 8px;
-  height: 38px;
-  max-width: min(720px, calc(100vw - 320px));
-  padding: 0 8px 0 5px;
+  gap: 10px 8px;
+  width: min(320px, calc(100vw - 340px));
+  max-width: none;
+  height: auto;
+  padding: 12px 14px 14px;
   border: 1px solid rgba(237, 227, 175, 0.6);
-  border-radius: 999px;
+  border-radius: 14px;
   background: linear-gradient(180deg, rgba(16, 35, 62, 0.98), rgba(9, 24, 47, 0.98));
   box-shadow: 0 14px 34px rgba(8, 26, 58, 0.36);
   color: var(--ink, #ecf6ff);
-  transform: translateX(-50%);
+  transform: none;
 }
 
 .home-map-page .pw-detail-back {
+  grid-area: back;
+  justify-self: start;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -2088,33 +2221,38 @@
 }
 
 .home-map-page .pw-detail-summary {
-  flex: 1 1 auto;
+  grid-area: summary;
   min-width: 0;
+  width: 100%;
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(237, 227, 175, 0.18);
 }
 
 .home-map-page .pw-detail-summary strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: block;
   color: #ffffff;
-  font: 700 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 700 14px/1.4 Inter, ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: anywhere;
 }
 
 .home-map-page .pw-detail-summary-arrow {
   color: var(--graph-gold, #f0e5b2);
 }
 
-.home-map-page .pw-detail-summary span:last-child {
-  flex: 0 0 auto;
+.home-map-page .pw-detail-meta {
   color: rgba(236, 246, 255, 0.72);
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .home-map-page .pw-detail-download {
+  grid-area: download;
+  justify-self: end;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -2139,18 +2277,63 @@
   cursor: default;
 }
 
+@media (max-width: 1120px) and (min-width: 961px) {
+  .home-map-page .pathway-result-card {
+    width: min(360px, calc(100vw - 340px));
+  }
+}
+
+@media (max-width: 960px) and (min-width: 761px) {
+  .home-map-page .pathway-result-card.map-draggable-panel {
+    top: auto;
+    left: 276px;
+    right: 12px;
+    bottom: 84px;
+    width: auto;
+    max-height: min(36vh, 280px);
+  }
+}
+
+@media (max-width: 760px) {
+  .home-map-page .pw-detail-bar {
+    top: calc(var(--graph-band-bottom) + 8px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    padding: 10px 12px 12px;
+  }
+
+  .home-map-page .pathway-result-card.map-draggable-panel {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 96px;
+    width: auto;
+    max-height: min(40vh, 300px);
+  }
+}
+
 /* Per-step enzyme picker: NON-blocking right slide-in drawer (navy header + gold
  * CTA). There is deliberately no full-viewport layer/backdrop and no backdrop
  * click-to-close: the detail map stays fully operable behind the panel and map
  * interaction never closes it (only its own 关闭 button / 加入下载表 do). The body
  * shows ONE current step at a time under a step-bar of chips. */
+/* Share the drawer width with the assistant, which is mounted on body. */
+body:has(.home-map-page:not(.map-hidden) .pw-enzyme-drawer) {
+  --open-graph-drawer: min(400px, 92vw);
+}
+
+body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
+  --open-graph-drawer: min(460px, 94vw);
+}
+
 .pw-enzyme-drawer {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
   z-index: 1150;
-  width: min(400px, 92vw);
+  width: var(--open-graph-drawer);
   display: flex;
   flex-direction: column;
   background: #f6f9fd;
@@ -2456,6 +2639,7 @@
 
 .pw-drawer-candidate-sub {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-top: 1px;
@@ -2474,14 +2658,14 @@
 }
 
 .pw-drawer-candidate-src {
-  flex: 0 0 auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 999px;
   background: rgba(8, 26, 58, 0.08);
   color: rgba(8, 26, 58, 0.66);
   letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .pw-drawer-footer {
@@ -2503,6 +2687,7 @@
 
 .pw-drawer-add {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 7px;
   height: 34px;
@@ -2525,8 +2710,17 @@
    复用 `.pw-enzyme-drawer` 的整套骨架与 `.pw-drawer-candidate*` 行样式（同一个视觉
    语言），这里只补它多出来的三件东西：筛选栏、条数说明、「Show more」。
    --------------------------------------------------------------------------- */
-.merged-enzyme-drawer {
-  width: min(460px, 94vw);
+@media (max-width: 460px) {
+  .pw-drawer-footer {
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .pw-drawer-add {
+    justify-content: center;
+    width: 100%;
+  }
 }
 
 /* 筛选栏：钉在头部与列表之间。3,595 条的列表靠滚动看，筛选框必须始终可达。 */
@@ -2711,10 +2905,28 @@
   outline-offset: 0.35px;
 }
 .home-map-page .live-enzyme-stack, .home-map-page .live-compound-popover {
+  --panel-bottom: var(--filter-bottom);
+  --panel-top: clamp(var(--filter-top), var(--drag-top, var(--filter-top)), 100% - var(--panel-bottom) - 200px);
+  top: var(--panel-top);
+  bottom: auto;
+  max-height: calc(100% - var(--panel-top) - var(--panel-bottom));
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   resize: horizontal;
   min-width: min(290px, 85vw);
   max-width: min(600px, 94vw);
 }
+@media (min-width: 761px) {
+  .home-map-page .live-compound-popover {
+    left: clamp(288px, 21vw, 310px);
+  }
+}
+
+/* Reserve a row for the graph guide above the database assistant. */
+.home-map-page .live-enzyme-stack {
+  --panel-bottom: 136px;
+}
+
 .home-map-page .home-search-result-list button {
   display: flex;
   width: 100%;

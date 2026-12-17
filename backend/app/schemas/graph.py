@@ -33,6 +33,7 @@ class EdgeGroupItem(CamelModel):
     """
 
     edge_id: str
+    direction: str
     enzyme_id: str
     label: Optional[str] = None
     organism_name: Optional[str] = None

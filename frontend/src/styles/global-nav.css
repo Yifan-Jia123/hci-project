@@ -54,19 +54,19 @@
 }
 
 .global-nav-logo {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  background: rgba(237, 227, 175, 0.16);
-  border: 1px solid rgba(237, 227, 175, 0.32);
-  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
 }
 
 .global-nav-logo img {
-  width: 22px;
-  height: 22px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
 }
 
@@ -208,43 +208,6 @@
   background: rgba(255, 255, 255, 0.16);
 }
 
-/* --------------------------------------------------------------------------
-   下载表格：右侧实心按钮
-   --------------------------------------------------------------------------
-   它是全站唯一的导出入口，任一页面都要够得着。和左侧两个「只是看看」的导航
-   项不是一个量级的动作，所以用米黄实心从深蓝底上跳出来，队列数用深色徽章。
-   -------------------------------------------------------------------------- */
-
-.global-nav-downloads {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  margin: 0 4px;
-  padding: 0 13px;
-  border: 1px solid rgba(237, 227, 175, 0.75);
-  border-radius: 8px;
-  background: #ede3af;
-  color: #14203a;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: none;
-  transition: background 0.15s ease, box-shadow 0.15s ease;
-}
-
-.global-nav-downloads:hover {
-  background: #f6efc9;
-  box-shadow: none;
-}
-
-.global-nav-downloads.is-active {
-  background: #fffbe8;
-  box-shadow: inset 0 0 0 2px rgba(20, 32, 58, 0.28);
-}
-
 .global-nav-downloads-badge {
   min-width: 18px;
   height: 18px;
@@ -252,8 +215,8 @@
   display: grid;
   place-items: center;
   border-radius: 999px;
-  background: #14203a;
-  color: #ede3af;
+  background: #ede3af;
+  color: #14203a;
   font-size: 13px;
   font-weight: 800;
 }
@@ -396,7 +359,7 @@
     display: none;
   }
 
-  .global-nav-tab span {
+  .global-nav-tab span:not(.global-nav-downloads-badge) {
     display: none;
   }
 

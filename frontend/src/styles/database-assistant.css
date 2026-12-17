@@ -1,6 +1,6 @@
 .database-assistant {
   position: fixed;
-  right: 20px;
+  right: calc(20px + var(--open-graph-drawer, 0px));
   bottom: 20px;
   z-index: 70;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
@@ -22,11 +22,10 @@
 }
 
 .database-assistant-panel {
-  width: min(390px, calc(100vw - 32px));
+  width: min(390px, calc(100vw - var(--open-graph-drawer, 0px) - 40px));
   height: min(590px, calc(100vh - 96px));
   display: flex;
   flex-direction: column;
-  margin-bottom: 12px;
   overflow: hidden;
   border: 1px solid #c7d5e0;
   border-radius: 16px;
@@ -206,6 +205,13 @@
   border-radius: 9px;
   background: #0b2148;
   color: #fff;
+}
+
+/* Leave room for the filter sidebar on the other side of the map. */
+@media (max-width: 920px) {
+  body:has(.home-map-page:not(.map-hidden) .pw-enzyme-drawer) .database-assistant {
+    display: none;
+  }
 }
 
 @media (max-width: 760px) {

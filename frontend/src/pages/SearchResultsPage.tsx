@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isString, isStringArray, useCachedState } from '../lib/browserCache'
-import { ArrowUpRight, Check, Download, Loader2, Search, X } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Download, ListPlus, Loader2, Search, X } from 'lucide-react'
 import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
-import type { BlastHit, BlastSession, TableEnzymeRow } from '../api'
+import type { BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
 import { sourceLabel, sourceOptions } from '../lib/sourceLabels'
 import type { Entity } from '../types'
 import { useLang, useT } from '../lib/i18n'
@@ -21,9 +21,9 @@ import { organismLabel, organismMatches } from '../lib/chineseNames'
 
 const HOME_SEARCH_PLACEHOLDER = 'Search limonene, germacrene D synthase, EC 4.2.3.75, Q9ZSY2…'
 
-/** How many result cards are painted at once. 2000 cards ≈ 80k DOM nodes if painted
- *  synchronously — the "Show more" button below the grid walks up in these steps. */
-const RESULT_PAGE = 100
+const ORGANISM_BATCH = 100
+const PAGE_CACHE_TTL = 5 * 60 * 1000
+const MAX_CACHED_PAGES = 5
 
 /** Keyword search debounce. A common term costs ~10s server-side, so a chip click
  *  must not fire per chip — consecutive clicks collapse into one query. */
@@ -229,21 +229,73 @@ function cardFallbackRow(hit: BlastHit): TableEnzymeRow {
   }
 }
 
-/** Batch control under the result grid. `limit` can now be 2000, and each card is
- *  ~35–50 DOM nodes, so painting the whole page synchronously would be ~80k nodes. */
-function ShowMore({ shown, visible, onMore }: { shown: number; visible: number; onMore: () => void }) {
-  const { lang } = useLang()
-  const next = Math.min(RESULT_PAGE, shown - visible)
-  if (visible >= shown) return null
+function pageNumbers(page: number, last: number) {
+  const middle = Math.max(2, Math.min(page, last - 1))
+  const numbers = new Set([1, middle - 1, middle, middle + 1, last])
+  const result: (number | string)[] = []
+  let previous = 0
+  for (const n of numbers) {
+    if (n > last || n <= previous) continue
+    if (n - previous === 2) result.push(previous + 1)
+    else if (n - previous > 2) result.push('gap-' + n)
+    result.push(n)
+    previous = n
+  }
+  return result
+}
+
+function ResultPagination({ page, pageSize, total, busy, onPage, onSize }: {
+  page: number
+  pageSize: number
+  total: number
+  busy: boolean
+  onPage: (page: number) => void
+  onSize: (size: number) => void
+}) {
+  const t = useT()
+  const zh = useLang().lang === 'zh'
+  const last = Math.max(1, Math.ceil(total / pageSize))
+  const start = total ? (page - 1) * pageSize + 1 : 0
+  const end = Math.min(total, page * pageSize)
   return (
-    <div className="search-table-more-row">
-      <span>
-        {lang === 'zh' ? `已显示 ${visible} / ${shown} 条` : `Showing ${visible} of ${shown}`}
-      </span>
-      <button type="button" onClick={onMore}>
-        {lang === 'zh' ? `再显示 ${next} 条` : `Show ${next} more`}
-      </button>
-    </div>
+    <nav className="search-pagination" aria-label={t('Result pages')} aria-busy={busy}>
+      <div className="search-page-info">
+        <span aria-live="polite">{start}–{end} / {total}</span>
+        <label>
+          {zh ? '每页' : 'Per page'}
+          <input
+            key={pageSize}
+            aria-label={t('Rows per page')}
+            type="number" min={1} max={500} step={1} inputMode="numeric"
+            defaultValue={pageSize} disabled={busy}
+            onFocus={event => event.currentTarget.select()}
+            onKeyDown={event => {
+              if (event.key === 'Escape') event.currentTarget.value = String(pageSize)
+              if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur()
+            }}
+            onBlur={event => {
+              const field = event.currentTarget
+              if (field.value && field.validity.valid) onSize(field.valueAsNumber)
+              else field.value = String(pageSize)
+            }}
+          />
+          {zh && '条'}
+        </label>
+      </div>
+      <div className="search-page-numbers">
+        <button type="button" disabled={busy || page <= 1} onClick={() => onPage(page - 1)} aria-label={t('Previous page')}>
+          <ChevronLeft size={16} />
+        </button>
+        {pageNumbers(page, last).map(n => typeof n === 'string'
+          ? <span key={n} aria-hidden="true">…</span>
+          : <button type="button" key={n} disabled={busy || !total} aria-label={t('Page {page}', { page: n })}
+              aria-current={page === n ? 'page' : undefined} onClick={() => onPage(n)}>{n}</button>
+        )}
+        <button type="button" disabled={busy || page >= last} onClick={() => onPage(page + 1)} aria-label={t('Next page')}>
+          <ChevronRight size={16} />
+        </button>
+      </div>
+    </nav>
   )
 }
 
@@ -290,7 +342,7 @@ export function SearchResultsPage({
   const t = useT()
   const { lang } = useLang()
   const [draft, setDraft] = useState(query)
-  const [payload, setPayload] = useState<{ items: TableEnzymeRow[]; total: number } | null>(null)
+  const [payload, setPayload] = useState<TableEnzymePayload | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [runNonce, setRunNonce] = useState(0)
@@ -309,11 +361,14 @@ export function SearchResultsPage({
   const [organismPoolScopeKey, setOrganismPoolScopeKey] = useState('')
   const [organismsOpen, setOrganismsOpen] = useState(false)
   const [organismError, setOrganismError] = useState(false)
-  const [organismLimit, setOrganismLimit] = useState(RESULT_PAGE)
+  const [organismLimit, setOrganismLimit] = useState(ORGANISM_BATCH)
   const [ecText, setEcText] = useCachedState('table.ec', '', isString)
   /** `ecText` after its own (longer) debounce — only this drives the fetch. */
   const [ecCommitted, setEcCommitted] = useState(ecText)
-  const [visibleCount, setVisibleCount] = useState(RESULT_PAGE)
+  const [pageSize, setPageSize] = useCachedState('table.pageSize', 100, (value): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 500)
+  const [page, setPage] = useState(1)
+  const resultsRef = useRef<HTMLDivElement>(null)
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null)
 
   const blastMode = Boolean(blastSession)
@@ -387,6 +442,21 @@ export function SearchResultsPage({
     [query, searchSet, selectedSources, ecRequestPrefixes],
   )
 
+  const resultScope = JSON.stringify([organismScopeKey, organismFilterKey, blastSession?.id, runNonce, pageSize,
+    blastMode ? ecText : null])
+  const [pageScope, setPageScope] = useState(resultScope)
+  if (pageScope !== resultScope) {
+    setPageScope(resultScope)
+    setPage(1)
+  }
+  const pages = useMemo(() => new Map<number, { data: TableEnzymePayload; expires: number }>(), [resultScope])
+  const offset = (page - 1) * pageSize
+
+  useEffect(() => {
+    resultsRef.current?.scrollTo(0, 0)
+    setSelectedResultKey(null)
+  }, [page, resultScope])
+
   // Keyword table search — suspended while a BLAST session is being shown.
   //
   // The three toolbar filters are sent to the **server** rather than applied here.
@@ -408,13 +478,23 @@ export function SearchResultsPage({
       setError(null)
       return
     }
+    const cached = pages.get(page)
+    if (cached && cached.expires > Date.now()) {
+      pages.delete(page)
+      pages.set(page, cached)
+      setPayload(cached.data)
+      setLoading(false)
+      setError(null)
+      return
+    }
+    const initialSearch = pages.size === 0
     let cancelled = false
     const controller = new AbortController()
     setLoading(true)
     setError(null)
     const timer = window.setTimeout(() => {
       searchTableEnzymes({
-        q,
+        q, limit: pageSize, offset,
         sourceTypes: searchSet,
         filterSourceTypes: selectedSources,
         filterOrganismNames: selectedOrganisms.map(toRequestOrganism),
@@ -423,8 +503,14 @@ export function SearchResultsPage({
       })
         .then((result) => {
           if (cancelled) return
+          if (page > 1 && offset >= result.total) {
+            pages.clear()
+            setPage(1)
+            return
+          }
+          pages.set(page, { data: result, expires: Date.now() + PAGE_CACHE_TTL })
+          if (pages.size > MAX_CACHED_PAGES) pages.delete(pages.keys().next().value!)
           setPayload(result)
-          setVisibleCount(RESULT_PAGE)
           // Freeze the option list from a response that had no organism filter.
           if (selectedOrganisms.length === 0 && result.items.length === result.total) {
             setOrganismPool(countOrganisms(result.items))
@@ -433,13 +519,13 @@ export function SearchResultsPage({
         })
         .catch((err) => {
           if (cancelled) return
-          setError(err instanceof Error ? err.message : 'Table search failed')
+          setError(err instanceof Error ? err.message : t('Table search failed'))
           setPayload(null)
         })
         .finally(() => {
           if (!cancelled) setLoading(false)
         })
-    }, SEARCH_DEBOUNCE_MS)
+    }, initialSearch ? SEARCH_DEBOUNCE_MS : 0)
     return () => {
       cancelled = true
       controller.abort()
@@ -451,7 +537,7 @@ export function SearchResultsPage({
     // `*FilterKey` 是三个筛选的**序列化**形式，不是数组本身：数组每次 toggle 都是
     // 新身份，直接用会无谓重查。body 里读的是当次的 `selectedSources` /
     // `selectedOrganisms` / `ecRequestPrefixes`，与这三个 key 一一对应。
-  }, [query, runNonce, blastSession, searchSet, sourceFilterKey, organismFilterKey, ecFilterKey, organismScopeKey])
+  }, [query, runNonce, blastSession, searchSet, sourceFilterKey, organismFilterKey, ecFilterKey, organismScopeKey, pages, page, pageSize, offset])
 
   // Reuse complete, unfiltered pages. For a restored filter or truncated page
   // request counts only when the dropdown is open, once per query/source/EC.
@@ -475,7 +561,7 @@ export function SearchResultsPage({
   }, [organismsOpen, needOrganisms, loading, payload, activeQuery, searchSet, sourceFilterKey, ecFilterKey, organismScopeKey])
 
   useEffect(() => {
-    setOrganismLimit(RESULT_PAGE)
+    setOrganismLimit(ORGANISM_BATCH)
   }, [organismQuery, organismScopeKey, organismsOpen])
 
   // Fetch the rich per-enzyme rows for the BLAST hits (same aggregation the
@@ -518,11 +604,10 @@ export function SearchResultsPage({
       .then((result) => {
         if (cancelled) return
         setBlastRows(mergeHits(result.items))
-        setVisibleCount(RESULT_PAGE)
       })
       .catch((err) => {
         if (cancelled) return
-        setBlastRowsError(err instanceof Error ? err.message : 'Could not enrich the BLAST hits.')
+        setBlastRowsError(err instanceof Error ? err.message : t('Could not enrich the BLAST hits.'))
         setBlastRows(mergeHits([]))
       })
       .finally(() => {
@@ -548,7 +633,7 @@ export function SearchResultsPage({
     }
     const entries = [...counts.entries()].sort(([a], [b]) => a.localeCompare(b))
     // Keep restored choices reachable even when the list spans hundreds of pages.
-    if (entries.length <= RESULT_PAGE || !selected.size) return entries
+    if (entries.length <= ORGANISM_BATCH || !selected.size) return entries
     return [...entries.filter(([name]) => selected.has(name)), ...entries.filter(([name]) => !selected.has(name))]
   }, [blastSession, activeQuery, organismPool, organismPoolScopeKey, organismScopeKey, baseRows, selectedOrganisms, loading, payload])
 
@@ -611,10 +696,8 @@ export function SearchResultsPage({
 
   const displayedRows: DisplayRow[] = blastSession ? filteredItems : (payload?.items ?? [])
   const shownCount = displayedRows.length
-  const renderedRows = useMemo(
-    () => displayedRows.slice(0, visibleCount),
-    [displayedRows, visibleCount],
-  )
+  const total = blastMode ? shownCount : payload?.total ?? 0
+  const renderedRows = blastMode ? displayedRows.slice(offset, offset + pageSize) : displayedRows
 
   useEffect(() => {
     if (!selectedResultKey) return
@@ -685,7 +768,14 @@ export function SearchResultsPage({
       <article
         key={resultKey}
         className={`search-table-card ${hit ? 'has-blast-hit' : ''} ${selected ? 'selected' : ''}`}
-        onClick={() => setSelectedResultKey(resultKey)}
+        onClick={event => {
+          if ((event.target as Element).closest('button, a')) return
+          setSelectedResultKey(current => current === resultKey ? null : resultKey)
+        }}
+        onDoubleClick={event => {
+          if ((event.target as Element).closest('button, a')) return
+          onOpenEnzyme(row.enzymeId)
+        }}
         aria-current={selected ? 'true' : undefined}
       >
         <div className="search-table-card-head">
@@ -697,9 +787,10 @@ export function SearchResultsPage({
             type="button"
             className={`search-table-card-check ${queued ? 'checked' : ''}`}
             onClick={() => onToggleQueue(queued ? row.enzymeId : displayRowToEntity(row))}
+            aria-pressed={queued}
             title={t(queued ? 'Remove from download list' : 'Add to download list')}
           >
-            {queued ? <Check size={18} /> : <Download size={18} />}
+            {queued ? <Check size={18} /> : <ListPlus size={18} />}
           </button>
         </div>
 
@@ -744,8 +835,8 @@ export function SearchResultsPage({
 
         <div className="search-table-card-foot">
           <span className="search-table-card-meta">
-            {row.sourceTypes.length > 0 && row.sourceTypes.map((source) => <span key={source} className={`search-table-source-tag ${source}`}>{sourceLabel(source)}</span>)}
-            {row.reviewStatus && <span className="search-table-reaction-count">{t('Review status')}: {t(row.reviewStatus)}</span>}
+            {row.sourceTypes.length > 0 && row.sourceTypes.map((source) => <span key={source} className={`search-table-source-tag ${source}`}>{t(sourceLabel(source))}</span>)}
+            {row.reviewStatus && <span className="search-table-reaction-count">{t(row.reviewStatus)}</span>}
             {row.reactionCount > 0 && <span className="search-table-reaction-count">{t('Reactions')} {row.reactionCount}</span>}
             {row.deepSolnetScore != null && (
               <span className="search-table-reaction-count" title={t("DeepSolNet model reference score — not a solubility label")}>
@@ -805,16 +896,15 @@ export function SearchResultsPage({
 
         <div className="search-table-body">
           <section className="search-table-filter" aria-label={t("Table result filters")}>
-            {!blastSession && <span className="table-search-scope">{t('Search scope')} · {searchSet.map(sourceLabel).join(', ') || t('All sources')}</span>}
             <details name="table-filters" className="search-table-filter-dropdown">
               <summary>
                 <span>{t("Result source")}</span>
-                <small>{selectedSources.map(sourceLabel).join(', ') || t('All')}</small>
+                <small>{selectedSources.map((source) => t(sourceLabel(source))).join(', ') || t('All')}</small>
               </summary>
               <div className="search-table-filter-popover">
               <div className="search-table-source-row">
                 {sourceFilterOptions.map((value) => {
-                  const label = sourceLabel(value)
+                  const label = t(sourceLabel(value))
                   const active = selectedSources.includes(value)
                   // Prevent a combination that cannot return anything: with a search
                   // set in force, a source outside it intersects to zero rows. An
@@ -829,8 +919,8 @@ export function SearchResultsPage({
                       className={`search-table-chip ${active ? 'on' : ''}`}
                       onClick={() => setSelectedSources((current) => (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]))}
                       title={disabled
-                        ? `${t('Outside search scope')} (${searchSet.map(sourceLabel).join(', ')})`
-                        : active ? `Remove ${label}` : `Filter by ${label}`}
+                        ? `${t('Outside search scope')} (${searchSet.map((source) => t(sourceLabel(source))).join(', ')})`
+                        : t(active ? 'Remove {name}' : 'Filter by {name}', { name: label })}
                     >
                       {label}
                     </button>
@@ -882,7 +972,7 @@ export function SearchResultsPage({
                   visibleOrganisms.slice(0, organismLimit).map(([organism, count]) => {
                     const checked = selectedOrganisms.includes(organism)
                     return (
-                      <button key={organism} type="button" aria-pressed={checked} className={`search-table-org-item ${checked ? 'is-checked' : ''}`} onClick={() => toggleOrganism(organism)} title={checked ? `Remove ${organism}` : `Filter by ${organism}`}>
+                      <button key={organism} type="button" aria-pressed={checked} className={`search-table-org-item ${checked ? 'is-checked' : ''}`} onClick={() => toggleOrganism(organism)} title={t(checked ? 'Remove {name}' : 'Filter by {name}', { name: organism })}>
                         <span className={`search-table-check ${checked ? 'checked' : ''}`}>{checked && <Check size={11} />}</span>
                         <span className="search-table-org-name">{organism === UNKNOWN_ORGANISM_LABEL ? t(organism) : organismLabel(organism, lang)}</span>
                         <span className="search-table-org-count">{count ?? '—'}</span>
@@ -893,7 +983,7 @@ export function SearchResultsPage({
                   !needOrganisms && !error && <div className="search-table-filter-empty">{t('No matching organisms.')}</div>
                 )}
                 {visibleOrganisms.length > organismLimit && (
-                  <button type="button" className="search-table-chip" onClick={() => setOrganismLimit((n) => n + RESULT_PAGE)}>
+                  <button type="button" className="search-table-chip" onClick={() => setOrganismLimit((n) => n + ORGANISM_BATCH)}>
                     {t('Show more organisms')} ({visibleOrganisms.length - organismLimit})
                   </button>
                 )}
@@ -926,13 +1016,12 @@ export function SearchResultsPage({
             </button>
           </section>
 
-          <div className="search-table-main">
+          <div className="search-table-main" ref={resultsRef}>
             {blastMode ? (
               <>
                 {blastPayload && (
                   <div className="blast-results-context">
                     <div className="blast-results-context-copy">
-                      <span className="blast-results-context-kicker">{t("Sequence search · BLASTp")}</span>
                       <strong>BLAST results — {blastHitTotal} hit{blastHitTotal === 1 ? '' : 's'} from a {blastPayload.queryLength} aa query</strong>
                       <span>threshold E-value ≤ {blastThresholdLabel(blastPayload.threshold)} · {blastPayload.searchedSubjects} subjects searched · ranked by E-value · same table and filters as a keyword search.</span>
                     </div>
@@ -951,7 +1040,7 @@ export function SearchResultsPage({
                 {blastRowsError && (
                   <div className="search-table-feedback blast-enrich-note">
                     <X size={15} />
-                    {blastRowsError} Showing per-hit cards.
+                    {t(blastRowsError)} {t('Showing per-hit cards.')}
                   </div>
                 )}
 
@@ -995,18 +1084,6 @@ export function SearchResultsPage({
                   </div>
                 )}
 
-                {shownCount > 0 && (
-                  <>
-                    <div className="search-table-card-grid">
-                      {renderedRows.map(renderRowCard)}
-                    </div>
-                    <ShowMore
-                      shown={shownCount}
-                      visible={renderedRows.length}
-                      onMore={() => setVisibleCount((count) => count + RESULT_PAGE)}
-                    />
-                  </>
-                )}
               </>
             ) : !hasQuery ? (
               <div className="search-table-empty-state">
@@ -1028,22 +1105,16 @@ export function SearchResultsPage({
                       <><Loader2 size={14} className="spin" />{t('Searching the library…')}</>
                     ) : payload && (
                       <>
-                        {payload.total > shownCount && t('Loaded')}
-                        <strong>{shownCount}</strong>
-                        {payload.total > shownCount ? ` / ${payload.total}` : ''} {lang === 'zh' ? '条酶记录' : shownCount === 1 ? 'enzyme result' : 'enzyme results'}
+                        <strong>{total}</strong> {lang === 'zh' ? '条酶记录' : total === 1 ? 'enzyme result' : 'enzyme results'}
                       </>
                     )}
                   </div>
                 </div>
 
-                {!loading && payload && payload.total > shownCount && (
-                  <p className="search-table-limit-note">{t('Only the first matches are loaded. Use filters to search all matches.')}</p>
-                )}
-
                 {error && !loading && (
                   <div className="search-table-feedback error-state">
                     <X size={18} />
-                    {error}
+                    {t(error)}
                   </div>
                 )}
 
@@ -1071,24 +1142,20 @@ export function SearchResultsPage({
                   </div>
                 )}
 
-                {/* Kept on screen while a new search runs (`.is-stale` dims and
-                    disables it) — blanking the column for ~10s on every chip click
-                    was the worst part of this page. */}
-                {shownCount > 0 && (
-                  <>
-                    <div className={`search-table-card-grid ${loading ? 'is-stale' : ''}`}>
-                      {renderedRows.map(renderRowCard)}
-                    </div>
-                    <ShowMore
-                      shown={shownCount}
-                      visible={renderedRows.length}
-                      onMore={() => setVisibleCount((count) => count + RESULT_PAGE)}
-                    />
-                  </>
-                )}
               </>
             )}
+            {renderedRows.length > 0 && (blastMode || hasQuery) && (
+              <div className={`search-table-card-grid ${loading ? 'is-stale' : ''}`} inert={loading}>
+                {renderedRows.map(renderRowCard)}
+              </div>
+            )}
           </div>
+          {(blastMode ? !!blastRows : hasQuery && !!payload) && (
+            <ResultPagination
+              page={page} pageSize={pageSize} total={total} busy={loading || blastLoading}
+              onPage={setPage} onSize={setPageSize}
+            />
+          )}
         </div>
       </section>
 

@@ -61,7 +61,7 @@ export function SearchSetControl({
 
   const total = options.reduce((sum, option) => sum + option.count, 0)
   const current = value[0]
-  const currentLabel = current ? sourceLabel(current) : t('All sources')
+  const currentLabel = current ? t(sourceLabel(current)) : t('All sources')
   const currentCount = current ? options.find((option) => option.value === current)?.count : total
 
   // 只列**真的有行**的来源（见后端 `searchSets` 的说明）：选中一个 0 行的集合
@@ -70,7 +70,7 @@ export function SearchSetControl({
     { key: '', label: t('All sources'), count: total || undefined, next: [] },
     ...options.map((option) => ({
       key: option.value,
-      label: sourceLabel(option.value),
+      label: t(sourceLabel(option.value)),
       count: option.count,
       next: [option.value],
     })),
@@ -94,8 +94,8 @@ export function SearchSetControl({
       <summary
         title={
           current
-            ? `Searching only ${currentLabel} — ${currentCount?.toLocaleString() ?? '?'} entries`
-            : `Searching every source — ${total.toLocaleString()} entries`
+            ? t('Searching only {source} — {count} entries', { source: currentLabel, count: currentCount?.toLocaleString() ?? '?' })
+            : t('Searching every source — {count} entries', { count: total.toLocaleString() })
         }
       >
         <Layers size={13} />

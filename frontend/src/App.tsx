@@ -249,9 +249,17 @@ function App() {
     })
   }
 
-  const clearQueue = () => {
-    setDownloadedIds([])
-    setQueuedEntitiesById({})
+  const clearCategory = (kind: 'enzyme' | 'pathway') => {
+    const ids = new Set(downloadedItems.filter((item) => item.kind === kind).map((item) => item.id))
+    if (ids.size === 0) return
+    setDownloadedIds((current) => current.filter((id) => !ids.has(id)))
+    setQueuedEntitiesById((current) => {
+      const next = { ...current }
+      ids.forEach((id) => {
+        delete next[id]
+      })
+      return next
+    })
   }
 
   const openRecord = (entity: Entity) => {
@@ -603,14 +611,13 @@ function App() {
           <DownloadsPage
             downloadedItems={downloadedItems}
             removeFromQueue={removeFromQueue}
-            clearQueue={clearQueue}
+            clearCategory={clearCategory}
             // The queue hands back the entity it holds rather than an id to
             // re-resolve: `getEntity` reads the graph sample, which is 60
             // compound nodes and no enzymes, so every enzyme queued from the
             // search page missed the lookup and fell through to the search view.
             // Every row in that tab is an enzyme, so the destination is settled.
             onOpenEntity={(entity) => goTo('enzyme', entity.id)}
-            openRecord={openRecord}
             queueCount={queueCount}
             onResetHome={resetHome}
             onOpenSearch={openLibrarySearch}
@@ -645,6 +652,7 @@ function App() {
       />
       <DatabaseAssistant
         enzymeId={view === 'enzyme' ? selectedId ?? undefined : undefined}
+        hidden={view === 'downloads'}
         searchSet={searchSet}
         onOpenEnzyme={(id) => goTo('enzyme', id)}
         onOpenCompound={(id) => openMapSearch(id)}

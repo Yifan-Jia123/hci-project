@@ -3528,15 +3528,11 @@ body:has(.graph-home-page) {
 
 /* ---------------------------------------------------------------------------
    合并线（`.merged-source-line`）：展开后一条线代表「某个来源的一整批边」。
-   虚线是它唯一的形态信号 —— 实线 = 具体一个酶，虚线 = 一批。
+   来源用颜色和标签区分。
    色相与卡片左边框、`.search-table-source-tag.*` 同源；但**比标签色亮一档**：
    标签躺在白底上，这条线躺在深蓝地图上，直接用 #a36a08 会糊掉。
    类名由 JSX 拼成 `merged-source-line src-<source>`，所以下面按来源分别给色。
    --------------------------------------------------------------------------- */
-.expanded-edge.merged-source-line {
-  stroke-dasharray: 6 4;
-}
-
 .expanded-edge.merged-source-line.src-trembl {
   stroke: #f0b64c;
 }
@@ -3553,7 +3549,6 @@ body:has(.graph-home-page) {
    (`scope-background`) 同一处理。写在来源色之后，靠更高的选择器权重取胜。 */
 .expanded-edge.merged-source-line.scope-background {
   stroke: rgba(198, 208, 226, 0.4);
-  stroke-dasharray: 3 5;
 }
 
 .home-edge-label,
@@ -4487,11 +4482,6 @@ body:has(.home-map-page) {
   cursor: not-allowed;
 }
 
-.control-home-menu {
-  display: grid;
-  gap: 12px;
-}
-
 .control-group {
   display: grid;
   gap: 6px;
@@ -4670,7 +4660,8 @@ body:has(.home-map-page) {
 
 .detail-facts div,
 .detail-copy-list div,
-.reaction-meta-grid div {
+.reaction-meta-grid div,
+.reaction-compounds > div {
   display: grid;
   grid-template-columns: 110px minmax(0, 1fr);
   gap: 14px;
@@ -4686,7 +4677,8 @@ body:has(.home-map-page) {
 
 .detail-facts dt,
 .detail-copy-list span,
-.reaction-meta-grid span {
+.reaction-meta-grid span,
+.reaction-compounds > div > span {
   color: rgba(55, 42, 79, 0.56);
   font-size: 14px;
 }
@@ -4778,15 +4770,12 @@ body:has(.home-map-page) {
 
 .reaction-compounds {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 10px;
 }
 
-.reaction-compounds > div > span {
-  display: block;
-  margin-bottom: 8px;
-  color: rgba(55, 42, 79, 0.56);
-  font-size: 14px;
+.reaction-compounds > div {
+  align-items: center;
 }
 
 .atom-map-wrap {
@@ -4980,7 +4969,8 @@ body:has(.home-map-page) {
 
   .detail-facts div,
   .detail-copy-list div,
-  .reaction-meta-grid div {
+  .reaction-meta-grid div,
+  .reaction-compounds > div {
     grid-template-columns: 1fr;
     gap: 6px;
   }
@@ -5831,6 +5821,7 @@ body:has(.home-map-page) {
 .app-shell:not(.home-shell) .detail-facts dt,
 .app-shell:not(.home-shell) .detail-copy-list span,
 .app-shell:not(.home-shell) .reaction-meta-grid span,
+.app-shell:not(.home-shell) .reaction-compounds > div > span,
 .app-shell:not(.home-shell) .reaction-card-head p,
 .app-shell:not(.home-shell) .reaction-card-head > span,
 .app-shell:not(.home-shell) .sequence-link-group > span,
@@ -6141,6 +6132,7 @@ body:has(.home-map-page) {
 .app-shell:not(.home-shell) .detail-facts div,
 .app-shell:not(.home-shell) .detail-copy-list div,
 .app-shell:not(.home-shell) .reaction-meta-grid div,
+.app-shell:not(.home-shell) .reaction-compounds > div,
 .app-shell:not(.home-shell) .sequence-summary div {
   border-top-color: rgba(255, 255, 255, 0.08);
 }
@@ -6148,6 +6140,7 @@ body:has(.home-map-page) {
 .app-shell:not(.home-shell) .detail-facts dt,
 .app-shell:not(.home-shell) .detail-copy-list span,
 .app-shell:not(.home-shell) .reaction-meta-grid span,
+.app-shell:not(.home-shell) .reaction-compounds > div > span,
 .app-shell:not(.home-shell) .sequence-summary span {
   color: rgba(240, 234, 248, 0.52);
 }
@@ -6248,11 +6241,12 @@ body:has(.home-map-page) {
 
 .app-shell:not(.home-shell) .downloads-tabbar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 6px;
+  align-items: stretch;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab {
   min-height: 58px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -6261,14 +6255,29 @@ body:has(.home-map-page) {
   font-size: 17px;
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button span {
-  margin-left: 12px;
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab span {
+  margin-left: 2px;
   color: rgba(240, 234, 248, 0.66);
 }
 
-.app-shell:not(.home-shell) .downloads-tabbar button.active {
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab.active {
   background: rgba(60, 37, 104, 0.72);
   border-color: rgba(146, 166, 202, 0.24);
+}
+
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(8, 10, 16, 0.6);
+  color: #f4eef8;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .app-shell:not(.home-shell) .downloads-panel-group {
@@ -6520,7 +6529,11 @@ body:has(.home-map-page) {
   }
 
   .app-shell:not(.home-shell) .downloads-tabbar {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab {
+    grid-column: 1 / -1;
   }
 
   .app-shell:not(.home-shell) .download-row {
@@ -6560,45 +6573,34 @@ body:has(.home-map-page) {
   background: #f5f9fc;
 }
 
+.home-map-page .atlas-live-stage,
+.home-map-page.downloads-atlas-page {
+  background:
+    radial-gradient(ellipse at 53% 54%, rgba(5, 15, 39, 0.65), rgba(6, 17, 42, 0.38) 53%, rgba(2, 7, 23, 0.85) 92%),
+    #050e22 var(--atlas-background-image) center / cover no-repeat;
+}
+
 .home-map-page .atlas-live-stage {
+  --atlas-background-image: url("./galaxy.jpeg");
   position: relative;
   isolation: isolate;
   width: 100%;
   height: 100%;
   min-height: 720px;
   overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(247, 252, 255, 0.96) 0%, rgba(237, 246, 250, 0.9) 100%),
-    #f5f9fc;
 }
 
 .home-map-page .atlas-live-stage::before,
 .home-map-page .atlas-live-stage::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
+  content: none;
 }
 
-.home-map-page .atlas-live-stage::before {
-  background:
-    radial-gradient(circle at 10% 22%, rgba(8, 26, 58, 0.16) 0 1.4px, transparent 1.8px),
-    radial-gradient(circle at 18% 42%, rgba(237, 227, 175, 0.74) 0 2px, transparent 2.4px),
-    radial-gradient(circle at 52% 34%, rgba(237, 227, 175, 0.66) 0 2.3px, transparent 2.7px),
-    radial-gradient(circle at 72% 24%, rgba(8, 26, 58, 0.14) 0 1.6px, transparent 2px),
-    radial-gradient(circle at 94% 86%, rgba(8, 26, 58, 0.18) 0 1.5px, transparent 2px),
-    radial-gradient(circle, rgba(8, 26, 58, 0.13) 0 1.1px, transparent 1.5px);
-  background-size: auto, auto, auto, auto, auto, 27px 27px;
-  opacity: 0.62;
-}
-
-.home-map-page .atlas-live-stage::after {
-  background-image: url("data:image/svg+xml,%3Csvg width='1440' height='760' viewBox='0 0 1440 760' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23b9c8d3' stroke-width='1' stroke-linecap='round' stroke-linejoin='round' opacity='.46'%3E%3Cpath d='M188 230 248 184 312 236 364 204 420 216'/%3E%3Cpath d='M66 594 118 548 164 606 228 576 292 646'/%3E%3Cpath d='M1164 122 1220 156 1304 132 1374 204 1336 286 1266 252 1208 304'/%3E%3Cpath d='M1138 384 1194 360 1258 410 1320 394 1366 462'/%3E%3Cpath d='M1010 628 1066 586 1134 620 1198 690 1278 668'/%3E%3C/g%3E%3Cg fill='%23ede3af' opacity='.78'%3E%3Ccircle cx='188' cy='230' r='3'/%3E%3Ccircle cx='248' cy='184' r='2.5'/%3E%3Ccircle cx='312' cy='236' r='3.5'/%3E%3Ccircle cx='364' cy='204' r='2.3'/%3E%3Ccircle cx='420' cy='216' r='2.7'/%3E%3Ccircle cx='66' cy='594' r='2.5'/%3E%3Ccircle cx='118' cy='548' r='3'/%3E%3Ccircle cx='164' cy='606' r='2.4'/%3E%3Ccircle cx='228' cy='576' r='2.8'/%3E%3Ccircle cx='292' cy='646' r='2.3'/%3E%3Ccircle cx='1164' cy='122' r='3.2'/%3E%3Ccircle cx='1220' cy='156' r='2.3'/%3E%3Ccircle cx='1304' cy='132' r='2.8'/%3E%3Ccircle cx='1374' cy='204' r='3.4'/%3E%3Ccircle cx='1336' cy='286' r='2.2'/%3E%3Ccircle cx='1266' cy='252' r='2.6'/%3E%3Ccircle cx='1208' cy='304' r='2.2'/%3E%3Ccircle cx='1138' cy='384' r='2.2'/%3E%3Ccircle cx='1194' cy='360' r='2.5'/%3E%3Ccircle cx='1258' cy='410' r='3'/%3E%3Ccircle cx='1320' cy='394' r='2.3'/%3E%3Ccircle cx='1366' cy='462' r='2.7'/%3E%3C/g%3E%3Cg stroke='%23081a3a' stroke-width='1' opacity='.18'%3E%3Cpath d='M1288 650v18M1279 659h18M226 132v16M218 140h16M1030 84v14M1023 91h14'/%3E%3C/g%3E%3C/svg%3E");
-  background-position: center 64px;
-  background-repeat: no-repeat;
-  background-size: cover;
-  opacity: 0.88;
+.atlas-live-stage .graph-top-nav.page-toolbar,
+.atlas-live-stage .graph-filter-sidebar {
+  background: linear-gradient(125deg, rgba(19, 41, 77, 0.82), rgba(5, 16, 39, 0.8));
+  backdrop-filter: blur(18px) saturate(125%);
+  border-color: rgba(180, 212, 255, 0.22);
+  box-shadow: 0 10px 32px rgba(0, 5, 20, 0.32);
 }
 
 .graph-top-nav,
@@ -6823,8 +6825,8 @@ body:has(.home-map-page) {
 
 .graph-filter-sidebar {
   left: 18px;
-  top: var(--graph-band-gap);
-  bottom: 72px;
+  top: var(--filter-top);
+  bottom: var(--filter-bottom);
   z-index: 5;
   width: 140px;
   display: grid;
@@ -6925,7 +6927,7 @@ body:has(.home-map-page) {
 
 .graph-zoom-controls {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  grid-template-columns: 28px minmax(0, 1fr) 28px auto;
   align-items: center;
   gap: 4px;
   margin: 8px 10px 2px;
@@ -6953,8 +6955,7 @@ body:has(.home-map-page) {
 }
 
 .graph-zoom-controls button:last-child {
-  grid-column: 1 / -1;
-  width: 100%;
+  padding-inline: 10px;
   font-size: 13px;
 }
 
@@ -7028,10 +7029,6 @@ body:has(.home-map-page) {
   font-weight: 700;
 }
 
-/* 但 Graph controls 是个浅色浮层菜单,深色数值在那上面是对的 —— 上面那条要留着。
-   真正读不出来的是 DeepSolNet Score 那一格:它在深色侧栏里,却继承了同一条深色。
-   所以这条只能收窄到侧栏里的 .home-filter-subgroup,不能用 .graph-filter-sidebar 兜底
-   —— 菜单在 DOM 上也是侧栏的后代,用侧栏选择器会把它一起刷白(实测白底白字)。 */
 .home-map-page .graph-filter-sidebar .home-filter-subgroup .control-value {
   color: rgba(248, 251, 255, 0.92);
 }
@@ -7087,16 +7084,87 @@ body:has(.home-map-page) {
   fill: transparent;
 }
 
+.home-map-camera :is(.home-map-edge-group, .home-map-node, [data-pair]) {
+  translate: calc(var(--map-depth) * var(--drift-x, 0px)) calc(var(--map-depth) * var(--drift-y, 0px));
+  transition: translate 280ms ease-out, opacity 300ms ease, filter 300ms ease;
+}
+
+.home-map-svg.is-dragging .home-map-camera :is(.home-map-edge-group, [data-pair]) {
+  transition: none;
+}
+
+.map-base .home-map-edge-group:not(.is-distant, :hover) {
+  opacity: calc(0.84 + var(--map-depth) * 0.16);
+}
+
+.home-map-camera .home-map-node-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: scale 300ms ease, opacity 300ms ease, filter 300ms ease;
+}
+
+/* Keep the hit area stable when the pointer rests on the rim of a large star. */
+.home-map-camera .map-base .home-map-node:not(.selected, .highlighted, .pathway, .dragging) .home-map-node-dot {
+  scale: calc(1 + var(--star-depth) * 0.17);
+}
+
+.home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging, :focus-within) .home-map-node-dot {
+  opacity: calc(0.86 + var(--star-depth) * 0.14);
+  filter: drop-shadow(0 0 calc(0.34px + var(--star-depth) * 0.19px) #ffc66d);
+}
+
+.home-map-camera.has-depth-focus .map-base .is-distant:not(:hover, :focus-within) {
+  opacity: 0.24;
+  filter: blur(0.12px);
+}
+
+.home-map-camera .map-foreground .home-map-node-dot {
+  scale: 1.16;
+}
+
+.home-map-camera .map-foreground .home-map-edge-group {
+  filter: brightness(1.36) drop-shadow(0 0 0.14px rgba(158, 204, 255, 0.65));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-map-svg:not(.is-dragging) .map-base .home-map-node:not(:hover, :focus-within, .selected, .highlighted, .pathway, .dragging, .is-distant, .trace-current, .trace-reachable, .trace-goal) .home-map-node-dot {
+    animation: star-twinkle var(--twinkle-duration) ease-in-out var(--twinkle-delay) infinite;
+  }
+
+  .map-foreground {
+    animation: map-emerge 300ms ease-out;
+  }
+}
+
+@keyframes star-twinkle {
+  0%, 100% { opacity: calc(0.72 + var(--star-depth) * 0.13); }
+  38% { opacity: calc(0.96 + var(--star-depth) * 0.04); }
+  62% { opacity: calc(0.79 + var(--star-depth) * 0.11); }
+  76% { opacity: calc(0.88 + var(--star-depth) * 0.1); }
+}
+
+@keyframes map-emerge {
+  from { opacity: 0.65; translate: 0 0.6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-map-camera :is(.home-map-edge-group, .home-map-node, .home-map-node-dot, [data-pair]) {
+    translate: none;
+    transition: none;
+  }
+}
+
 .home-map-page .home-map-path,
 .home-map-page .live-expanded-edge {
   fill: none;
-  stroke: rgba(130, 145, 154, 0.78);
-  stroke-width: 0.28;
+  stroke: rgba(181, 214, 255, 0.76);
+  stroke-width: 0.78;
   vector-effect: non-scaling-stroke;
 }
 
 .home-map-page .home-map-path.multi {
-  stroke: rgba(174, 150, 82, 0.78);
+  stroke: rgba(224, 235, 255, 0.84);
 }
 
 .home-map-page .home-map-path.active,
@@ -7105,8 +7173,8 @@ body:has(.home-map-page) {
 .home-map-page .live-expanded-edge.highlighted,
 .home-map-page .live-expanded-edge.pathway,
 .home-map-page .live-expanded-edge.selected {
-  stroke: #a8687d;
-  stroke-width: 0.42;
+  stroke: #ffda87;
+  stroke-width: 1.35;
 }
 
 .home-map-page .live-expanded-edge.single-reaction,
@@ -7143,12 +7211,12 @@ body:has(.home-map-page) {
 .home-map-page .home-edge-label,
 .home-map-page .expanded-edge-label,
 .home-map-page .home-map-node text {
-  fill: #121826;
+  fill: #f3f7ff;
   font-family: "Times New Roman", Georgia, serif;
   font-weight: 600;
   text-anchor: middle;
   paint-order: stroke;
-  stroke: rgba(255, 255, 255, 0.86);
+  stroke: rgba(3, 12, 33, 0.94);
   stroke-width: 0.38px;
   letter-spacing: 0;
 }
@@ -7174,10 +7242,11 @@ body:has(.home-map-page) {
   opacity: 0.9;
 }
 
-.home-map-page .home-map-node circle:not(.selected-ring) {
-  fill: rgba(237, 227, 175, 0.84);
-  stroke: rgba(166, 138, 73, 0.42);
+.home-map-page .home-map-node .home-map-node-dot {
+  fill: url(#home-star) #ffe09a;
+  stroke: none;
   stroke-width: 0.16;
+  filter: drop-shadow(0 0 0.35px rgba(255, 196, 86, 0.68));
   cursor: grab;
 }
 
@@ -7199,21 +7268,23 @@ body:has(.home-map-page) {
   cursor: grabbing;
 }
 
-.home-map-page .home-map-node:hover circle:not(.selected-ring) {
-  fill: #f4eab8;
-  stroke: rgba(166, 104, 125, 0.72);
+.home-map-page .home-map-node:hover .home-map-node-dot {
+  stroke: #fff0bc;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  filter: brightness(1.18) drop-shadow(0 0 0.48px #ffc567);
 }
 
 .home-map-page .home-map-node.selected circle:not(.selected-ring),
 .home-map-page .home-map-node.highlighted circle:not(.selected-ring),
 .home-map-page .home-map-node.pathway circle:not(.selected-ring) {
-  fill: #f3e7ad;
-  stroke: #a8687d;
+  fill: #fff4cc;
+  stroke: #ffbc55;
   stroke-width: 0.3;
 }
 
 .home-map-page .home-map-node.neighbor circle:not(.selected-ring) {
-  stroke: rgba(166, 104, 125, 0.58);
+  stroke: #ffc267;
   stroke-width: 0.18;
 }
 
@@ -7287,11 +7358,10 @@ body:has(.home-map-page) {
 }
 
 .home-map-page .live-compound-popover {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  padding: 18px 18px 16px;
-  max-height: min(640px, calc(100dvh - 230px));
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
+  padding: 16px;
 }
 
 .home-map-page .popover-heading,
@@ -7350,6 +7420,15 @@ body:has(.home-map-page) {
   flex: 0 0 auto;
 }
 
+.home-map-page .popover-heading-actions .atlas-tool {
+  width: auto;
+  height: 28px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .home-map-page .popover-open-link,
 .home-map-page .popover-close-button,
 .home-map-page .stack-close-button {
@@ -7371,17 +7450,29 @@ body:has(.home-map-page) {
   line-height: 1.2;
 }
 
+/* Let the image yield space to long names and expanded SMILES before scrolling. */
+.home-map-page .live-compound-popover > :not(.compound-structure) {
+  flex-shrink: 0;
+}
+
 .home-map-page .compound-structure {
   width: min(100%, 230px);
-  aspect-ratio: 1;
-  margin: 16px auto 14px;
+  flex: 0 1 auto;
+  aspect-ratio: 360 / 280;
+  min-height: 100px;
+  grid-template-rows: minmax(0, 1fr);
+  margin: 12px auto;
+  padding: 0;
   border: 0;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.38);
+  background: #ffffff;
   box-shadow: none;
 }
 
+/* 结构图（RDKit SVG / ChEBI 图）自带纯白底；框与图同比例、同底色，避免白块套在浅色框里。 */
 .home-map-page .compound-structure img {
+  width: 100%;
+  height: 100%;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -7424,21 +7515,25 @@ body:has(.home-map-page) {
   cursor: pointer;
 }
 
-.compound-smiles textarea {
+.compound-smiles code {
   display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 100px;
-  max-height: 240px;
-  margin: 10px 0;
-  padding: 10px;
+  user-select: text;
+  margin: 8px 0;
+  padding: 6px 8px;
   border: 1px solid #94a3b8;
   border-radius: 6px;
   background: #f8fafc;
   color: #0e1726;
-  font: 13px/1.6 ui-monospace, Consolas, monospace;
+  font: 13px/1.45 ui-monospace, Consolas, monospace;
   overflow-wrap: anywhere;
-  resize: vertical;
+}
+
+.compound-smiles > .atlas-term {
+  margin-right: 8px;
+}
+
+.home-map-page .compound-smiles .atlas-term [role=tooltip] {
+  inset: auto auto 26px 0;
 }
 
 .compound-smiles button {
@@ -7451,8 +7546,7 @@ body:has(.home-map-page) {
 }
 
 .compound-smiles [role="status"] {
-  display: block;
-  margin-top: 6px;
+  margin-left: 8px;
   color: #46536a;
 }
 
@@ -7546,9 +7640,54 @@ body:has(.home-map-page) {
   align-content: center;
 }
 
-.home-map-page .enzyme-card.selected {
-  background: rgba(16, 43, 85, 0.96);
-  box-shadow: inset 3px 0 0 var(--graph-gold);
+.home-map-page .enzyme-selection-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.home-map-page .enzyme-selection-tools .atlas-tool {
+  flex: 1 0 auto;
+}
+
+.home-map-page .enzyme-selection-tools .enzyme-batch-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.home-map-page .enzyme-selection-tools [role="alert"] {
+  flex-basis: 100%;
+  color: #852222;
+}
+
+.home-map-page .enzyme-selection-tools [role="status"] {
+  flex-basis: 100%;
+  color: #1f5f46;
+  font-size: 13px;
+}
+
+.home-map-page .enzyme-selection-tools .atlas-tool[aria-pressed="true"] {
+  background: #ffe09a;
+  border-color: #a5782b;
+}
+
+.home-map-page .live-enzyme-stack .atlas-tool:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.home-map-page .enzyme-card-copy .enzyme-selection-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  margin-bottom: 5px;
+  border-radius: 4px;
+  background: #ffe09a;
+  color: #102347;
+  font: 700 12px/1.3 system-ui, sans-serif;
 }
 
 /* ---------------------------------------------------------------------------
@@ -7558,10 +7697,7 @@ body:has(.home-map-page) {
    （两处是同一套来源配色，改一处就要改另一处）。底色是**往深里压**而不是提亮：
    这张卡躺在深蓝的地图面板上。
 
-   来源色走 `border-left` 而不是 `box-shadow`，因为 `.enzyme-card.selected`
-   用 `box-shadow: inset 3px 0 0 var(--graph-gold)` 表达选中 —— 两者都要占左边那条
-   3px，写进同一个属性就会互相覆盖（合并卡一被选中就丢掉来源色）。所以选中改成
-   内描边，两条信号互不遮挡。
+   选中描边用内阴影，保留左侧来源色。
    --------------------------------------------------------------------------- */
 .home-map-page .enzyme-card.enzyme-card-merged {
   border-left: 3px solid rgba(255, 255, 255, 0.28);
@@ -7583,13 +7719,9 @@ body:has(.home-map-page) {
   background: rgba(14, 36, 58, 0.55);
 }
 
-.home-map-page .enzyme-card.enzyme-card-merged.selected {
-  background: rgba(16, 43, 85, 0.96);
-  outline: 2px solid var(--graph-gold);
-  outline-offset: -2px;
-  /* 基类 `.enzyme-card.selected` 的金色内阴影会和来源色左边框并排挤在左边 6px 里，
-     既乱又盖住来源色。选中信号已由 outline 承担，这里清掉。 */
-  box-shadow: none;
+.home-map-page .live-enzyme-stack .enzyme-card.selected {
+  background: linear-gradient(115deg, #244c83, #122c55);
+  box-shadow: inset 0 0 0 2px #ffe09a, 0 3px 10px rgba(8, 26, 58, 0.25);
 }
 
 .home-map-page .enzyme-card h3 {

@@ -92,6 +92,7 @@ async def search_table_endpoint(
     # `ge=1` 是本次补的: 原来没有下界, limit=0 / 负数能传进来, 生成 `LIMIT 0`
     # 或语法坏的 SQL。默认 500 保持 —— 真实调用方都显式传。
     limit: int = Query(500, ge=1, le=2000, description="一次取回的行数上限"),
+    offset: int = Query(0, ge=0, description="按相关度排序后跳过的记录数"),
     db: AsyncSession = Depends(get_db),
 ):
     """Aggregated enzyme rows for the table-form search results page.
@@ -101,9 +102,7 @@ async def search_table_endpoint(
     筛出来的是「前 N 名里恰好属于该来源的那几个」，与真实答案无关。
     见 ``search_enzyme_table`` 的说明。
 
-    ``total`` 是 **LIMIT 之前的真实命中数**（不是页内条数），所以页面可以诚实地写
-    「2000 of 55712」。多词查询的 total 也是真的 —— 每个条件的取数上限已提到
-    ``MULTI_CONDITION_CAP``，否则它同样会被截断。
+    ``total`` 是筛选后、分页前的命中数。
     """
     ec_prefixes, invalid_ec = _parse_ec_prefixes(display_ec_prefixes)
     if invalid_ec is not None:
@@ -125,6 +124,7 @@ async def search_table_endpoint(
         input_type=input_type,
         source_types=source_types,
         limit=limit,
+        offset=offset,
         display_source_types=display_source_types,
         display_organism_names=display_organism_names,
         display_ec_prefixes=ec_prefixes,

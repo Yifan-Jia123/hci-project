@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { ArrowRight, Bot, Loader2, Send, X } from 'lucide-react'
 import { askDatabaseAssistant } from '../api'
 import type { AssistantReply } from '../api'
-import { useLang } from '../lib/i18n'
+import { useLang, translate } from '../lib/i18n'
 
 type Message = {
   question: string
@@ -14,6 +14,7 @@ type Message = {
 export function DatabaseAssistant({
   enzymeId,
   searchSet,
+  hidden = false,
   onOpenEnzyme,
   onOpenCompound,
   onSearch,
@@ -21,6 +22,8 @@ export function DatabaseAssistant({
 }: {
   enzymeId?: string
   searchSet: string[]
+  /** Hide the launcher (and any open panel) on pages where the assistant is not offered. */
+  hidden?: boolean
   onOpenEnzyme: (id: string) => void
   onOpenCompound: (id: string) => void
   onSearch: (query: string) => void
@@ -41,6 +44,10 @@ export function DatabaseAssistant({
   useEffect(() => {
     if (messagesRef.current) messagesRef.current.scrollTop = messagesRef.current.scrollHeight
   }, [messages, busy])
+
+  useEffect(() => {
+    if (hidden) setOpen(false)
+  }, [hidden])
 
   const ask = async (text: string) => {
     const question = text.trim()
@@ -63,6 +70,8 @@ export function DatabaseAssistant({
     ? (lang === 'zh' ? ['这个酶催化什么反应？', '这个酶的物种和分数是什么？'] : ['What reactions does this enzyme catalyze?', 'What is its organism and score?'])
     : (lang === 'zh' ? ['查找 limonene synthase', '查找 CHEBI:15384', '从 CHEBI:58057 到 CHEBI:15384 有通路吗？'] : ['Find limonene synthase', 'Find CHEBI:15384', 'From CHEBI:58057 to CHEBI:15384'])
 
+  if (hidden) return null
+
   return createPortal(
     <div className="database-assistant">
       {open && (
@@ -71,11 +80,11 @@ export function DatabaseAssistant({
             <span className="database-assistant-title"><Bot size={18} />{lang === 'zh' ? '数据库助手' : 'Database assistant'}</span>
             <button type="button" onClick={() => setOpen(false)} aria-label={lang === 'zh' ? '关闭助手' : 'Close assistant'}><X size={18} /></button>
           </header>
-          <div className="database-assistant-context">
-            {enzymeId
-              ? (lang === 'zh' ? '正在参考当前酶记录与数据库检索结果' : 'Using this enzyme record and database search')
-              : (lang === 'zh' ? '根据数据库记录回答，并提供可打开的条目' : 'Answers from database records with links')}
-          </div>
+          {enzymeId && (
+            <div className="database-assistant-context">
+              {lang === 'zh' ? '正在参考当前酶记录与数据库检索结果' : 'Using this enzyme record and database search'}
+            </div>
+          )}
           <div className="database-assistant-messages" ref={messagesRef} aria-live="polite">
             {messages.length === 0 && (
               <div className="database-assistant-welcome">
@@ -117,7 +126,7 @@ export function DatabaseAssistant({
                     )}
                   </div>
                 )}
-                {message.error && <p className="database-assistant-error">{lang === 'zh' ? '查询失败，请稍后重试。' : 'Search failed. Please retry.'} <small>{message.error}</small></p>}
+                {message.error && <p className="database-assistant-error">{lang === 'zh' ? '查询失败，请稍后重试。' : 'Search failed. Please retry.'} <small>{translate(lang, message.error)}</small></p>}
               </div>
             ))}
             {busy && <p className="database-assistant-loading"><Loader2 size={15} className="spin" />{lang === 'zh' ? '正在查询数据库…' : 'Searching database…'}</p>}
@@ -143,10 +152,12 @@ export function DatabaseAssistant({
           </form>
         </section>
       )}
-      <button className="database-assistant-trigger" type="button" onClick={() => setOpen((current) => !current)} aria-expanded={open} aria-label={lang === 'zh' ? '打开数据库助手' : 'Open database assistant'}>
-        {open ? <X size={21} /> : <Bot size={23} />}
-        {!open && <span>{lang === 'zh' ? '问数据库' : 'Ask Atlas'}</span>}
-      </button>
+      {!open && (
+        <button className="database-assistant-trigger" type="button" onClick={() => setOpen(true)} aria-label={lang === 'zh' ? '打开数据库助手' : 'Open database assistant'}>
+          <Bot size={23} />
+          <span>{lang === 'zh' ? '问数据库' : 'Ask Atlas'}</span>
+        </button>
+      )}
     </div>,
     document.body,
   )

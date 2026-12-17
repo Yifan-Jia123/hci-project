@@ -4,9 +4,30 @@
    in app.css / inner-pages.css without editing them. */
 
 .enzyme-atlas-page {
+  --enzyme-font: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  /* Atlas-ledger palette: deep navy rules, brass accents and warm parchment
+     surfaces layered over the light celestial page so each module reads as a
+     field plate instead of another flat white card. */
+  --atlas-navy: #0c2348;
+  --atlas-navy-2: #173a69;
+  --atlas-ink: #16273f;
+  --atlas-muted: #566980;
+  --atlas-brass: #b39043;
+  --atlas-brass-deep: #7d6018;
+  --atlas-gold: #ede3af;
+  --atlas-parchment: #fdfaf1;
+  --atlas-paper: #f8fafc;
+  --atlas-line: rgba(12, 35, 72, 0.16);
+  --atlas-hairline: rgba(12, 35, 72, 0.09);
+  --atlas-shadow: 0 8px 22px rgba(8, 26, 58, 0.07);
   /* `.home-map-page` already pins this to 100vh + overflow:hidden, which kills
      document scrolling — `.enzyme-atlas-main` below is the real scroll box. */
   position: relative;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page,
+.app-shell:not(.home-shell) .enzyme-atlas-page :is(button, input, select, code, h1, h2, h3, h4) {
+  font-family: var(--enzyme-font);
 }
 
 .app-shell:has(.enzyme-atlas-page) {
@@ -79,23 +100,30 @@
   bottom: 0;
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
-  background: #f5f9fc;
+  background:
+    radial-gradient(900px 420px at 92% -6%, rgba(237, 227, 175, 0.36), transparent 62%),
+    radial-gradient(760px 420px at 6% 108%, rgba(23, 58, 105, 0.12), transparent 64%),
+    #edf3f8;
 }
 
 .enzyme-module-rail {
   min-height: 0;
   overflow-y: auto;
   padding: 18px 14px 24px;
-  border-right: 1px solid var(--celestial-line, #c7d5e0);
-  background: rgba(255, 255, 255, 0.72);
+  border-right: 1px solid rgba(6, 18, 40, 0.9);
+  background:
+    radial-gradient(300px 220px at 50% 0%, rgba(237, 227, 175, 0.12), transparent 72%),
+    linear-gradient(180deg, #0b2145 0%, #0f2a55 58%, #0b2349 100%);
+  box-shadow: inset -1px 0 0 rgba(237, 227, 175, 0.1);
+  scrollbar-color: #47638c transparent;
 }
 
 .enzyme-module-rail-title {
   padding: 0 10px 10px;
-  color: var(--celestial-muted, #607086);
-  font-size: 12px;
+  color: #cbb46c;
+  font-size: 13.5px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -113,8 +141,8 @@
   border-left: 2px solid transparent;
   border-radius: 0 6px 6px 0;
   background: transparent;
-  color: var(--celestial-muted, #607086);
-  font-size: 15px;
+  color: #b7c7dc;
+  font-size: 16.5px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -122,15 +150,15 @@
 }
 
 .enzyme-module-rail button:hover {
-  background: rgba(237, 227, 175, 0.28);
-  color: var(--celestial-navy, #081a3a);
+  background: rgba(237, 227, 175, 0.1);
+  color: #f8f4e6;
 }
 
 .enzyme-module-rail button.is-active {
-  border-left-color: #d3be63;
-  background: rgba(237, 227, 175, 0.4);
-  color: var(--celestial-navy, #081a3a);
-  font-weight: 800;
+  border-left-color: #e3d089;
+  background: linear-gradient(90deg, rgba(237, 227, 175, 0.24), rgba(237, 227, 175, 0.07));
+  color: #fbf7e6;
+  font-weight: 750;
 }
 
 .enzyme-atlas-main {
@@ -160,10 +188,9 @@
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts dt,
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-copy-list span,
 .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid span,
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div > span,
 .app-shell:not(.home-shell) .enzyme-atlas-page .sequence-summary span,
 .app-shell:not(.home-shell) .enzyme-atlas-page .muted-copy,
-.app-shell:not(.home-shell) .enzyme-atlas-page .detail-atlas-hero p,
-.app-shell:not(.home-shell) .enzyme-atlas-page .detail-name-stack p,
 .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-card-head p,
 .app-shell:not(.home-shell) .enzyme-atlas-page .reference-row p {
   color: var(--celestial-muted, #607086);
@@ -172,39 +199,63 @@
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts div,
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-copy-list div,
 .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid div,
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div,
 .app-shell:not(.home-shell) .enzyme-atlas-page .sequence-summary div {
   border-top-color: var(--celestial-line-soft, #dce7ef);
 }
 
-/* --- Sequence viewer ------------------------------------------------------
-   `app.css` paints `.amino-sequence-view` near-black for the non-home shell
-   (app.css:6418) and its `.sequence-line code` near-white (app.css:6427) — but
-   the length ruler only ever had a light-theme colour (app.css:4878, which has
-   no dark counterpart at all). On the dark panel the residue numbers therefore
-   sat at roughly 1.3:1 contrast and the scale was unreadable. The enzyme page
-   renders on the light celestial background, so the panel goes back to light
-   and the ruler darkens to the page's muted ink. The shell prefix is again
-   deliberate: it out-specifies the 3-class app.css selector. */
+/* Keep the six groups of ten residues aligned across rows. The plate is a pale
+   blue well with a soft gold wash so the long sequence stays quiet under the
+   parchment cards while the brass row numbers still anchor the eye. */
 .app-shell:not(.home-shell) .enzyme-atlas-page .amino-sequence-view {
-  border-color: var(--celestial-line, #c7d5e0);
-  background: rgba(247, 250, 252, 0.9);
+  display: grid;
+  grid-template-columns: 40px repeat(6, max-content);
+  gap: 7px 16px;
+  align-items: end;
+  padding: 14px 16px;
+  border: 1px solid rgba(12, 35, 72, 0.14);
+  border-radius: 8px;
+  background:
+    radial-gradient(520px 220px at 88% -10%, rgba(237, 227, 175, 0.28), transparent 70%),
+    linear-gradient(180deg, #f7fbfd 0%, #edf4f9 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  scrollbar-color: #b9c9d9 #eef4f9;
 }
 
-.app-shell:not(.home-shell) .enzyme-atlas-page .sequence-line code {
-  color: #243043;
+.enzyme-atlas-page .amino-sequence-row {
+  display: contents;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
 }
 
-/* `code` carries the UA default `font-family: monospace`, which beats
-   inheritance from `.amino-sequence-row` — on Chinese Windows that resolves to
-   the NSimSun bitmap face, barely legible at 13px. Name real Latin monospace
-   faces first (Consolas on Windows, Menlo on macOS). */
-.enzyme-atlas-page .sequence-line code {
-  font-family: Consolas, "Cascadia Mono", "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+.amino-sequence-row > div {
+  display: grid;
+  justify-self: start;
+  justify-items: end;
 }
 
-.enzyme-atlas-page .sequence-ruler,
-.enzyme-atlas-page .sequence-line > span {
-  color: var(--celestial-muted, #607086);
+.amino-sequence-row > span {
+  grid-column: 1;
+  line-height: 24px;
+  color: var(--atlas-brass-deep);
+  font-size: 14.5px;
+  font-weight: 700;
+  user-select: none;
+}
+
+.amino-sequence-row > div > span {
+  color: #68798e;
+  font-size: 14px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.amino-sequence-row code {
+  color: var(--atlas-ink);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: 0.045em;
 }
 
 /* --- Modules -------------------------------------------------------------- */
@@ -218,8 +269,153 @@
   margin-top: 24px;
 }
 
-.enzyme-module .section-title-row h3 {
-  margin: 0 0 10px;
+.enzyme-module .section-title-row {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+/* Heading weight carries the module hierarchy (the page is locked to one
+   font family, so no serif display face here). */
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-module .section-title-row :is(h1, h3) {
+  margin: 0;
+  color: var(--atlas-navy);
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-module .section-title-row h3::before {
+  content: none;
+}
+
+.enzyme-basic-header .detail-hero-actions {
+  flex-direction: row;
+  gap: 8px;
+}
+
+/* Shared card surface for the basic facts and sequence blocks. */
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-card {
+  border: 1px solid var(--atlas-line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--atlas-parchment) 0%, var(--atlas-paper) 100%);
+  box-shadow: var(--atlas-shadow);
+  backdrop-filter: none;
+}
+
+.enzyme-basic-header .detail-hero-actions .secondary-button {
+  width: auto;
+  min-height: 36px;
+  padding-inline: 12px;
+  border-color: rgba(12, 35, 72, 0.22);
+  background: #ffffff;
+  color: var(--atlas-navy);
+  font-size: 15.5px;
+  font-weight: 650;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-basic-header .secondary-button:hover {
+  border-color: rgba(177, 141, 61, 0.7);
+  background: rgba(237, 227, 175, 0.34);
+}
+
+/* --- Basic information: a bound ledger sheet ------------------------------ */
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .main-detail-card {
+  padding: 18px 22px;
+  border-top: 3px solid var(--atlas-navy);
+}
+
+.enzyme-atlas-page .detail-facts {
+  margin: 0 -10px;
+  gap: 0;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts > div {
+  grid-template-columns: minmax(160px, 21%) minmax(0, 1fr);
+  align-items: baseline;
+  padding: 9px 10px;
+  border-top: 1px solid var(--atlas-hairline);
+  border-radius: 4px;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts > div:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts > div:last-child {
+  padding-bottom: 2px;
+}
+
+/* Alternating rows carry a cool navy wash so the eye can track label to value
+   across the full width without hard grid lines. */
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts > div:nth-child(2n) {
+  background: rgba(12, 35, 72, 0.032);
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts dt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--atlas-muted);
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
+}
+
+.enzyme-atlas-page .detail-facts dt::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--atlas-brass);
+  transform: translateY(-1px);
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts dd {
+  color: var(--atlas-ink);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts > div:first-child dd {
+  color: var(--atlas-navy);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #18528c;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(24, 82, 140, 0.4);
+  text-underline-offset: 3px;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts a:hover {
+  color: var(--atlas-brass-deep);
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 600px) {
+  .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-detail-page {
+    padding: 16px 12px 72px;
+  }
+
+  .app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
 }
 
 .enzyme-subsection-row {
@@ -228,7 +424,7 @@
 
 /* --- Sequence blocks (canonical + one per isoform) ------------------------ */
 
-.enzyme-sequence-block {
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-sequence-block {
   padding: 16px 18px;
 }
 
@@ -245,41 +441,61 @@
 }
 
 .enzyme-sequence-head strong {
-  color: var(--celestial-navy, #081a3a);
-  font-size: 16px;
+  color: var(--atlas-navy);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .enzyme-sequence-head .small-text-button {
   margin-left: auto;
 }
 
+.enzyme-module .small-text-button {
+  padding: 5px 12px;
+  border: 1px solid rgba(12, 35, 72, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--atlas-navy);
+  font-size: 15px;
+  font-weight: 700;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.enzyme-module .small-text-button:hover {
+  border-color: rgba(177, 141, 61, 0.7);
+  background: rgba(237, 227, 175, 0.4);
+  color: var(--atlas-brass-deep);
+}
+
 .enzyme-sequence-badge {
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(8, 26, 58, 0.07);
-  color: var(--celestial-ink, #101b2d);
-  font-size: 13px;
+  background: rgba(12, 35, 72, 0.08);
+  color: #2c415e;
+  font-size: 14.5px;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 /* The canonical sequence's UniProt isoform id (usually "-1"). Outlined rather
    than filled so it reads as an identifier, not another measurement. */
 .enzyme-sequence-badge.is-id {
-  border: 1px solid rgba(43, 93, 138, 0.3);
-  background: transparent;
-  color: #2b5d8a;
+  border: 1px solid rgba(177, 141, 61, 0.55);
+  background: rgba(237, 227, 175, 0.28);
+  color: var(--atlas-brass-deep);
 }
 
 /* Isoform blocks read as a variant of the canonical block, not a peer card. */
-.enzyme-isoform-block {
-  border-left: 3px solid rgba(211, 190, 99, 0.72);
-  background: linear-gradient(180deg, rgba(250, 247, 233, 0.9), rgba(255, 255, 255, 0.94));
+.app-shell:not(.home-shell) .enzyme-atlas-page .detail-card.enzyme-isoform-block {
+  border-left: 3px solid var(--atlas-brass);
+  background: linear-gradient(180deg, #fbf5e2 0%, var(--atlas-paper) 100%);
 }
 
 .enzyme-isoform-delta {
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }
 
@@ -298,14 +514,57 @@
   color: var(--celestial-muted, #607086);
 }
 
-/* --- Two-dimensional tables (GO terms + sequence cross-references) --------
-   Mirrors the download table idiom in inner-pages.css: solid pale header with
-   top-only radius, rows separated by a single 1px border, zebra striping.
-   The base grid is the three-column cross-reference table; the GO table is
-   narrower and overrides it via `.is-two-col` below. */
+/* "Copied" pill that pops beside the pointer after a successful copy. */
+.enzyme-copy-toast {
+  position: fixed;
+  z-index: 90;
+  padding: 5px 12px;
+  border: 1px solid rgba(237, 227, 175, 0.5);
+  border-radius: 999px;
+  background: var(--atlas-navy);
+  box-shadow: 0 8px 18px rgba(8, 26, 58, 0.28);
+  color: #f6efd6;
+  font-family: var(--enzyme-font);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+  animation: enzyme-copy-toast 1.5s ease-out forwards;
+}
 
-.enzyme-xref-table {
-  border-radius: 6px;
+@keyframes enzyme-copy-toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 6px)) scale(0.96);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 12px)) scale(1);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 18px));
+  }
+}
+
+/* --- Two-dimensional tables (GO terms + sequence cross-references) --------
+   A navy header band caps each table, like the title plate of an atlas sheet,
+   with hairline-ruled rows over a warm parchment wash. The base grid is the
+   three-column cross-reference table; the GO table is narrower and overrides
+   it via `.is-two-col` below. */
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-table {
+  overflow: hidden;
+  border: 1px solid var(--atlas-line);
+  border-radius: 10px;
+  background: #fcfdfe;
+  box-shadow: var(--atlas-shadow);
 }
 
 .enzyme-xref-head,
@@ -323,40 +582,49 @@
   align-items: start;
 }
 
-.enzyme-xref-head {
-  padding: 10px 12px;
-  border: 1px solid var(--celestial-line, #c7d5e0);
-  border-bottom: 0;
-  border-radius: 6px 6px 0 0;
-  background: #e8f1f6;
-  color: var(--celestial-ink, #101b2d);
-  font-size: 13px;
-  font-weight: 800;
+.enzyme-atlas-page .enzyme-xref-head {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, #0b2247 0%, var(--atlas-navy-2) 100%);
+  box-shadow: inset 0 -2px 0 rgba(237, 227, 175, 0.55);
+  color: #f3e8bc;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .enzyme-xref-body {
-  border-radius: 0 0 6px 6px;
+  border-radius: 0;
 }
 
-.enzyme-xref-row {
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--celestial-line, #c7d5e0);
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-row {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--atlas-hairline);
+  background: transparent;
+  color: var(--atlas-ink);
+  font-size: 17px;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-row:first-child {
   border-top: 0;
-  background: rgba(255, 255, 255, 0.94);
-  font-size: 14.5px;
 }
 
-.enzyme-xref-row:nth-child(2n) {
-  background: rgba(249, 252, 254, 0.92);
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-row:nth-child(2n) {
+  background: rgba(237, 227, 175, 0.16);
 }
 
-.enzyme-xref-row:hover {
-  border-color: rgba(211, 190, 99, 0.54);
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-row:hover {
+  background: rgba(237, 227, 175, 0.34);
+  box-shadow: inset 3px 0 0 var(--atlas-brass);
 }
 
 .enzyme-xref-row:last-child {
-  border-radius: 0 0 6px 6px;
+  border-radius: 0;
 }
 
 /* One sequence cross-reference cell: the accession, then its database links. */
@@ -368,9 +636,16 @@
 }
 
 .enzyme-xref-acc {
-  color: var(--celestial-navy, #081a3a);
+  color: var(--atlas-navy);
+  font-size: 17px;
   font-weight: 700;
-  font-family: Consolas, "Cascadia Mono", "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.enzyme-xref-term {
+  color: var(--atlas-ink);
+  font-size: 17px;
   overflow-wrap: anywhere;
 }
 
@@ -388,20 +663,21 @@
   align-items: center;
   gap: 4px;
   color: #2b5d8a;
-  font-size: 13.5px;
+  font-size: 15.5px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .enzyme-xref-cell a:hover,
 .enzyme-xref-acc a:hover {
-  color: #8a5a12;
+  color: var(--atlas-brass-deep);
 }
 
 /* Molecule type / absent side — plain, secondary text. */
 .enzyme-xref-molecule,
 .enzyme-xref-none {
-  color: var(--celestial-muted, #607086);
+  color: var(--atlas-muted);
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
 
@@ -413,48 +689,181 @@
 
 /* --- Reactions ------------------------------------------------------------ */
 
-/* Reaction SMILES run to hundreds of characters with no spaces to break on, so
-   they need to wrap mid-token and set in a monospace face to stay scannable. */
-.enzyme-atlas-page .reaction-meta-grid .is-smiles strong {
-  font-family: Consolas, "Cascadia Mono", "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-card {
+  padding: 18px 20px;
+  border: 1px solid var(--atlas-line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--atlas-parchment) 0%, var(--atlas-paper) 150px, #f4f8fb 100%);
+  box-shadow: var(--atlas-shadow);
+  backdrop-filter: none;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-card-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--atlas-hairline);
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-card-head strong {
+  color: var(--atlas-navy);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+}
+
+/* Direction reads as a small stamp rather than loose gray text. */
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-card-head p {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 9px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(12, 35, 72, 0.07);
+  color: var(--atlas-muted);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.enzyme-atlas-page .reaction-card-head > a,
+.enzyme-atlas-page .reaction-card-head > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #2b5d8a;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.enzyme-atlas-page .reaction-card-head > a:hover {
+  color: var(--atlas-brass-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Meta rows sit inside a tinted spec panel so they stop reading as more white
+   lines floating in a white card. */
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid {
+  margin-top: 14px;
+  padding: 2px 12px;
+  border: 1px solid var(--atlas-hairline);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  gap: 0;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid div {
+  grid-template-columns: minmax(110px, 140px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--atlas-hairline);
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid div:first-child {
+  border-top: 0;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid span {
+  color: var(--atlas-muted);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid strong {
+  color: var(--atlas-ink);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+/* Allow long SMILES strings to wrap within the value column. */
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid .is-smiles strong {
+  color: #33455c;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 /* Substrate/product chips link out to ChEBI. The arrow goes inside the chip and
    is sized down to the 9px label, with the stroke thickened so a hairline glyph
    still reads at that scale. */
-.enzyme-atlas-page .reaction-compounds a.tag.is-chebi {
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds {
+  margin-top: 14px;
+  gap: 0;
+  /* Match the meta panel's 1px border + 12px padding so labels and values line up. */
+  padding: 0 13px;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div {
+  grid-template-columns: minmax(110px, 140px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--atlas-hairline);
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div:first-child {
+  border-top: 0;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div > span {
+  color: var(--atlas-muted);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds .tag {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  padding: 5px 10px;
+  border: 1px solid rgba(177, 141, 61, 0.45);
+  border-radius: 999px;
+  background: rgba(237, 227, 175, 0.55);
+  color: #3d3413;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.enzyme-atlas-page .reaction-compounds a.tag.is-chebi svg {
-  flex: none;
-  stroke-width: 2.75;
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds a.tag.is-chebi:hover {
+  border-color: var(--atlas-navy);
+  background: var(--atlas-navy);
+  color: #f6efd6;
 }
 
-.enzyme-atlas-page .reaction-compounds a.tag.is-chebi:hover {
-  background: rgba(43, 93, 138, 0.18);
-  color: #2b5d8a;
-}
-
-.enzyme-atlas-page .reaction-compounds a.tag.is-chebi:focus-visible {
-  background: rgba(43, 93, 138, 0.18);
-  color: #2b5d8a;
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds a.tag.is-chebi:focus-visible {
+  border-color: var(--atlas-navy);
+  background: var(--atlas-navy);
+  color: #f6efd6;
   outline: 2px solid #2b5d8a;
   outline-offset: 1px;
 }
 
+.app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds a.tag.is-chebi svg {
+  flex: none;
+  stroke-width: 2.75;
+}
+
 /* The drawing comes from Rhea, so it needs the licence's attribution alongside
-   it. Same light-panel repair as the sequence viewer: app.css:5990 darkens this
-   panel for the non-home shell while its text rules assume a light one. */
+   it. Cream drawing sheet with a faint gold wash keeps the diagram from
+   glaring against the parchment card. */
 .app-shell:not(.home-shell) .enzyme-atlas-page .atom-map-wrap {
-  border-color: var(--celestial-line, #c7d5e0);
-  background: rgba(255, 255, 255, 0.86);
+  margin-top: 16px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--atlas-line);
+  border-radius: 10px;
+  background:
+    radial-gradient(420px 200px at 50% 0%, rgba(237, 227, 175, 0.18), transparent 75%),
+    #fdfbf5;
 }
 
 .enzyme-atlas-page .atom-map-wrap {
@@ -477,33 +886,17 @@
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 10px;
-  color: var(--celestial-muted, #607086);
-  font-size: 13px;
-  font-weight: 800;
+  color: var(--atlas-brass-deep);
+  font-size: 15.5px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.enzyme-atlas-page .atom-map-head a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #2b5d8a;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  text-decoration: none;
-}
-
-.enzyme-atlas-page .atom-map-head a:hover {
-  color: #8a5a12;
-}
-
 .enzyme-atlas-page .atom-map-credit {
   margin: 10px 0 0;
-  color: var(--celestial-muted, #607086);
-  font-size: 13px;
+  color: var(--atlas-muted);
+  font-size: 14.5px;
   line-height: 1.5;
 }
 
@@ -514,10 +907,18 @@
 
 /* --- References ----------------------------------------------------------- */
 
-.enzyme-reference-row {
+/* Each citation is an index card: warm paper, a brass rule on the binding edge
+   and outlined jump pills on the right. */
+.app-shell:not(.home-shell) .enzyme-atlas-page .reference-row.enzyme-reference-row {
   align-items: flex-start;
   gap: 16px;
-  padding: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--atlas-line);
+  border-left: 3px solid rgba(177, 141, 61, 0.72);
+  border-radius: 10px;
+  background: linear-gradient(90deg, #fdfbf4 0%, #f8fafc 65%);
+  box-shadow: 0 6px 16px rgba(8, 26, 58, 0.06);
+  backdrop-filter: none;
 }
 
 .enzyme-reference-main {
@@ -534,24 +935,47 @@
   justify-content: flex-end;
 }
 
-.enzyme-reference-title {
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-reference-row .reference-links a {
+  padding: 5px 11px;
+  border: 1px solid rgba(12, 35, 72, 0.18);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--atlas-navy);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-reference-row .reference-links a:hover {
+  border-color: var(--atlas-navy);
+  background: var(--atlas-navy);
+  color: #f6efd6;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-reference-row .enzyme-reference-title {
   display: block;
-  color: var(--celestial-navy, #081a3a);
-  font-size: 15.5px;
-  line-height: 1.4;
+  color: var(--atlas-navy);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.003em;
 }
 
 /* The title links to the article. It has to keep reading as a heading — the
    `strong` it replaced was bold — so the affordance is the hover, not a link
    colour. */
-.enzyme-reference-title.is-link {
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-reference-row a.enzyme-reference-title.is-link {
   font-weight: 700;
   text-decoration: none;
 }
 
-.enzyme-reference-title.is-link:hover {
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-reference-row a.enzyme-reference-title.is-link:hover {
+  background: transparent;
   color: #2b5d8a;
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .enzyme-reference-title.is-link:focus-visible {
@@ -564,15 +988,18 @@
   vertical-align: -1px;
 }
 
-.enzyme-reference-authors,
-.enzyme-reference-citation {
-  margin: 4px 0 0;
-  color: var(--celestial-muted, #607086);
-  font-size: 14px;
-  line-height: 1.45;
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-reference-row .enzyme-reference-authors,
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-reference-row .enzyme-reference-citation {
+  margin: 5px 0 0;
+  color: var(--atlas-muted);
+  font-size: 15.5px;
+  line-height: 1.5;
 }
 
-.enzyme-reference-citation {
+/* Journal / volume / year borrows the brass ink so the citation line separates
+   from the author list at a glance. */
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-reference-row .enzyme-reference-citation {
+  color: var(--atlas-brass-deep);
   font-style: italic;
 }
 
@@ -580,26 +1007,27 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 7px;
+  margin-top: 8px;
 }
 
 .enzyme-reference-tag {
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(8, 26, 58, 0.07);
-  color: var(--celestial-muted, #607086);
-  font-size: 12px;
+  background: rgba(12, 35, 72, 0.07);
+  color: #3f5169;
+  font-size: 14px;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .enzyme-reference-tag.is-position {
-  background: rgba(237, 227, 175, 0.44);
-  color: #6b5a17;
+  background: rgba(237, 227, 175, 0.72);
+  color: #6b5312;
 }
 
 .enzyme-reference-tag.is-review {
-  background: rgba(43, 93, 138, 0.12);
-  color: #2b5d8a;
+  background: rgba(23, 58, 105, 0.12);
+  color: #1f4c7d;
 }
 
 /* --- Narrow screens ------------------------------------------------------- */
@@ -619,7 +1047,7 @@
   .enzyme-module-rail {
     padding: 8px 12px;
     border-right: 0;
-    border-bottom: 1px solid var(--celestial-line, #c7d5e0);
+    border-bottom: 1px solid rgba(6, 18, 40, 0.9);
     overflow-x: auto;
     overflow-y: hidden;
   }
@@ -643,7 +1071,8 @@
 
   .enzyme-module-rail button.is-active {
     border-left-color: transparent;
-    border-bottom-color: #d3be63;
+    border-bottom-color: #e3d089;
+    background: linear-gradient(180deg, rgba(237, 227, 175, 0.22), rgba(237, 227, 175, 0.06));
   }
 }
 
@@ -653,32 +1082,34 @@
   }
 
   /* Drop the header row; each cell carries its own label instead. */
-  .enzyme-xref-head {
+  .enzyme-atlas-page .enzyme-xref-head {
     display: none;
   }
 
-  .enzyme-xref-row {
+  .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
-    padding: 10px 12px;
-    border-top: 1px solid var(--celestial-line, #c7d5e0);
+    padding: 10px 14px;
+    border-top: 1px solid var(--atlas-hairline);
   }
 
-  .enzyme-xref-row:first-child {
+  .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-row:first-child {
     border-top: 0;
-    border-radius: 6px 6px 0 0;
+    border-radius: 0;
   }
 
   /* Each cell needs its own label once the header row is gone. These have to be
      scoped by table variant: `.enzyme-xref-acc` means "GO ID" in the two-column
      GO table but "Nucleotide sequence" in the pair table, so an unscoped rule
      would mislabel one of them. */
-  .enzyme-xref-table.is-two-col .enzyme-xref-row .enzyme-xref-acc::before,
-  .enzyme-xref-table.is-two-col .enzyme-xref-row .enzyme-xref-term::before,
-  .enzyme-xref-table.is-seq-pairs .enzyme-xref-row .enzyme-xref-cell::before,
-  .enzyme-xref-table.is-seq-pairs .enzyme-xref-row .enzyme-xref-molecule::before {
-    color: var(--celestial-muted, #607086);
-    font-weight: 600;
+  .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-table.is-two-col .enzyme-xref-row .enzyme-xref-acc::before,
+  .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-table.is-two-col .enzyme-xref-row .enzyme-xref-term::before,
+  .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-table.is-seq-pairs .enzyme-xref-row .enzyme-xref-cell::before,
+  .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-xref-table.is-seq-pairs .enzyme-xref-row .enzyme-xref-molecule::before {
+    color: var(--atlas-brass-deep);
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
   }
 
   .enzyme-xref-table.is-two-col .enzyme-xref-row .enzyme-xref-acc::before {
@@ -707,8 +1138,15 @@
     content: 'Molecule type · ';
   }
 
-  .enzyme-reference-row {
+  .app-shell:not(.home-shell) .enzyme-atlas-page .reference-row.enzyme-reference-row {
     flex-direction: column;
     gap: 10px;
+  }
+
+  /* Text-only labels in the reactions spec grid stack like the facts table. */
+  .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid div,
+  .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 }

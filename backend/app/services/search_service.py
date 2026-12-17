@@ -3,6 +3,7 @@ Entry search service: multi-field weighted UNION search with AND/OR/NOT support.
 """
 
 from collections import Counter
+import json
 import hashlib
 import re
 from typing import List, NamedTuple, Optional, Tuple, Dict
@@ -11,6 +12,7 @@ from sqlalchemy import text, select, func
 from sqlalchemy.sql import text as sa_text
 from sqlalchemy.exc import ProgrammingError, OperationalError
 
+from app.services.table_cache import TableIdCache
 from app.models import Enzyme, Gene, Reaction, EnzymeReactionEdge, EnzymeSolubilityScore
 from app.schemas.enzyme import EnzymeCard, TableEnzymeCard
 from app.schemas.common import Pagination
@@ -179,6 +181,9 @@ def _ec_sort_key(ec: str) -> Tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", ec))
 
 
+_table_ids = TableIdCache()
+
+
 async def search_enzyme_table(
     db: AsyncSession,
     q: str,
@@ -188,6 +193,7 @@ async def search_enzyme_table(
     display_source_types: Optional[List[str]] = None,
     display_organism_names: Optional[List[str]] = None,
     display_ec_prefixes: Optional[List[List[str]]] = None,
+    offset: int = 0,
 ) -> Tuple[List[TableEnzymeCard], int]:
     """Search for enzymes and aggregate each enzyme's reaction EC numbers.
 
@@ -207,9 +213,7 @@ async def search_enzyme_table(
     方向还会随查询翻转(`synthase` 留 98.5% swiss_prot), 因为 score 与「来源」这个
     维度毫不相关 —— 所以「提高上限」只能缩小偏差, 消除不了它。
 
-    返回的 ``total`` 是 **LIMIT 之前的真实命中数**(``COUNT(*) OVER ()``),
-    与 ``len(cards)`` 是两件事 —— 后者被 ``limit`` 截过。筛选之后若命中集仍超过
-    ``limit``, 页面会显示「2000 of 55712」这样的形态, 那正是诚实的读法。
+    按相关度和酶编号确定顺序，短时复用编号列表。只加载本页卡片，total 保持为全部命中数。
 
     ⚠️ ``display_*`` 与 ``source_types`` **必须保持是两组参数**: 前者只属于检索结果页,
     后者在 App 里跨页保持且 BLAST / 图谱也认它。看混了就会重演
@@ -221,13 +225,23 @@ async def search_enzyme_table(
         organism_names=display_organism_names,
         ec_prefixes=display_ec_prefixes,
     )
-    scored = await _table_matches(db, q, input_type, scope, limit)
-    enzyme_ids = [eid for eid, _ in scored.rows]
-    if not enzyme_ids:
-        return [], scored.total
+    ids = await _ranked_table_ids(db, q, input_type, scope)
+    page_ids = ids[offset:offset + limit]
+    cards = await _aggregate_table_cards(db, list(page_ids)) if page_ids else []
+    return cards, len(ids)
 
-    cards = await _aggregate_table_cards(db, enzyme_ids)
-    return cards, scored.total
+
+async def _ranked_table_ids(db: AsyncSession, q: str, input_type: Optional[str],
+                            scope: "ScopeFilters") -> Tuple[str, ...]:
+    # Keep every filter in the key. Page size and offset only affect the final slice.
+    key = hashlib.sha256(json.dumps([q.strip(), input_type, scope]).encode()).digest()
+
+    async def load():
+        matches = await _table_matches(db, q, input_type, scope, limit=None)
+        matches.rows.sort(key=lambda item: (-item[1], item[0]))
+        return tuple(enzyme_id for enzyme_id, _ in matches.rows)
+
+    return await _table_ids.get_or_load(key, load)
 
 
 async def _table_matches(db: AsyncSession, q: str, input_type: Optional[str],
@@ -250,11 +264,11 @@ async def table_organism_counts(
     """Count each matched enzyme once before paging, ignoring only the organism filter."""
     scope = ScopeFilters(source_types=source_types, display_source_types=display_source_types,
                          ec_prefixes=display_ec_prefixes)
-    matches = await _table_matches(db, q, input_type, scope, limit=None)
+    matches = await _ranked_table_ids(db, q, input_type, scope)
     counts = Counter()
     # Fetch only grouped names, never the sequences, evidence or reaction cards.
-    for start in range(0, len(matches.rows), 5000):
-        ids = [eid for eid, _ in matches.rows[start:start + 5000]]
+    for start in range(0, len(matches), 5000):
+        ids = matches[start:start + 5000]
         rows = await db.execute(
             select(Enzyme.organism_name, func.count())
             .where(Enzyme.enzyme_id.in_(ids))
