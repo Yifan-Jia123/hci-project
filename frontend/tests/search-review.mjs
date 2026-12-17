@@ -50,6 +50,16 @@ async function newPage(t, width = 390) {
   return page
 }
 
+async function checkQueueIcon(button) {
+  const icon = button.locator('svg.lucide-list-plus')
+  await icon.waitFor()
+  const outer = await button.boundingBox()
+  const inner = await icon.boundingBox()
+  assert.ok(inner.width >= 14 && inner.height >= 14)
+  assert.ok(Math.abs(outer.x + outer.width / 2 - inner.x - inner.width / 2) < 1)
+  assert.ok(Math.abs(outer.y + outer.height / 2 - inner.y - inner.height / 2) < 1)
+}
+
 test('map controls clear the sidebar and expanded details fit the available space', async t => {
   const page = await newPage(t, 1366)
   await page.setViewportSize({ width: 1366, height: 768 })
@@ -77,6 +87,7 @@ test('map controls clear the sidebar and expanded details fit the available spac
 
   await page.locator('.home-map-path.multi').first().dispatchEvent('click')
   await page.locator('.live-enzyme-stack .enzyme-card').first().waitFor()
+  await checkQueueIcon(page.locator('.live-enzyme-stack .card-check[aria-pressed=false]').first())
   const stack = await page.locator('.live-enzyme-stack').boundingBox()
   for (const selector of ['.atlas-tools', '.database-assistant-trigger']) {
     assert.ok(stack.y + stack.height < (await page.locator(selector).boundingBox()).y)
@@ -137,6 +148,7 @@ test('queue selection leaves the title clear and export fields use two columns',
   })
   await page.goto('/search?q=' + encodeURIComponent(query))
   const card = page.locator('.search-table-card').first()
+  await checkQueueIcon(card.locator('.search-table-card-check'))
   await card.locator('.search-table-card-check').click()
   await card.locator('.search-table-card-check.checked').waitFor()
   assert.equal(await card.getAttribute('aria-current'), null)
@@ -262,6 +274,65 @@ test('tool drawers share the navy and gold theme and structure editor follows th
   assert.equal(await blast.locator('.blast-run').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(237, 227, 175)')
 })
 
+test('pages stay at the bottom, reach the last match and reuse recently viewed rows', async t => {
+  const page = await newPage(t, 1366)
+  const calls = []
+  await page.route('**/search/table?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const offset = Number(params.get('offset'))
+    const total = params.get('q') === 'short' ? 1 : 95869
+    calls.push(offset)
+    const items = Array.from({ length: Math.min(Number(params.get('limit')), total - offset) }, (_, i) => ({
+      enzymeId: 'R' + (offset + i), primaryName: 'Result ' + (offset + i),
+      organismName: 'Sample', sourceTypes: [], ecNumbers: [], reactionCount: 0,
+    }))
+    return route.fulfill({ json: { success: true, data: { items, total } } })
+  })
+  await page.goto('/search?q=test')
+  const bar = page.locator('.search-pagination')
+  const bottom = async () => {
+    const rect = await bar.boundingBox()
+    assert.ok(Math.abs(rect.y + rect.height - page.viewportSize().height) < 1)
+    assert.equal(await bar.evaluate(el => el.scrollWidth > el.clientWidth), false)
+  }
+  const first = page.locator('.search-table-card h3').first()
+  const ready = async n => {
+    await page.locator('.search-pagination[aria-busy=false]').waitFor()
+    assert.equal(await first.innerText(), 'Result ' + n)
+  }
+  await ready(0)
+  assert.equal(await page.locator('.search-table-card').count(), 100)
+  await page.locator('.search-table-main').evaluate(el => { el.scrollTop = el.scrollHeight })
+  await bottom()
+  const numbers = bar.locator('button')
+  await numbers.last().click()
+  await ready(100)
+  assert.equal(await page.locator('.search-table-main').evaluate(el => el.scrollTop), 0)
+  await numbers.first().click()
+  await ready(0)
+  assert.deepEqual(calls, [0, 100])
+  await numbers.filter({ hasText: /^959$/ }).click()
+  await ready(95800)
+  assert.equal(await page.locator('.search-table-card').count(), 69)
+  assert.ok(await numbers.last().isDisabled())
+  const size = bar.locator('input')
+  await size.fill('7')
+  await size.press('Enter')
+  await ready(0)
+  assert.equal(await page.locator('.search-table-card').count(), 7)
+  await numbers.last().click()
+  await ready(7)
+  const input = page.locator('.search-table-search-bar input')
+  await input.fill('short')
+  await input.press('Enter')
+  await ready(0)
+  assert.equal(await page.locator('.search-table-card').count(), 1)
+  await bottom()
+  await page.setViewportSize({ width: 320, height: 720 })
+  await bottom()
+  assert.ok(await numbers.first().isDisabled() && await numbers.last().isDisabled())
+})
+
 test('table retains all organism choices after refresh and opens the listed references', async t => {
   const page = await newPage(t)
   await page.goto('/search')
@@ -271,7 +342,10 @@ test('table retains all organism choices after refresh and opens the listed refe
   await input.fill(query)
   const response = page.waitForResponse(r => r.url().includes('/search/table?') && r.ok())
   await input.press('Enter')
-  const { data } = await (await response).json()
+  const firstPage = await response
+  const all = new URL(firstPage.url())
+  all.searchParams.set('limit', '2000')
+  const { data } = await (await page.request.get(all.href)).json()
   assert.equal(data.items.length, data.total, 'This sample needs a complete result page')
   const organisms = new Set(data.items.map(row => row.organismName || '__unknown__'))
   const matched = data.items.filter(row => row.organismName?.startsWith(species))
@@ -283,6 +357,7 @@ test('table retains all organism choices after refresh and opens the listed refe
   const options = menu.locator('.search-table-org-item')
   const choice = options.filter({ hasText: species })
   await menu.locator('summary').click()
+  await page.waitForFunction(count => document.querySelectorAll('.search-table-org-item').length === count, organisms.size)
   await choice.waitFor()
   assert.equal(await page.locator('.search-table-filter details[open]').count(), 1)
   assert.equal(await options.count(), organisms.size)

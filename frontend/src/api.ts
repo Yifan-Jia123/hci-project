@@ -744,6 +744,7 @@ export type TableEnzymePayload = {
 export async function searchTableEnzymes({
   q,
   limit = 2000,
+  offset = 0,
   sourceTypes,
   filterSourceTypes,
   filterOrganismNames,
@@ -752,6 +753,7 @@ export async function searchTableEnzymes({
 }: {
   q: string
   limit?: number
+  offset?: number
   /** 搜索集：只在圈定的来源里检索。与结果页自己的 "Data source" 显示筛选是两层。 */
   sourceTypes?: string[]
   /** 显示筛选：数据来源。与搜索集在 SQL 里 AND 叠加。 */
@@ -763,7 +765,7 @@ export async function searchTableEnzymes({
   /** 一次检索可能十几秒，改词/改筛选时必须取消上一次，否则请求叠队。 */
   signal?: AbortSignal
 }): Promise<TableEnzymePayload> {
-  const params = new URLSearchParams({ q, limit: String(limit) })
+  const params = new URLSearchParams({ q, limit: String(limit), offset: String(offset) })
   setSourceTypes(params, sourceTypes)
   setList(params, 'display_source_types', filterSourceTypes)
   setList(params, 'display_organism_names', filterOrganismNames)

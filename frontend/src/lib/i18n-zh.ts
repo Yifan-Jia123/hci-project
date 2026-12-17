@@ -211,7 +211,7 @@ export const ZH: Record<string, string> = {
   'Pathway results': '通路结果',
   'Run pathway search': '开始通路检索',
   'Route detail': '通路详情',
-  'Download route': '下载该通路',
+  'Add to list': '加入清单',
   'View this route\'s detail': '查看该通路详情',
   'Highlight this pathway on the map': '在地图上高亮该通路',
   'Back to pathway results': '返回通路结果',
@@ -232,8 +232,12 @@ export const ZH: Record<string, string> = {
 
   // ---- 检索页 ----
   'Results for': '检索结果',
-  'Loaded': '已加载',
-  'Only the first matches are loaded. Use filters to search all matches.': '当前只加载了前一部分记录。使用筛选条件可在全部命中记录中查找。',
+
+  'Result pages': '检索结果分页',
+  'Previous page': '上一页',
+  'Next page': '下一页',
+  'Page {page}': '第 {page} 页',
+  'Rows per page': '每页条数',
   'Table results': '表格结果',
   'Table result filters': '表格结果筛选',
   'Table results navigation': '表格结果导航',
@@ -365,7 +369,6 @@ export const ZH: Record<string, string> = {
   // ---- 第二批：多行文本节点 / 独立标签 ----
   'Clear selection': '清除选择',
   'Open search library': '打开检索库',
-  'Add to downloading table': '加入下载表格',
   'Display': '显示',
   'Non-membrane': '非膜蛋白',
   'Clear': '清除',
@@ -410,8 +413,8 @@ export const ZH: Record<string, string> = {
   'Total enzyme edges': '酶边总数',
   'Visible compound pairs': '可见化合物对',
   'Visible map edges': '可见图谱边',
-  'Remove route from downloading table': '从下载表格移除该通路',
-  'Add route to downloading table': '把该通路加入下载表格',
+  'Remove route from downloading table': '从待下载清单移除该通路',
+  'Add route to downloading table': '将通路加入待下载清单',
   'Membrane proteins exempt.': '膜蛋白不受此限制。',
   'Non-membrane only. Membrane proteins exempt.': '仅作用于非膜蛋白，膜蛋白不受限制。',
   'Hides non-membrane below': '隐藏分数低于',

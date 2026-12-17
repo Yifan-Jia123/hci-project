@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowUpRight, Check, Download, ExternalLink, FlaskConical, Loader2, ScanSearch, X } from 'lucide-react'
+import { ArrowUpRight, Check, Download, ExternalLink, FlaskConical, ListPlus, Loader2, ScanSearch, X } from 'lucide-react'
 import { loadBlastSubjects, loadEnzymeDetail, runBlastSearch } from '../api'
 import { sourceLabel } from '../lib/sourceLabels'
 import type { BlastHit, BlastPayload } from '../api'
@@ -405,9 +405,10 @@ export function BlastDrawer({
                           type="button"
                           className={`blast-queue ${queued ? 'checked' : ''}`}
                           onClick={() => onToggleQueue(queued ? hit.enzymeId : hitToEntity(hit))}
+                          aria-pressed={queued}
                           title={queued ? t('Remove from download list') : t('Add to download list')}
                         >
-                          {queued ? <Check size={15} /> : <Download size={15} />}
+                          {queued ? <Check size={15} /> : <ListPlus size={16} />}
                         </button>
                         <button type="button" className="blast-open-link" onClick={() => onOpenEnzyme(hit.enzymeId)}>
                           {t('Open detail')} <ArrowUpRight size={13} />

@@ -13,6 +13,7 @@ import {
   Download,
   ExternalLink,
   Layers,
+  ListPlus,
   Link2,
   Loader2,
   Plus,
@@ -3740,8 +3741,14 @@ export function CompoundGraphHome({
               }
               return (
                 <article key={group.key} className={`enzyme-card ${selected ? 'selected' : ''}`}>
-                  <button className="card-check" type="button" onClick={() => onToggleQueue(queueEntity)}>
-                    {queued ? <Check size={18} /> : <Download size={18} />}
+                  <button
+                    className="card-check"
+                    type="button"
+                    aria-pressed={queued}
+                    title={t(queued ? 'Remove from download list' : 'Add to download list')}
+                    onClick={() => onToggleQueue(queueEntity)}
+                  >
+                    {queued ? <Check size={18} /> : <ListPlus size={18} />}
                   </button>
                   <button className="enzyme-card-copy" type="button" aria-pressed={selected} onClick={() => openUnit(group)}>
                     {selectionLabel}
@@ -3824,7 +3831,7 @@ export function CompoundGraphHome({
                       aria-pressed={queued}
                       title={queued ? t('Remove route from downloading table') : t('Add route to downloading table')}
                     >
-                      {queued ? <Check size={14} /> : <Download size={14} />}
+                      {queued ? <Check size={14} /> : <ListPlus size={16} />}
                     </button>
                   </div>
                 )
@@ -3882,11 +3889,11 @@ export function CompoundGraphHome({
               type="button"
               onClick={openPicker}
               disabled={pickerOpen}
-              aria-label={t("Download route")}
+              aria-label={t("Add route to downloading table")}
               title={t("Pick an enzyme for each step, then add to the downloading table")}
             >
-              <Download size={14} />
-              <span>{t("Download")}</span>
+              <ListPlus size={16} />
+              <span>{t("Add to list")}</span>
             </button>
           </div>
         )}
@@ -4506,9 +4513,10 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                       className="secondary-button"
                       type="button"
                       disabled={!detail}
-                      title={detail ? undefined : t('Loading the record')}
+                      aria-pressed={queued}
+                      title={detail ? t(queued ? 'Remove from download list' : 'Add to download list') : t('Loading the record')}
                       onClick={() => detail && onToggleQueue(enzymeDetailQueueEntity(detail))}
-                    >{queued ? <Check size={15} /> : <Download size={15} />}{t(queued ? 'Queued' : 'Download')}</button>
+                    >{queued ? <Check size={15} /> : <ListPlus size={16} />}{t(queued ? 'Queued' : 'Add to list')}</button>
                   )}
                   <button className="secondary-button" type="button" onClick={handleDownload} disabled={!detail || downloadState === 'loading'}>{downloadState === 'loading' ? <Loader2 size={15} className="spin" /> : <Download size={15} />} {t('Export record')}</button>
                 </div>
@@ -5915,8 +5923,8 @@ function SelectedEnzymeDownload({
         title={zh ? '加入下载队列' : 'Add to download queue'}
         onClick={addToQueue}
       >
-        <Download size={15} />
-        {zh ? '批量下载' : 'Download selected'} ({entities.size})
+        <ListPlus size={16} />
+        {zh ? '批量加入清单' : 'Queue selected'} ({entities.size})
       </button>
       {added && <span role="status">{zh ? '已加入下载队列' : 'Added to the download queue'}</span>}
     </>
@@ -6852,7 +6860,7 @@ function PathwayEnzymePickerDrawer({
           {t('{picked}/{total} steps picked', { picked: chosenStepCount, total: steps.length })}
         </span>
         <button type="button" className="pw-drawer-add" disabled={!canAdd} onClick={handleAdd}>
-          <Check size={15} /> {t('Add to downloading table')}
+          <ListPlus size={16} /> {t('Add to download list')}
         </button>
       </footer>
     </aside>
@@ -7024,7 +7032,7 @@ function MergedEnzymeDrawer({
           {t('{picked}/{total} in the download list', { picked: queuedCount, total: rows.length })}
         </span>
         <button type="button" className="pw-drawer-add" onClick={queueAll} disabled={rows.length === 0}>
-          <Download size={15} /> {t('Queue all {count} entries', { count: rows.length })}
+          <ListPlus size={16} /> {t('Queue all {count} entries', { count: rows.length })}
         </button>
       </footer>
     </aside>

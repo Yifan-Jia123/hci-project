@@ -546,6 +546,7 @@
 }
 
 .blast-queue {
+  padding: 0;
   width: 28px;
   height: 28px;
   display: inline-flex;
