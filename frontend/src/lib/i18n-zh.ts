@@ -167,8 +167,6 @@ export const ZH: Record<string, string> = {
   '{count} entries': '{count} 条记录',
   '{count} of {total} entries': '{count} / {total} 条记录',
   'Nothing matches “{query}”.': '没有与“{query}”匹配的记录。',
-  'Show {count} more': '再显示 {count} 条',
-  '{count} left': '剩余 {count} 条',
   'Add all to list ({count})': '全部加入清单（{count}）',
   'No pathway found from “{start}” to “{end}” within {steps} steps. A connection on the map does not guarantee a reverse reaction.': '在 {steps} 步内，未找到从“{start}”到“{end}”的通路。图上有连线，不代表反向也能走通。',
   'Records were found, but no reaction edges can be drawn. Open the table for details.': '已找到记录，但缺少可绘制的反应边。请在表格中查看详情。',

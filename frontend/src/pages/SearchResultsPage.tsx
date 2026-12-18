@@ -1,6 +1,7 @@
+import { ResultPagination } from '../components/ResultPagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isString, isStringArray, useCachedState } from '../lib/browserCache'
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Download, ListPlus, Loader2, Search, X } from 'lucide-react'
+import { ArrowUpRight, Check, Download, ListPlus, Loader2, Search, X } from 'lucide-react'
 import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
 import type { BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
 import { sourceLabel, sourceOptions } from '../lib/sourceLabels'
@@ -229,76 +230,6 @@ function cardFallbackRow(hit: BlastHit): TableEnzymeRow {
   }
 }
 
-function pageNumbers(page: number, last: number) {
-  const middle = Math.max(2, Math.min(page, last - 1))
-  const numbers = new Set([1, middle - 1, middle, middle + 1, last])
-  const result: (number | string)[] = []
-  let previous = 0
-  for (const n of numbers) {
-    if (n > last || n <= previous) continue
-    if (n - previous === 2) result.push(previous + 1)
-    else if (n - previous > 2) result.push('gap-' + n)
-    result.push(n)
-    previous = n
-  }
-  return result
-}
-
-function ResultPagination({ page, pageSize, total, busy, onPage, onSize }: {
-  page: number
-  pageSize: number
-  total: number
-  busy: boolean
-  onPage: (page: number) => void
-  onSize: (size: number) => void
-}) {
-  const t = useT()
-  const zh = useLang().lang === 'zh'
-  const last = Math.max(1, Math.ceil(total / pageSize))
-  const start = total ? (page - 1) * pageSize + 1 : 0
-  const end = Math.min(total, page * pageSize)
-  return (
-    <nav className="search-pagination" aria-label={t('Result pages')} aria-busy={busy}>
-      <div className="search-page-info">
-        <span aria-live="polite">{start}–{end} / {total}</span>
-        <label>
-          {zh ? '每页' : 'Per page'}
-          <input
-            key={pageSize}
-            aria-label={t('Rows per page')}
-            type="number" min={1} max={500} step={1} inputMode="numeric"
-            defaultValue={pageSize} disabled={busy}
-            onFocus={event => event.currentTarget.select()}
-            onKeyDown={event => {
-              if (event.key === 'Escape') event.currentTarget.value = String(pageSize)
-              if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur()
-            }}
-            onBlur={event => {
-              const field = event.currentTarget
-              if (field.value && field.validity.valid) onSize(field.valueAsNumber)
-              else field.value = String(pageSize)
-            }}
-          />
-          {zh && '条'}
-        </label>
-      </div>
-      <div className="search-page-numbers">
-        <button type="button" disabled={busy || page <= 1} onClick={() => onPage(page - 1)} aria-label={t('Previous page')}>
-          <ChevronLeft size={16} />
-        </button>
-        {pageNumbers(page, last).map(n => typeof n === 'string'
-          ? <span key={n} aria-hidden="true">…</span>
-          : <button type="button" key={n} disabled={busy || !total} aria-label={t('Page {page}', { page: n })}
-              aria-current={page === n ? 'page' : undefined} onClick={() => onPage(n)}>{n}</button>
-        )}
-        <button type="button" disabled={busy || page >= last} onClick={() => onPage(page + 1)} aria-label={t('Next page')}>
-          <ChevronRight size={16} />
-        </button>
-      </div>
-    </nav>
-  )
-}
-
 export function SearchResultsPage({
   query,
   setQuery,
@@ -368,6 +299,7 @@ export function SearchResultsPage({
   const [pageSize, setPageSize] = useCachedState('table.pageSize', 100, (value): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 500)
   const [page, setPage] = useState(1)
+  const lastSearch = useRef<string | null>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null)
 
@@ -487,12 +419,16 @@ export function SearchResultsPage({
       setError(null)
       return
     }
-    const initialSearch = pages.size === 0
+    // Submitted keywords can run immediately. Debounce only successive changes
+    // to the filters on the same query, not pagination, refresh or first load.
+    const submitted = JSON.stringify([q, runNonce, pageSize])
+    const delay = pages.size === 0 && lastSearch.current === submitted ? SEARCH_DEBOUNCE_MS : 0
     let cancelled = false
     const controller = new AbortController()
     setLoading(true)
     setError(null)
     const timer = window.setTimeout(() => {
+      lastSearch.current = submitted
       searchTableEnzymes({
         q, limit: pageSize, offset,
         sourceTypes: searchSet,
@@ -525,7 +461,7 @@ export function SearchResultsPage({
         .finally(() => {
           if (!cancelled) setLoading(false)
         })
-    }, initialSearch ? SEARCH_DEBOUNCE_MS : 0)
+    }, delay)
     return () => {
       cancelled = true
       controller.abort()

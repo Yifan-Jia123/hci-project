@@ -161,6 +161,17 @@ export async function searchApiEntries({ q, organismName, pageSize = 80, sourceT
   return payload.items.map((enzyme) => enzymeEntity(enzyme))
 }
 
+// React may mount a view twice in development. Share only concurrent GETs
+// for the same scope and drop failed promises so Retry starts a fresh request.
+const pendingReads = new Map<string, Promise<unknown>>()
+function sharedRead<T>(path: string): Promise<T> {
+  const pending = pendingReads.get(path)
+  if (pending) return pending as Promise<T>
+  const result = request<T>(path).finally(() => pendingReads.delete(path))
+  pendingReads.set(path, result)
+  return result
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}`, init)
   if (!response.ok) throw new Error(`API ${path} returned ${response.status}`)
@@ -706,7 +717,7 @@ export type PathwaySearchParams = {
  */
 export async function loadMetadataFilters(module?: 'graph' | 'table'): Promise<FilterOptionsPayload> {
   const query = module ? `?module=${encodeURIComponent(module)}` : ''
-  return request<FilterOptionsPayload>(`/metadata/filter-options${query}`)
+  return sharedRead<FilterOptionsPayload>(`/metadata/filter-options${query}`)
 }
 
 export type TableEnzymeRow = {
@@ -876,7 +887,7 @@ export async function loadHomeGraph(options: HomeGraphRequest = {}): Promise<Hom
   if (options.centerCompoundId) params.set('center_compound_id', options.centerCompoundId)
   if (!options.centerCompoundId) params.set('selection_mode', options.selectionMode ?? 'global')
   setSourceTypes(params, options.sourceTypes)
-  return request<HomeGraphData>(`/graph?${params.toString()}`)
+  return sharedRead<HomeGraphData>(`/graph?${params.toString()}`)
 }
 
 /** Pathway-mode search: distinct start → (…via…) → end compound chains plus the

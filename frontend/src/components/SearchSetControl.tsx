@@ -27,7 +27,7 @@ let optionsPromise: Promise<SearchSetOption[]> | null = null
 
 function loadSearchSetOptions(): Promise<SearchSetOption[]> {
   if (!optionsPromise) {
-    optionsPromise = loadMetadataFilters()
+    optionsPromise = loadMetadataFilters('graph')
       .then((payload) => payload.searchSets ?? [])
       .catch(() => {
         optionsPromise = null

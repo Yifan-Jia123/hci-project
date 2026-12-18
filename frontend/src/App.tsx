@@ -11,8 +11,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import { entities as mockEntities, filterOptions as mockFilterOptions, graphEdges as mockGraphEdges, graphNodes as mockGraphNodes } from './data'
-import { loadApiDataset } from './api'
+import { entities, filterOptions, graphEdges, graphNodes } from './data'
 import type { BlastPayload, BlastSession } from './api'
 import { BlastDrawer } from './components/BlastDrawer'
 import { GlobalNav } from './components/GlobalNav'
@@ -31,12 +30,8 @@ import type { MapSearchRoute } from './lib/routes'
 const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage }) => ({ default: HomePage })))
 const EnzymeDetailView = lazy(() => import('./graphExperience').then(({ EnzymeDetailView }) => ({ default: EnzymeDetailView })))
 
-let entities = mockEntities
-let filterOptions = mockFilterOptions
-let graphEdges = mockGraphEdges
-let graphNodes = mockGraphNodes
-
-const getEntity = (id: string) => entities.find((entity) => entity.id === id)
+const fallbackEntities = new Map(entities.map(entry => [entry.id, entry]))
+const getEntity = (id: string) => fallbackEntities.get(id)
 type QueueEntry = string | Entity
 
 const navigation = [
@@ -65,7 +60,6 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [downloadedIds, setDownloadedIds] = useCachedState<string[]>('downloadedIds', [], isStringArray)
   const [queuedEntitiesById, setQueuedEntitiesById] = useCachedState<Record<string, Entity>>('queuedEntities', {}, (value): value is Record<string, Entity> => isRecord(value) && Object.entries(value).every(([id, entity]) => isEntity(entity) && entity.id === id))
-  const [datasetRevision, setDatasetRevision] = useState(0)
   /**
    * 首页地图现在是**常驻**的（离开首页只隐藏、不卸载），所以它内部的 scope/通路
    * 现场不会自己消失 —— `resetHome` 想清干净就必须显式通知它一次。
@@ -129,37 +123,13 @@ function App() {
     }
   }, [])
 
-  useEffect(() => {
-    let cancelled = false
-
-    loadApiDataset()
-      .then((dataset) => {
-        if (cancelled || dataset.entities.length === 0 || dataset.graphNodes.length === 0) return
-
-        entities = dataset.entities
-        filterOptions = dataset.filterOptions
-        graphEdges = dataset.graphEdges
-        graphNodes = dataset.graphNodes
-
-        setSelectedSpecies((current) => dataset.filterOptions.species.includes(current) ? current : dataset.filterOptions.species[0] || mockFilterOptions.species[0])
-        setSelectedClass((current) => dataset.filterOptions.classes.includes(current) ? current : dataset.filterOptions.classes[0] || mockFilterOptions.classes[0])
-        setSelectedFamily((current) => dataset.filterOptions.families.includes(current) ? current : dataset.filterOptions.families[0] || mockFilterOptions.families[0])
-        setDatasetRevision((revision) => revision + 1)
-      })
-      .catch((error) => {
-        console.warn('Unable to load backend dataset; using mock data.', error)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
+  // HomePage requests the actual graph. The old 60-node sample was unused by
+  // the map, search and detail views. Queue entries carry their own data.
   const filters = { query, searchKind, species: selectedSpecies, compoundClass: selectedClass, enzymeFamily: selectedFamily }
   const selected = selectedId ? getEntity(selectedId) : undefined
   const downloadedItems = useMemo(
-    () => downloadedIds.map((id) => getEntity(id) || queuedEntitiesById[id]).filter((entity): entity is Entity => Boolean(entity)),
-    [downloadedIds, queuedEntitiesById, datasetRevision],
+    () => downloadedIds.map((id) => queuedEntitiesById[id] || getEntity(id)).filter((entity): entity is Entity => Boolean(entity)),
+    [downloadedIds, queuedEntitiesById],
   )
   const queuedIds = useMemo(() => new Set(downloadedIds), [downloadedIds])
 
@@ -170,7 +140,7 @@ function App() {
           .filter((node) => matchesFilters(getEntity(node.id), filters, filterOptions))
           .map((node) => node.id),
       ),
-    [filters, datasetRevision],
+    [filters],
   )
 
   const routeCount = new Set(graphEdges.map((edge) => edge.edgeGroupId || edge.reactionId)).size
@@ -234,12 +204,11 @@ function App() {
     const incoming = new Map<string, Entity>()
     entries.forEach((entry) => {
       if (!isExportableKind(entry.kind)) return
-      if (getEntity(entry.id)) return // 数据集里有的，靠 id 就能解析出来，不必存整份
       if (!incoming.has(entry.id)) incoming.set(entry.id, entry)
     })
     if (incoming.size === 0) return
 
-    setDownloadedIds((current) => [...current, ...[...incoming.keys()].filter((id) => !current.includes(id))])
+    setDownloadedIds(current => [...new Set([...current, ...incoming.keys()])])
     setQueuedEntitiesById((current) => {
       const next = { ...current }
       incoming.forEach((entry, id) => {
@@ -612,11 +581,6 @@ function App() {
             downloadedItems={downloadedItems}
             removeFromQueue={removeFromQueue}
             clearCategory={clearCategory}
-            // The queue hands back the entity it holds rather than an id to
-            // re-resolve: `getEntity` reads the graph sample, which is 60
-            // compound nodes and no enzymes, so every enzyme queued from the
-            // search page missed the lookup and fell through to the search view.
-            // Every row in that tab is an enzyme, so the destination is settled.
             onOpenEntity={(entity) => goTo('enzyme', entity.id)}
             queueCount={queueCount}
             onResetHome={resetHome}

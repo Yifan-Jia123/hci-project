@@ -423,6 +423,10 @@
 }
 
 .app-shell:not(.home-shell) .downloads-main.section-panel {
+  display: flex;
+  flex-direction: column;
+  height: max(360px, calc(100dvh - var(--global-nav-h) - 40px));
+  min-width: 0;
   padding: 0;
   overflow: hidden;
 }
@@ -484,6 +488,12 @@
 }
 
 .app-shell:not(.home-shell) .downloads-panel-group {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  min-height: 0;
+  align-content: start;
+  grid-auto-rows: max-content;
+  grid-template-rows: none;
   gap: 0;
   padding: 14px;
 }
@@ -1841,5 +1851,12 @@ body:has(.downloads-atlas-page),
      .content-wrap` padding rule is more specific than this page's own class. */
   .app-shell:not(.home-shell) .downloads-atlas-page .content-wrap {
     padding-top: 14px;
+  }
+}
+
+@media (max-width: 979px) {
+  .app-shell:not(.home-shell) .downloads-main.section-panel {
+    height: auto;
+    max-height: max(360px, calc(100dvh - var(--global-nav-h) - 32px));
   }
 }

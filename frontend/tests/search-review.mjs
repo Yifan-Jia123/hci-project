@@ -63,6 +63,8 @@ async function checkQueueIcon(button) {
 test('map controls clear the sidebar and expanded details fit the available space', async t => {
   const page = await newPage(t, 1366)
   await page.setViewportSize({ width: 1366, height: 768 })
+  const graphRequests = []
+  page.on('request', r => { if (r.url().includes('/api/v1/graph?')) graphRequests.push(r.url()) })
   await page.goto('/')
   const controls = page.locator('.mapping-pill > button')
   const menu = page.locator('.control-home-menu')
@@ -97,6 +99,24 @@ test('map controls clear the sidebar and expanded details fit the available spac
   const add = drawer.locator('.pw-drawer-add')
   const assistant = page.locator('.database-assistant-trigger')
   await add.click({ trial: true })
+  assert.equal(graphRequests.length, 1)
+  const pager = drawer.locator('.search-pagination')
+  const choices = drawer.locator('.pw-drawer-candidate')
+  const checkbox = choices.first().locator('input')
+  const label = await choices.first().locator('strong').innerText()
+  assert.equal(await choices.count(), 100)
+  await checkbox.check()
+  await pager.locator('button').last().click()
+  assert.equal(await choices.count(), 100)
+  assert.notEqual(await choices.first().locator('strong').innerText(), label)
+  await pager.locator('button').first().click()
+  assert.equal(await checkbox.isChecked(), true)
+  await pager.locator('button').last().click()
+  await drawer.locator('.pw-drawer-candidates-search input').fill(label)
+  assert.equal(await choices.count(), 1)
+  assert.equal(await checkbox.isChecked(), true)
+  await drawer.locator('.pw-drawer-candidates-search input').clear()
+  assert.equal(await choices.count(), 100)
   const drawerLeft = (await drawer.boundingBox()).x
   const trigger = await assistant.boundingBox()
   assert.ok(trigger.x + trigger.width < drawerLeft)
@@ -108,6 +128,7 @@ test('map controls clear the sidebar and expanded details fit the available spac
   await page.setViewportSize({ width: 390, height: 844 })
   await assistant.waitFor({ state: 'hidden' })
   await add.click({ trial: true })
+  assert.ok(await pager.evaluate(el => el.scrollWidth <= el.clientWidth))
   assert.ok(await drawer.locator('footer').evaluate(el => el.scrollWidth <= el.clientWidth))
   await drawer.locator('.pw-drawer-close').click()
   await assistant.waitFor()
@@ -583,4 +604,62 @@ test('unknown direction remains a candidate on the line and route card', async t
   await page.locator('.flow-mark.undirected circle').first().waitFor()
   assert.equal(await page.locator('.live-expanded-edge').evaluateAll(lines =>
     lines.every(line => getComputedStyle(line).strokeDasharray === 'none')), true)
+})
+
+
+test('queue paginates enzymes and routes independently and exports the entire category', async t => {
+  const page = await newPage(t, 1366)
+  const requests = []
+  page.on('request', r => { if (r.url().includes('/api/v1/graph?')) requests.push(r.url()) })
+  await page.addInitScript(() => {
+    const records = {}
+    for (const kind of ['enzyme', 'pathway']) {
+      for (let i = 1; i <= 101; i++) {
+        const id = kind + i
+        records[id] = { id, name: id, kind, subtitle: '', description: '', tags: [], fields: [], related: [],
+          ...(kind === 'pathway' && { pathway: {
+            startId: 'a', endId: 'b', stepCount: 1, compoundNames: ['A', 'B'], compoundIds: ['a', 'b'],
+          } }),
+        }
+      }
+    }
+    localStorage.setItem('terpene-atlas:v1:queuedEntities', JSON.stringify(records))
+    localStorage.setItem('terpene-atlas:v1:downloadedIds', JSON.stringify(Object.keys(records)))
+  })
+  const exported = []
+  await page.route('**/download/files', route => {
+    const payload = route.request().postDataJSON()
+    exported.push([payload.downloadType, payload.items.length])
+    return route.fulfill({ status: 400, json: { detail: 'Test only' } })
+  })
+  await page.goto('/downloads')
+  const pager = page.locator('.downloads-main .search-pagination')
+  const rows = page.locator('.download-row-enzyme')
+  const tabs = page.locator('.downloads-tab')
+  const submit = page.locator('.download-submit-pill')
+  await pager.waitFor()
+  assert.equal(await rows.count(), 100)
+  const next = pager.locator('button').last()
+  await next.click()
+  assert.equal(await rows.count(), 1)
+  assert.equal(await rows.locator('.downloads-enzyme-name').innerText(), 'enzyme101')
+  await submit.click()
+  await tabs.last().click()
+  assert.equal(await page.locator('.downloads-pw-route').count(), 100)
+  await next.click()
+  assert.equal(await page.locator('.downloads-pw-route-index').innerText(), '101')
+  await submit.click()
+  await tabs.first().click()
+  assert.equal(await rows.count(), 1)
+  await rows.locator('.downloads-enzyme-remove').click()
+  assert.equal(await rows.count(), 100)
+  assert.ok(await next.isDisabled())
+  await tabs.last().click()
+  assert.equal(await page.locator('.downloads-pw-route').count(), 1)
+  const size = pager.locator('input')
+  await size.fill('7')
+  await size.press('Enter')
+  assert.equal(await page.locator('.downloads-pw-route').count(), 7)
+  assert.deepEqual(exported, [['enzyme', 101], ['pathway', 101]])
+  assert.equal(requests.length, 0)
 })

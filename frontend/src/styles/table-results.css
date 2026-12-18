@@ -1260,3 +1260,66 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* Side panels have no floating assistant to clear and can be narrow on desktop. */
+:is(.merged-enzyme-drawer, .downloads-main) > .search-pagination {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+:is(.merged-enzyme-drawer, .downloads-main) .search-page-info { gap: 12px; }
+:is(.merged-enzyme-drawer, .downloads-main) .search-page-numbers { gap: 2px; }
+:is(.merged-enzyme-drawer, .downloads-main) .search-page-info input {
+  width: 56px;
+  height: 28px;
+}
+:is(.merged-enzyme-drawer, .downloads-main) .search-page-numbers button {
+  height: 28px;
+  min-width: 27px;
+  padding-inline: 4px;
+}
+
+.merged-enzyme-drawer > nav.search-pagination {
+  justify-content: center;
+  padding: 8px;
+  background: #eff4fb;
+}
+.merged-enzyme-drawer .search-page-numbers {
+  justify-content: center;
+  width: 100%;
+}
+.merged-enzyme-drawer .search-page-numbers button:not([aria-current]) {
+  background: transparent;
+}
+
+.downloads-main > nav.search-pagination {
+  border-color: var(--celestial-line);
+  background: #0b1c39;
+  color: #e1eafb;
+}
+.downloads-main .search-page-numbers button:not([aria-current]) {
+  color: #e1eafb;
+  background: transparent;
+}
+.downloads-main .search-page-numbers button:disabled { opacity: 0.48; }
+.downloads-main .search-page-numbers button:enabled:hover { background: #294267; }
+.downloads-main .search-page-numbers button[aria-current="page"] {
+  background: var(--graph-gold);
+  color: #0b1c39;
+}
+
+@media (max-width: 640px) {
+  .downloads-main > nav.search-pagination { justify-content: center; }
+}
+@media (max-width: 390px) {
+  :is(.merged-enzyme-drawer, .downloads-main) .search-page-numbers button {
+    min-width: 22px;
+    padding-inline: 2px;
+  }
+}

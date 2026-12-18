@@ -1,3 +1,4 @@
+import { ResultPagination, useLocalPagination } from './components/ResultPagination'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
@@ -2990,8 +2991,8 @@ export function CompoundGraphHome({
           {sourceFilterOptions.length > 0 && (
           <div className="home-filter-group">
             <p className="home-filter-label">{t("Result source")} <TermHelp term="Swiss-Prot / TrEMBL" /></p>
-            <div className="home-chip-row home-source-chips">
-              {sourceFilterOptions.map((key) => {
+            <div className="home-chip-row home-source-chips" aria-busy={loading && !graph}>
+              {loading && !graph ? <span className="home-source-loading" aria-hidden="true" /> : sourceFilterOptions.map((key) => {
                 const checked = activeFilters.sourceTypes.includes(key)
                 return (
                   <button key={key} type="button" aria-pressed={checked} className={`home-chip ${checked ? 'on' : ''}`} onClick={() => toggleSourceFilter(key)} title={t(checked ? 'Remove {name}' : 'Filter by {name}', { name: t(sourceLabel(key)) })}>
@@ -3960,6 +3961,7 @@ export function CompoundGraphHome({
 
         {mergedUnit && (
           <MergedEnzymeDrawer
+            key={mergedUnit.key}
             unit={mergedUnit}
             compoundLabel={compoundName}
             onClose={() => setMergedUnit(null)}
@@ -6893,11 +6895,6 @@ function PathwayEnzymePickerDrawer({
   )
 }
 
-/** Page size for the merged-unit drawer. 3,595 rows of `.pw-drawer-candidate`
- *  is a rerun of the very stutter this feature removes, so the list renders in
- *  batches and offers a text filter to converge on one entry. */
-const MERGED_DRAWER_PAGE = 100
-
 /**
  * 「某个来源的一整批酶」折成一张卡之后，这张卡点开的抽屉 —— 被合并的酶必须仍然
  * 可达：能看、能挑、能进下载表。**不复用** `PathwayEnzymePickerDrawer`：那个绑死在
@@ -6929,13 +6926,7 @@ function MergedEnzymeDrawer({
   const t = useT()
   const members = unit.members ?? []
   const [filter, setFilter] = useState('')
-  const [visibleCount, setVisibleCount] = useState(MERGED_DRAWER_PAGE)
-
-  // 换一个合并单元就是换一份列表：筛选框与分批游标都要跟着重置。
-  useEffect(() => {
-    setFilter('')
-    setVisibleCount(MERGED_DRAWER_PAGE)
-  }, [unit.key])
+  const bodyRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -6955,7 +6946,17 @@ function MergedEnzymeDrawer({
     })
   }, [members, filter])
 
-  const visible = rows.slice(0, visibleCount)
+  const pagination = useLocalPagination(rows.length)
+  const { offset, pageSize, onPage } = pagination
+  const visible = rows.slice(offset, offset + pageSize)
+  const changeFilter = (value: string) => {
+    setFilter(value)
+    onPage(1)
+  }
+  useEffect(() => {
+    bodyRef.current?.scrollTo(0, 0)
+  }, [offset, pageSize, filter])
+
   const queuedCount = rows.reduce((count, member) => count + (isQueued(member.representative.card?.enzymeId || member.enzymeId) ? 1 : 0), 0)
 
   const entityOf = (member: ExpandedEdgeGroup) => {
@@ -6985,9 +6986,9 @@ function MergedEnzymeDrawer({
       <div className="merged-drawer-bar">
         <div className="pw-drawer-candidates-search">
           <Search size={13} />
-          <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t("Filter by accession, name or organism…")} />
+          <input value={filter} onChange={(event) => changeFilter(event.target.value)} placeholder={t("Filter by accession, name or organism…")} />
           {filter && (
-            <button type="button" onClick={() => setFilter('')} title={t("Clear filter")}>
+            <button type="button" onClick={() => changeFilter('')} title={t("Clear filter")}>
               <X size={12} />
             </button>
           )}
@@ -6999,7 +7000,7 @@ function MergedEnzymeDrawer({
         </p>
       </div>
 
-      <div className="pw-drawer-body">
+      <div ref={bodyRef} className="pw-drawer-body">
         {visible.length === 0 ? (
           <p className="pw-drawer-step-empty">{t('Nothing matches “{query}”.', { query: filter })}</p>
         ) : (
@@ -7044,14 +7045,9 @@ function MergedEnzymeDrawer({
             })}
           </div>
         )}
-        {visibleCount < rows.length && (
-          <button type="button" className="merged-drawer-more" onClick={() => setVisibleCount((count) => count + MERGED_DRAWER_PAGE)}>
-            {t('Show {count} more', { count: Math.min(MERGED_DRAWER_PAGE, rows.length - visibleCount) })}
-            <small>{t('{count} left', { count: rows.length - visibleCount })}</small>
-          </button>
-        )}
       </div>
 
+      {rows.length > 0 && <ResultPagination {...pagination} />}
       <footer className="pw-drawer-footer">
         <span className="pw-drawer-count">
           {t('Queued')} {queuedCount} / {rows.length}

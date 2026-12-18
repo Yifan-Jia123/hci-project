@@ -1,3 +1,4 @@
+import { ResultPagination, useLocalPagination } from '../components/ResultPagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -206,27 +207,37 @@ export function DownloadsPage({
     }
   }, [])
 
-  const enzymeItems = downloadedItems.filter((item) => item.kind === 'enzyme')
-  const pathwayEntities = downloadedItems.filter((item) => item.kind === 'pathway')
-  const pathwayItems = pathwayEntities.filter((item) => item.pathway)
-  const unexportable = downloadedItems.length - enzymeItems.length - pathwayItems.length
-
-  // Records produced from pathway search cards (kind==='pathway' with the
-  // PathwayQueueMeta payload) are grouped by their start/end pair.
-  const groups: Array<{ key: string; name: string; routes: Entity[] }> = []
-  for (const item of pathwayItems) {
-    const key = pairKey(item)
-    let group = groups.find((g) => g.key === key)
-    if (!group) {
-      group = { key, name: item.name, routes: [] }
-      groups.push(group)
+  // Keep the complete groups for export and group removal, even across page boundaries.
+  const { enzymeItems, pathwayItems, pathwayEntities, groups } = useMemo(() => {
+    const enzymeItems = downloadedItems.filter(item => item.kind === 'enzyme')
+    const pathwayEntities = downloadedItems.filter(item => item.kind === 'pathway')
+    const pathwayItems = pathwayEntities.filter(item => item.pathway)
+    const grouped = new Map<string, Entity[]>()
+    for (const item of pathwayItems) {
+      const key = pairKey(item)
+      const routes = grouped.get(key)
+      if (routes) routes.push(item)
+      else grouped.set(key, [item])
     }
-    group.routes.push(item)
-  }
-  // within a group sort the shorter (fewer compounds) routes first, stable
-  for (const group of groups) {
-    group.routes.sort((a, b) => (a.pathway?.compoundIds.length ?? 0) - (b.pathway?.compoundIds.length ?? 0))
-  }
+    let start = 0
+    const groups = Array.from(grouped, ([key, routes]) => {
+      routes.sort((a, b) => a.pathway!.stepCount - b.pathway!.stepCount)
+      const group = { key, name: routes[0].name, routes, start }
+      start += routes.length
+      return group
+    })
+    return { enzymeItems, pathwayItems, pathwayEntities, groups }
+  }, [downloadedItems])
+  const unexportable = downloadedItems.length - enzymeItems.length - pathwayItems.length
+  const enzymes = useLocalPagination(enzymeItems.length)
+  const pathways = useLocalPagination(pathwayItems.length)
+  const pagination = activeTab === 'enzymes' ? enzymes : pathways
+  const { offset, pageSize } = pagination
+  const end = offset + pageSize
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    listRef.current?.scrollTo(0, 0)
+  }, [activeTab, offset, pageSize])
 
   const tabFormats = catalog?.formats[PAGE[activeTab]] ?? []
   const format = formats[activeTab]
@@ -524,7 +535,7 @@ export function DownloadsPage({
             </p>
           )}
 
-          <div className="downloads-panel-group">
+          <div className="downloads-panel-group" ref={listRef}>
             {activeTab === 'enzymes' ? (
               <div className="download-table-header downloads-enzyme-header" aria-hidden="true">
                 <span>{t("Enzyme name")}</span>
@@ -540,7 +551,7 @@ export function DownloadsPage({
             )}
             {activeTab === 'enzymes' ? (
               enzymeItems.length > 0 ? (
-                enzymeItems.map((entity) => {
+                enzymeItems.slice(offset, end).map((entity) => {
                   const organism = enzymeOrganism(entity)
                   const recordUrl = getExternalRecordUrl(entity)
                   const accession = enzymeAccession(entity)
@@ -597,7 +608,7 @@ export function DownloadsPage({
                 </div>
               )
             ) : pathwayItems.length > 0 ? (
-              groups.map((group) => (
+              groups.filter(group => group.start < end && group.start + group.routes.length > offset).map((group) => (
                 <article key={group.key} className="downloads-pw-group">
                   <div className="downloads-pw-group-head">
                     <span className="queue-icon pathway">
@@ -619,7 +630,7 @@ export function DownloadsPage({
                     </button>
                   </div>
                   <div className="downloads-pw-group-body">
-                    {group.routes.map((route, routeIndex) => {
+                    {group.routes.slice(Math.max(0, offset - group.start), end - group.start).map((route, routeIndex) => {
                       const meta = route.pathway
                       if (!meta) return null
                       // Enzyme-picked variants (created via the pathway detail page's
@@ -632,7 +643,7 @@ export function DownloadsPage({
                       const hasEnzymes = Boolean(meta.enzymesByStep && meta.enzymesByStep.length > 0)
                       return (
                         <div key={route.id} className={`downloads-pw-route ${hasEnzymes ? 'has-enzymes' : ''}`}>
-                          <span className="downloads-pw-route-index">{routeIndex + 1}</span>
+                          <span className="downloads-pw-route-index">{Math.max(0, offset - group.start) + routeIndex + 1}</span>
                           <span className="downloads-pw-chain">
                             {meta.compoundNames.map((name, i) => (
                               <span key={`${route.id}-${i}`} className="downloads-pw-node" title={meta.compoundIds[i]}>
@@ -703,6 +714,7 @@ export function DownloadsPage({
               </div>
             )}
           </div>
+          {items.length > 0 && <ResultPagination {...pagination} />}
         </div>
         </section>
       </div>

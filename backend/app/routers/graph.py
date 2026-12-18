@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, Query
+import asyncio
+from time import monotonic
+
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List
 
@@ -60,6 +63,28 @@ async def get_graph_by_enzymes(
     return ApiResponse(data=payload.model_dump(by_alias=True))
 
 
+# One serialized, public overview per worker. Centered and filtered graphs
+# never share this snapshot. An expired entry is rebuilt by just one caller.
+_overview_lock = asyncio.Lock()
+_overview_json: bytes | None = None
+_overview_expires = 0.0
+
+
+async def _overview(db: AsyncSession) -> Response:
+    global _overview_json, _overview_expires
+    async with _overview_lock:
+        if _overview_json is not None and monotonic() < _overview_expires:
+            return Response(_overview_json, media_type="application/json")
+        _overview_json = None
+        graph = await build_graph_payload(db, selection_mode="global", limit_nodes=300)
+        response = Response(ApiResponse(data=graph).model_dump_json(by_alias=True),
+                            media_type="application/json")
+        if graph.nodes and len(response.body) <= 8 * 1024 * 1024:
+            _overview_json = response.body
+            _overview_expires = monotonic() + 60
+        return response
+
+
 @router.get("/graph")
 async def get_graph(
     center_compound_id: Optional[str] = Query(None, description="中心化合物ID"),
@@ -70,6 +95,10 @@ async def get_graph(
     review_statuses: Optional[List[str]] = Query(None, description="审核状态筛选"),
     db: AsyncSession = Depends(get_db),
 ):
+    if (not center_compound_id and selection_mode == "global" and limit_nodes == 300
+            and not source_types and not review_statuses):
+        return await _overview(db)
+
     payload = await build_graph_payload(
         db,
         center_compound_id=center_compound_id,

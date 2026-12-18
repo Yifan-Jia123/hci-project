@@ -13,7 +13,7 @@ from sqlalchemy.sql import text as sa_text
 from sqlalchemy.exc import ProgrammingError, OperationalError
 
 from app.services.table_cache import TableIdCache
-from app.models import Enzyme, Gene, Reaction, EnzymeReactionEdge, EnzymeSolubilityScore
+from app.models import Enzyme, Gene, Evidence, Reaction, EnzymeReactionEdge, EnzymeSolubilityScore
 from app.schemas.enzyme import EnzymeCard, TableEnzymeCard
 from app.schemas.common import Pagination
 from app.utils.query_parser import parse_query, SearchClause, SearchCondition, detect_input_type
@@ -307,12 +307,24 @@ async def _aggregate_table_cards(
     ``enzyme_ids`` keeps its caller-provided order (duplicates allowed); rows
     whose enzyme no longer exists are skipped.
     """
-    result = await db.execute(select(Enzyme).where(Enzyme.enzyme_id.in_(enzyme_ids)))
-    enzymes = {e.enzyme_id: e for e in result.scalars().all()}
+    # Selecting ORM entities here also triggers selectin loading of the entire
+    # reaction's edge list and every evidence record, even for a single card.
+    result = await db.execute(
+        select(Enzyme.enzyme_id, Enzyme.primary_name, Enzyme.uniprot_id,
+               Enzyme.organism_name, Enzyme.source_type, Enzyme.review_status)
+        .where(Enzyme.enzyme_id.in_(enzyme_ids))
+    )
+    enzymes = {e.enzyme_id: e for e in result}
     gene_names = await _load_gene_names(db, enzyme_ids)
-
+    counts = await db.execute(
+        select(Evidence.enzyme_id, func.count())
+        .where(Evidence.enzyme_id.in_(enzyme_ids))
+        .group_by(Evidence.enzyme_id)
+    )
+    evidence_counts = dict(counts.all())
     edge_result = await db.execute(
-        select(EnzymeReactionEdge, Reaction)
+        select(EnzymeReactionEdge.enzyme_id, EnzymeReactionEdge.reaction_id,
+               EnzymeReactionEdge.source_type, Reaction.ec_number)
         .join(Reaction, EnzymeReactionEdge.reaction_id == Reaction.reaction_id)
         .where(EnzymeReactionEdge.enzyme_id.in_(enzyme_ids))
     )
@@ -332,14 +344,13 @@ async def _aggregate_table_cards(
         if enz.source_type:
             source_by_enzyme.setdefault(eid, set()).add(_enum_value(enz.source_type))
 
-    for row in edge_result.all():
-        edge, react = row
+    for edge in edge_result:
         eid = edge.enzyme_id
         if eid not in ec_by_enzyme:
             continue
         reaction_by_enzyme[eid].add(edge.reaction_id)
-        if react and react.ec_number:
-            ec_by_enzyme[eid].add(react.ec_number.strip())
+        if edge.ec_number:
+            ec_by_enzyme[eid].add(edge.ec_number.strip())
         if edge.source_type:
             source_by_enzyme[eid].add(_enum_value(edge.source_type))
 
@@ -377,7 +388,7 @@ async def _aggregate_table_cards(
             ec_numbers=sorted(ec_by_enzyme[eid], key=_ec_sort_key),
             source_types=sorted(source_by_enzyme[eid]),
             review_status=_enum_value(enz.review_status) if enz.review_status else None,
-            evidence_count=len(enz.evidences),
+            evidence_count=evidence_counts.get(eid, 0),
             reaction_count=len(reaction_by_enzyme[eid]),
             deep_solnet_score=score,
             membrane=membrane,
@@ -712,50 +723,20 @@ async def _search_single_index(
     # 永远是一个合法的谓词序列, 不会出现悬空的 AND。
     scan_filter = f"{field_filter}\n              AND {scope_sql}" if scope_sql else field_filter
 
-    # 三段 UNION ALL 的代价差别很大, 改法针对的是「索引能不能用上」:
-    #
-    #   精确段  -> `field_value_hash = :exact_hash`, 走 `idx_search_index_hash`。
-    #              原来写的是 `LOWER(field_value) = LOWER(:v)`: 列被函数包住 + field_value
-    #              是 TEXT 且无索引 -> 每次都全表扫。用 hash 等值既走索引, 又与写入侧
-    #              同一套算法。**等价性有实测支撑**: 全库 distinct(field_value_hash) 与
-    #              distinct(LOWER(field_value)) 都是 34,777, 且「同一 hash 对应多个不同
-    #              小写值」的组数为 0 —— 即 hash 是小写值的单射, 等值匹配结果一致。
-    #   前缀/包含段 -> 去掉 LOWER 包装, 交给列自身的 utf8mb4_unicode_ci 排序规则做
-    #              大小写不敏感(LIKE 也遵循排序规则), 于是至少能用到 field_name 上的索引,
-    #              而不是每行都跑一次 LOWER()。`%...%` 本身无法走 B-tree, 这是已知代价。
-    #
-    # 来源/状态/物种/EC 筛选推进**每一段扫描内**(`{scan_filter}`), 而不是套在聚合之外。
-    #
-    # 这个位置决定「圈定能不能省下扫描」, 是这条查询最关键的一处:
-    #   套在聚合之外(旧写法) —— 三段照旧全表扫 376 万行, 等 GROUP BY 去重成每个酶一行
-    #      之后, 才用半连接把不要的行丢掉。等价, 但**一行扫描都没省下**: 实测圈 swiss_prot
-    #      反而略慢(10.50s -> 10.96s); 圈 trembl(98.4%) 更是白圈。
-    #   推进段内(现写法) —— MySQL 改拿 `enzyme` 表当驱动表(`idx_enzyme_source_review`,
-    #      1535 行, `Using index`), 再逐点回探 `idx_search_index_enzyme`(每次约 32 行),
-    #      于是只读约 4.9 万行, 而不是 376 万行。EXPLAIN 已确认这个计划。
-    #
-    # 语义不变: 圈定谓词只依赖 `enzyme_id`(某个酶属不属于该来源), 而分数的 MAX 只依赖该酶
-    # 自己的行 —— 谓词与聚合可交换, 先筛后聚合 == 先聚合后筛。多条件路径同理, 因为
-    # (A ∪ B) ∩ F == (A ∩ F) ∪ (B ∩ F)。**已在整个语料上逐条比对**(EC / 物种 / 来源的
-    # 集合相等, 见 _searchset_probe.py), 不是抽样。
-    #
-    # 实测(2GB 缓冲池, 热): 裸扫描 4.1s -> 段内圈定 0.57s; 冷态 7.9s -> 2.5s。
-    # 唯一代价: 搜索集很宽时无东西可剪(如 trembl, 98.4%), 三段各多做一次半连接, 约 +8%。
-
+    # Keep exact matches on the indexed hash. Every prefix is also a
+    # substring, so the substring scan can score both with a single read.
+    # The indexed weights are positive. MAX still ranks an exact match
+    # above its prefix and a prefix above a plain substring for the same row.
+    # Apply scope in both branches to allow selective enzyme-index lookups.
     exact_rhea = fields_to_search == ["rhea_id"] and re.fullmatch(r"RHEA:[0-9]+", value)
     partial_matches = "" if exact_rhea else f"""
             UNION ALL
-            SELECT enzyme_id, weight * 2 AS score
+            SELECT enzyme_id, CASE WHEN field_value LIKE :prefix_value
+                                   THEN weight * 2 ELSE weight END AS score
             FROM search_index
-            WHERE enzyme_id IS NOT NULL
+            WHERE field_value LIKE :contains_value
+              AND enzyme_id IS NOT NULL
               {scan_filter}
-              AND field_value LIKE :prefix_value
-            UNION ALL
-            SELECT enzyme_id, weight AS score
-            FROM search_index
-            WHERE enzyme_id IS NOT NULL
-              {scan_filter}
-              AND field_value LIKE :contains_value
     """
     aggregated = f"""
         SELECT enzyme_id, MAX(score) AS score
@@ -1019,11 +1000,11 @@ async def _load_gene_names(db: AsyncSession, enzyme_ids: List[str]) -> Dict[str,
         return {}
 
     result = await db.execute(
-        select(Gene)
+        select(Gene.enzyme_id, Gene.gene_name)
         .where(Gene.enzyme_id.in_(enzyme_ids))
         .order_by(Gene.enzyme_id, Gene.gene_id)
     )
     gene_names: Dict[str, Optional[str]] = {}
-    for gene in result.scalars().all():
+    for gene in result:
         gene_names.setdefault(gene.enzyme_id, gene.gene_name)
     return gene_names

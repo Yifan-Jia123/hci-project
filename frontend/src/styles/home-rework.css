@@ -976,6 +976,14 @@
   gap: 4px;
 }
 
+/* Reserve one row until we know which sources actually occur on the map. */
+.home-source-loading {
+  width: 140px;
+  height: 22px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .home-chip {
   max-width: 100%;
   min-height: 22px;
@@ -2708,7 +2716,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 /* ---------------------------------------------------------------------------
    合并抽屉（`.merged-enzyme-drawer`）：点合并卡 / 合并线后，逐条列出被折起来的酶。
    复用 `.pw-enzyme-drawer` 的整套骨架与 `.pw-drawer-candidate*` 行样式（同一个视觉
-   语言），这里只补它多出来的三件东西：筛选栏、条数说明、「Show more」。
+   语言），这里只补它多出来的三件东西：筛选栏、条数说明、分页。
    --------------------------------------------------------------------------- */
 @media (max-width: 460px) {
   .pw-drawer-footer {
@@ -2787,32 +2795,6 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   margin: 8px 0 0;
   color: rgba(8, 26, 58, 0.62);
   font-size: 13.5px;
-  font-weight: 600;
-}
-
-/* 「Show 100 more」：分批渲染的出口。数字写清楚，让用户知道还剩多少 ——
-   不这么写的话，看到 100 行会以为整组就只有 100 个酶。 */
-.merged-drawer-more {
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0 4px;
-  padding: 7px 16px;
-  border: 1px dashed rgba(8, 26, 58, 0.28);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--graph-navy, #081a3a);
-  font: 700 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.merged-drawer-more:hover {
-  background: rgba(8, 26, 58, 0.06);
-}
-
-.merged-drawer-more small {
-  color: rgba(8, 26, 58, 0.5);
   font-weight: 600;
 }
 
