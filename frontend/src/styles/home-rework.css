@@ -393,6 +393,7 @@
   scrollbar-width: thin;
   /* 展开方向:visibility 立刻恢复可见(延迟 0),否则往回划的那 220ms 里整块不可见。 */
   transition:
+    top 220ms ease,
     transform var(--graph-sidebar-ease),
     opacity var(--graph-sidebar-ease),
     visibility 0s linear 0s;
@@ -411,6 +412,7 @@
   visibility: hidden;
   pointer-events: none;
   transition:
+    top 220ms ease,
     transform var(--graph-sidebar-ease),
     opacity var(--graph-sidebar-ease),
     visibility 0s linear 220ms;
@@ -439,6 +441,7 @@
   color: rgba(248, 251, 255, 0.9);
   cursor: pointer;
   transition:
+    top 220ms ease,
     transform var(--graph-sidebar-ease),
     opacity var(--graph-sidebar-ease),
     visibility 0s linear 0s;
@@ -458,6 +461,7 @@
   visibility: hidden;
   pointer-events: none;
   transition:
+    top 220ms ease,
     transform var(--graph-sidebar-ease),
     opacity var(--graph-sidebar-ease),
     visibility 0s linear 220ms;
@@ -678,6 +682,7 @@
   color: rgba(248, 251, 255, 0.9);
   cursor: pointer;
   transition:
+    top 220ms ease,
     transform var(--graph-sidebar-ease),
     opacity var(--graph-sidebar-ease),
     visibility 0s linear 0s;
@@ -723,16 +728,6 @@
   letter-spacing: 0.06em;
 }
 
-/* 筛选器里的说明行。`.home-filter-empty` 是居中的「没数据」占位，语义和留白都不对，
-   所以这里单开一条 —— 膜豁免是**行为上的意外**（阈值拉到 0.9 仍看得见 0.28 的蛋白），
-   必须写在屏幕上，不能只挂在 title 里。 */
-.home-filter-hint {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: rgba(248, 251, 255, 0.48);
-}
-
 /* 「Solubility score」标签 + 旁边那个问号。标签本身是 uppercase 11px，换成这句话后
    比原来的 "Membrane" 宽约 55px，加上问号仍在 196px 内容宽里（实测见下），所以两件
    事共用一行、不换行。 */
@@ -748,50 +743,10 @@
   min-width: 0;
 }
 
-.home-filter-help {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: rgba(248, 251, 255, 0.45);
-  cursor: pointer;
-}
-
-.home-filter-help:hover,
-.home-filter-help.is-open {
-  color: var(--teal);
-}
-
-.home-filter-help-card {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 60;
-  width: 100%;
-  padding: 9px 10px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 10px;
-  background: linear-gradient(180deg, #16283c, #101f30);
-  box-shadow: 0 24px 50px rgba(8, 26, 58, 0.5);
-}
-
-.home-filter-help-title {
-  margin: 0 0 4px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #fff;
-}
-
-.home-filter-help-body {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgba(248, 251, 255, 0.68);
+/* The tooltip opens leftwards so it stays inside the 216px sidebar. */
+.home-map-page .home-filter-label-row .atlas-term [role=tooltip] {
+  left: auto;
+  right: -10px;
 }
 
 /* 膜蛋白 / 非膜蛋白两档。侧栏写死 216px、内容宽只有 194px，两个 chip 并排要 209px
@@ -1097,6 +1052,7 @@
   flex-wrap: wrap;
   justify-content: center;
   border-radius: 12px;
+  transition: top 220ms ease;
 }
 
 .home-map-page .home-scope-feedback.scope-loading {
@@ -1470,129 +1426,480 @@
   color: var(--graph-navy, #081a3a);
 }
 
-/* Pathway mode hides the keyword input / Map|Table / submit, so the gold
-   search bar wraps only the segmented control and stays compact & centered. */
-.home-map-page .home-search-bar.pathway-mode {
-  grid-template-columns: auto;
-  width: auto;
-  justify-self: center;
-}
+/* ---------- Homepage search console (two-layer search) ----------
+   The homepage no longer uses the old gold `.home-search-bar` strip. Its
+   header is a flex shell whose height follows the measured band, so enzyme and
+   pathway modes can smoothly grow/shrink while the map stays put. */
 
-.home-map-page .home-search-bar.pathway-mode .home-mode-toggle {
-  height: 32px;
-  padding: 2px 3px;
-}
-
-/* Composer pill floating over the map, below the title band. */
-.home-map-page .home-pathway-composer {
+.app-shell.home-shell .home-map-page .graph-top-nav.home-search-header {
   position: absolute;
-  top: calc(var(--graph-band-bottom) + 8px);
-  left: 50%;
-  z-index: 9;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 13;
+  height: var(--graph-band-bottom, 126px);
+  min-height: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 8px 10px;
-  max-width: min(900px, calc(100vw - 340px));
-  padding: 8px 10px;
-  border: 1px solid rgba(237, 227, 175, 0.55);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(16, 35, 62, 0.97), rgba(9, 24, 47, 0.97));
-  box-shadow: 0 18px 44px rgba(8, 26, 58, 0.35);
-  color: var(--ink, #ecf6ff);
-  transform: translateX(-50%);
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+  border-bottom: 1px solid rgba(180, 212, 255, 0.16);
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.pw-composer-title {
-  color: var(--graph-gold, #f0e5b2);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.pw-slot-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+.app-shell.home-shell .home-map-page .home-search-header > .home-search-band {
+  width: min(1040px, 100%);
+  max-width: 100%;
   min-width: 0;
-  height: 32px;
-  padding: 2px 3px 2px 8px;
-  border: 1px solid rgba(237, 227, 175, 0.4);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 20px;
+  transition: padding 220ms ease;
 }
 
-.pw-slot-badge {
-  flex: 0 0 auto;
-  color: rgba(236, 246, 255, 0.72);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.app-shell.home-shell .home-map-page .home-search-header > .home-search-band.is-collapsed {
+  padding: 10px 20px;
 }
 
-.pw-slot-control {
+.home-search-console {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  animation: homeSearchFade 160ms ease both;
+}
+
+.home-search-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 38px;
+  min-width: 0;
+}
+
+.home-search-modes {
   position: relative;
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
+  height: 38px;
+  padding: 3px;
+  border: 1px solid rgba(237, 227, 175, 0.34);
+  border-radius: 999px;
+  background: rgba(8, 26, 58, 0.56);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.home-search-mode-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f4ebc0, var(--graph-gold, #f0e5b2));
+  box-shadow: 0 4px 14px rgba(240, 229, 178, 0.28);
+  pointer-events: none;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-search-console.is-pathway .home-search-mode-thumb {
+  transform: translateX(100%);
+}
+
+.home-search-modes button {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  min-width: 96px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(236, 246, 255, 0.78);
+  font: 600 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.home-search-modes button.is-active {
+  color: #081a3a;
+  font-weight: 700;
+}
+
+.home-search-modes button:not(.is-active):hover {
+  color: #fdf6dc;
+}
+
+.home-search-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
-.pw-slot-input {
-  width: 170px;
-  min-width: 0;
+.home-result-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  height: 34px;
+  padding: 3px;
+  border: 1px solid rgba(237, 227, 175, 0.22);
+  border-radius: 999px;
+  background: rgba(8, 26, 58, 0.42);
+  transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 0s;
+}
+
+.home-result-modes button {
+  min-width: 52px;
   height: 100%;
-  padding: 0 6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(236, 246, 255, 0.72);
+  font: 600 13px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, background 150ms ease;
+}
+
+.home-result-modes button.is-active {
+  background: linear-gradient(180deg, #f4ebc0, var(--graph-gold, #f0e5b2));
+  color: #081a3a;
+  font-weight: 700;
+}
+
+.home-result-modes button:not(.is-active):hover {
+  color: #fdf6dc;
+}
+
+.home-search-console.is-pathway .home-result-modes {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 150ms;
+}
+
+.home-search-body {
+  min-width: 0;
+  animation: homeSearchFade 160ms ease both;
+}
+
+.home-search-field {
+  position: relative;
+  width: 100%;
+  height: 54px;
+  border: 1px solid rgba(8, 26, 58, 0.08);
+  border-radius: 27px;
+  background: #f4f3ee;
+  box-shadow: 0 12px 28px rgba(4, 12, 28, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.home-search-field:focus-within {
+  border-color: rgba(237, 227, 175, 0.95);
+  box-shadow:
+    0 0 0 3px rgba(240, 229, 178, 0.26),
+    0 0 22px rgba(240, 229, 178, 0.32),
+    0 12px 28px rgba(4, 12, 28, 0.24);
+}
+
+.home-search-input {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 128px 0 24px;
   border: 0;
   outline: 0;
   background: transparent;
-  color: #ffffff;
-  font: 500 14.5px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  color: #081a3a;
+  font: 500 17px/1 Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
-.pw-slot-chip.is-via .pw-slot-input {
-  width: 128px;
+.home-search-input::placeholder {
+  color: rgba(8, 26, 58, 0.48);
 }
 
-.pw-slot-input::placeholder {
-  color: rgba(236, 246, 255, 0.45);
+/* The focus ring lives on `.home-search-field` / `.pw-slot-chip` as a gold halo,
+   so suppress the shared cyan input focus outline. */
+.home-map-page .home-search-input:focus-visible,
+.home-map-page .pw-slot-input:focus-visible {
+  outline: none;
+}
+
+.home-search-go {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  bottom: 5px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f4ebc0, var(--graph-gold, #f0e5b2));
+  color: #081a3a;
+  font: 700 15px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(8, 26, 58, 0.24);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.home-search-go:hover {
+  filter: brightness(1.05);
+}
+
+.home-search-go:active {
+  transform: translateY(1px);
+}
+
+.home-search-go svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.home-map-page .home-search-field .home-search-suggestions {
+  top: calc(100% + 10px);
+  z-index: 30;
+  border-radius: 16px;
+}
+
+.home-search-summary {
+  width: 100%;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 18px;
+  border: 1px solid rgba(237, 227, 175, 0.35);
+  border-radius: 999px;
+  background: rgba(8, 26, 58, 0.56);
+  box-shadow: 0 10px 24px rgba(4, 12, 28, 0.24);
+  color: rgba(248, 251, 255, 0.9);
+  font: 600 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  animation: homeSearchFade 160ms ease both;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.home-search-summary:hover {
+  border-color: rgba(237, 227, 175, 0.75);
+  background: rgba(16, 35, 62, 0.7);
+}
+
+.home-search-summary > svg:first-child {
+  flex: 0 0 auto;
+  color: var(--graph-gold, #f0e5b2);
+}
+
+.home-search-summary-mode {
+  flex: 0 0 auto;
+  color: var(--graph-gold, #f0e5b2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home-search-summary-query {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(248, 251, 255, 0.88);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-search-summary-chevron {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: rgba(237, 227, 175, 0.85);
+}
+
+@keyframes homeSearchFade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Pathway form (rendered in place of the enzyme field) ---------- */
+
+.home-pathway-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.home-pathway-form .pw-endpoint-start {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.home-pathway-form .pw-swap-ends {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.home-pathway-form .pw-endpoint-end {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.home-pathway-form .pw-run {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.home-pathway-form .pw-via-row,
+.home-pathway-form .home-pathway-footer,
+.home-pathway-form .pw-composer-status {
+  grid-column: 1 / -1;
+}
+
+.home-pathway-form .pw-slot-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px 0 20px;
+  border: 1px solid rgba(8, 26, 58, 0.08);
+  border-radius: 26px;
+  background: #f4f3ee;
+  box-shadow: 0 12px 28px rgba(4, 12, 28, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.home-pathway-form .pw-slot-chip:focus-within {
+  border-color: rgba(237, 227, 175, 0.95);
+  box-shadow:
+    0 0 0 3px rgba(240, 229, 178, 0.24),
+    0 0 18px rgba(240, 229, 178, 0.28),
+    0 12px 28px rgba(4, 12, 28, 0.22);
+}
+
+.home-pathway-form .pw-slot-badge {
+  flex: 0 0 auto;
+  color: #081a3a;
+  font: 700 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.home-pathway-form .pw-slot-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+}
+
+.home-pathway-form .pw-slot-input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #081a3a;
+  font: 500 15.5px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.home-pathway-form .pw-slot-input::placeholder {
+  color: rgba(8, 26, 58, 0.44);
+}
+
+.home-pathway-form .pw-via-row {
+  height: 46px;
+  gap: 8px;
+  padding: 0 8px 0 18px;
+  border-radius: 23px;
+}
+
+.home-pathway-form .pw-via-row .pw-slot-badge {
+  min-width: 50px;
+}
+
+.pw-slot-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pw-via-move,
+.pw-slot-remove {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(8, 26, 58, 0.08);
+  color: rgba(8, 26, 58, 0.68);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+.pw-via-move:hover:not(:disabled) {
+  background: rgba(8, 26, 58, 0.16);
+  color: #081a3a;
+}
+
+.pw-via-move:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
 }
 
 .pw-slot-remove {
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  margin-right: 2px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(236, 246, 255, 0.82);
-  cursor: pointer;
+  margin-left: 2px;
 }
 
 .pw-slot-remove:hover {
   background: rgba(255, 138, 138, 0.3);
-  color: #ffffff;
+  color: #8f1d1d;
 }
 
 .pw-slot-suggestions {
   position: absolute;
-  top: calc(100% + 7px);
+  top: calc(100% + 10px);
   left: 0;
-  z-index: 30;
-  width: max(250px, min(360px, 46vw));
+  z-index: 40;
+  width: max(260px, min(360px, 46vw));
   max-height: 230px;
   overflow-y: auto;
-  padding: 4px;
-  border: 1px solid rgba(237, 227, 175, 0.45);
-  border-radius: 10px;
+  padding: 5px;
+  border: 1px solid rgba(237, 227, 175, 0.5);
+  border-radius: 14px;
   background: rgba(9, 24, 47, 0.99);
-  box-shadow: 0 18px 40px rgba(8, 26, 58, 0.4);
+  box-shadow: 0 18px 40px rgba(4, 12, 28, 0.45);
 }
 
 .pw-slot-suggestions button {
@@ -1634,100 +1941,105 @@
   font-size: 14px;
 }
 
-.pw-composer-actions {
-  display: inline-flex;
+.home-pathway-footer {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
+  min-width: 0;
+  min-height: 30px;
 }
 
-.pw-add-via {
+.home-pathway-form .pw-add-via {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   height: 30px;
-  padding: 0 10px;
-  border: 1px dashed rgba(237, 227, 175, 0.5);
-  border-radius: 9px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
-  color: rgba(236, 246, 255, 0.82);
-  font: 600 13.5px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  color: var(--graph-gold, #f0e5b2);
+  font: 600 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 150ms ease;
 }
 
-.pw-add-via:hover {
-  color: var(--graph-gold, #f0e5b2);
-  border-color: rgba(237, 227, 175, 0.9);
+.home-pathway-form .pw-add-via:hover {
+  color: #fff7d8;
 }
 
-/* Start ⇄ End 互换。挨着 End 胶囊而不是放进下面的 actions 行 —— 互换属于这对
-   端点，不属于「Add via / Find pathways」那组动作。尺寸与 `.pw-slot-chip` 同高，
-   两种状态共 30/32px 会让这一行参差。 */
-.pw-swap-ends {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* Start ⇄ End circular swap. Keep the resolved ids travelling with their text
+   inside swapEndpoints so a swapped slot never sends mismatched id/text. */
+.home-pathway-form .pw-swap-ends {
   flex: 0 0 auto;
-  width: 30px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
   padding: 0;
-  border: 1px solid rgba(237, 227, 175, 0.4);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(236, 246, 255, 0.82);
-  cursor: pointer;
-}
-
-.pw-swap-ends:not(:disabled):hover {
+  border: 1px solid rgba(237, 227, 175, 0.62);
+  border-radius: 50%;
+  background: rgba(8, 26, 58, 0.72);
   color: var(--graph-gold, #f0e5b2);
-  border-color: rgba(237, 227, 175, 0.9);
-  background: rgba(237, 227, 175, 0.16);
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(4, 12, 28, 0.28);
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease;
 }
 
-/* 两端都空时互换是空操作 —— 置灰而不是让它无声地什么都不做。只填了一端仍然可用。 */
-.pw-swap-ends:disabled {
+.home-pathway-form .pw-swap-ends:not(:disabled):hover {
+  border-color: transparent;
+  background: linear-gradient(180deg, #f4ebc0, var(--graph-gold, #f0e5b2));
+  color: #081a3a;
+}
+
+.home-pathway-form .pw-swap-ends:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
 .pw-composer-hint {
-  color: rgba(236, 246, 255, 0.5);
+  color: rgba(236, 246, 255, 0.55);
   font-size: 13px;
   white-space: nowrap;
 }
 
-.pw-run {
+.home-pathway-form .pw-run {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 16px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 22px;
   border: 0;
-  border-radius: 9px;
-  background: var(--graph-gold, #f0e5b2);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f4ebc0, var(--graph-gold, #f0e5b2));
   color: var(--graph-navy, #081a3a);
-  font: 700 14.5px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 700 15px/1 Inter, ui-sans-serif, system-ui, sans-serif;
   white-space: nowrap;
   cursor: pointer;
+  box-shadow: 0 8px 20px rgba(4, 12, 28, 0.26);
+  transition: filter 150ms ease, opacity 150ms ease;
 }
 
-.pw-run:disabled {
+.home-pathway-form .pw-run:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
-.pw-run:not(:disabled):hover {
-  filter: brightness(1.06);
+.home-pathway-form .pw-run:not(:disabled):hover {
+  filter: brightness(1.05);
 }
 
 .pw-composer-status {
-  flex: 1 0 100%;
   display: flex;
   align-items: flex-start;
   gap: 6px;
   max-width: 100%;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
   color: rgba(255, 255, 255, 0.92);
   font-size: 14px;
   line-height: 1.45;
@@ -1740,18 +2052,19 @@
   color: #ffd9d9;
 }
 
-/* Results list: sits lower than the composer so they never overlap. */
+/* Results list: sits beneath the measured search band, never under it. */
 .home-map-page .pathway-result-card {
-  top: 205px;
+  top: calc(var(--graph-band-bottom) + 16px);
   right: 24px;
   left: auto;
   width: min(470px, calc(100vw - 340px));
-  max-height: calc(100vh - 298px);
+  max-height: calc(100% - var(--graph-band-bottom) - 112px);
   /* 与 `.home-map-page .live-*` 一致：标题栏走普通流，不再为它预留顶部内边距。 */
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: top 220ms ease, max-height 220ms ease;
 }
 
 .home-map-page .pathway-result-card .pathway-heading {
@@ -1879,58 +2192,6 @@
   color: rgba(14, 23, 38, 0.4);
 }
 
-/* Collapse control inside the pathway composer pill. */
-.home-map-page .pw-composer-collapse {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  padding: 0;
-  margin-left: -2px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(236, 246, 255, 0.72);
-  cursor: pointer;
-}
-
-.home-map-page .pw-composer-collapse:hover {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
-}
-
-/* Compact pill shown while the composer is hidden (keeps the map clear). */
-.home-map-page .pw-composer-launcher {
-  position: absolute;
-  top: calc(var(--graph-band-bottom) + 8px);
-  left: 50%;
-  z-index: 9;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 16px;
-  border: 1px solid rgba(237, 227, 175, 0.5);
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(16, 35, 62, 0.96), rgba(9, 24, 47, 0.96));
-  box-shadow: 0 10px 26px rgba(8, 26, 58, 0.32);
-  color: var(--graph-gold, #f0e5b2);
-  font: 600 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
-  cursor: pointer;
-  transform: translateX(-50%);
-}
-
-.home-map-page .pw-composer-launcher:hover {
-  border-color: rgba(237, 227, 175, 0.9);
-  color: #fff7d8;
-}
-
-.home-map-page .pw-composer-launcher span {
-  white-space: nowrap;
-  letter-spacing: 0.05em;
-}
-
 /* ---------------------------------------------------------------------------
  * 连星 ("trace a route"): pick the map's compounds one hop at a time from the
  * session start compound to its end, then return the traced chain as a card.
@@ -1944,12 +2205,11 @@
   flex: 0 0 auto;
 }
 
-/* Floating 连星 pill, parked directly beneath the composer/launcher capsule so
-   it never overlaps the pathway card list on the right. 原值是 196px,那等于
-   「标题带底 142 + 54」;标题带降到 64px 后跟着走,由变量推出,别再写死。 */
+/* Floating 连星 pill: with the composer auto-collapsed into the header summary,
+   the trace entry parks just beneath the measured search band. */
 .home-map-page .trace-start-button {
   position: absolute;
-  top: calc(var(--graph-band-bottom) + 54px);
+  top: calc(var(--graph-band-bottom) + 8px);
   left: 50%;
   z-index: 9;
   display: inline-flex;
@@ -1967,6 +2227,7 @@
   cursor: pointer;
   white-space: nowrap;
   transform: translateX(-50%);
+  transition: top 220ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .home-map-page .trace-start-button:hover {
@@ -1999,6 +2260,7 @@
   box-shadow: 0 18px 44px rgba(8, 26, 58, 0.38);
   color: var(--ink, #ecf6ff);
   transform: translateX(-50%);
+  transition: top 220ms ease;
   /* The whole point of a trace is clicking the map beneath the pill, so the bar
      must never swallow pointer events; only its buttons stay interactive. */
   pointer-events: none;
@@ -2203,6 +2465,7 @@
   box-shadow: 0 14px 34px rgba(8, 26, 58, 0.36);
   color: var(--ink, #ecf6ff);
   transform: none;
+  transition: top 220ms ease;
 }
 
 .home-map-page .pw-detail-back {
@@ -2888,7 +3151,8 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 }
 .home-map-page .live-enzyme-stack, .home-map-page .live-compound-popover {
   --panel-bottom: var(--filter-bottom);
-  --panel-top: clamp(var(--filter-top), var(--drag-top, var(--filter-top)), 100% - var(--panel-bottom) - 200px);
+  --panel-top-min: calc(var(--graph-band-bottom, 126px) + 12px);
+  --panel-top: clamp(var(--panel-top-min), var(--drag-top, var(--panel-top-min)), 100% - var(--panel-bottom) - 200px);
   top: var(--panel-top);
   bottom: auto;
   max-height: calc(100% - var(--panel-top) - var(--panel-bottom));
@@ -2931,3 +3195,246 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 .home-map-page .atlas-tools select { min-width: 0; }
 .home-map-page .home-search-result-list button > span { min-width: 0; }
 .home-map-page .live-expanded-edge.selected { stroke-linecap: round; }
+
+/* ---------- Homepage search console: mobile / narrow layouts ---------- */
+
+@media (max-width: 760px) {
+  .app-shell.home-shell .home-map-page .home-search-header > .home-search-band {
+    width: 100%;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .app-shell.home-shell .home-map-page .home-search-header > .home-search-band.is-collapsed {
+    padding: 8px 12px;
+  }
+
+  .home-search-console {
+    max-width: none;
+    gap: 8px;
+  }
+
+  .home-search-toolbar {
+    height: 40px;
+    gap: 6px;
+  }
+
+  .home-search-modes {
+    height: 40px;
+  }
+
+  .home-search-modes button {
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .home-result-modes {
+    height: 36px;
+  }
+
+  .home-result-modes button {
+    min-width: 0;
+    padding: 0 9px;
+    font-size: 12.5px;
+  }
+
+  .home-search-field {
+    height: 54px;
+    border-radius: 27px;
+  }
+
+  .home-search-input {
+    padding: 0 104px 0 18px;
+    font-size: 16px;
+  }
+
+  .home-search-go {
+    top: 5px;
+    right: 5px;
+    bottom: 5px;
+    height: 44px;
+    padding: 0 14px;
+    gap: 5px;
+    font-size: 14px;
+  }
+
+  .home-search-go svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .home-search-summary {
+    height: 44px;
+    padding: 0 14px;
+    font-size: 13.5px;
+  }
+
+  .home-map-page .home-search-field .home-search-suggestions {
+    border-radius: 14px;
+  }
+
+  .home-map-page .home-search-filter-row {
+    flex-wrap: wrap;
+  }
+
+  .home-pathway-form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .home-pathway-form .pw-endpoint-start,
+  .home-pathway-form .pw-swap-ends,
+  .home-pathway-form .pw-endpoint-end,
+  .home-pathway-form .pw-run,
+  .home-pathway-form .pw-via-row,
+  .home-pathway-form .home-pathway-footer,
+  .home-pathway-form .pw-composer-status {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .home-pathway-form .pw-slot-chip {
+    height: 48px;
+    border-radius: 24px;
+    padding: 0 12px 0 16px;
+  }
+
+  .home-pathway-form .pw-slot-input {
+    font-size: 16px;
+  }
+
+  .home-pathway-form .pw-via-row {
+    height: 46px;
+    padding: 0 6px 0 16px;
+    border-radius: 23px;
+  }
+
+  .pw-via-move,
+  .pw-slot-remove {
+    width: 32px;
+    height: 32px;
+  }
+
+  .home-pathway-form .pw-swap-ends {
+    align-self: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .home-pathway-form .pw-swap-ends svg {
+    transform: rotate(90deg);
+  }
+
+  .pw-slot-suggestions {
+    top: calc(100% + 8px);
+    width: min(320px, calc(100vw - 48px));
+    max-height: 220px;
+  }
+
+  .home-pathway-footer {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    min-height: 44px;
+  }
+
+  .home-pathway-form .pw-add-via {
+    height: 44px;
+    padding: 0 6px;
+  }
+
+  .pw-composer-hint {
+    white-space: normal;
+    font-size: 12.5px;
+  }
+
+  .home-pathway-form .pw-run {
+    width: 100%;
+    height: 48px;
+    padding: 0 18px;
+    font-size: 15.5px;
+  }
+
+  .app-shell.home-shell .home-map-page .pathway-result-card.map-draggable-panel {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 96px;
+    width: auto;
+    max-height: min(40vh, 300px);
+  }
+
+  .app-shell.home-shell .home-map-page .pw-detail-bar {
+    top: calc(var(--graph-band-bottom) + 8px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}
+
+@media (max-width: 400px) {
+  .home-search-toolbar {
+    gap: 4px;
+  }
+
+  .home-search-modes {
+    height: 36px;
+  }
+
+  .home-search-modes button {
+    padding: 0 1px;
+    font-size: 11px;
+  }
+
+  .home-result-modes {
+    height: 34px;
+  }
+
+  .home-result-modes button {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+
+  .home-search-toolbar-right {
+    gap: 4px;
+  }
+
+  .home-search-input {
+    padding: 0 96px 0 16px;
+    font-size: 16px;
+  }
+
+  .home-search-go {
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.home-shell .home-map-page .graph-top-nav.home-search-header,
+  .app-shell.home-shell .home-map-page .home-search-header > .home-search-band,
+  .home-search-console,
+  .home-search-body,
+  .home-search-mode-thumb,
+  .home-search-modes button,
+  .home-result-modes,
+  .home-result-modes button,
+  .home-search-field,
+  .home-search-go,
+  .home-search-summary,
+  .home-pathway-form .pw-slot-chip,
+  .home-pathway-form .pw-swap-ends,
+  .home-pathway-form .pw-run,
+  .home-pathway-form .pw-add-via,
+  .pw-via-move,
+  .pw-slot-remove,
+  .home-map-page .pathway-result-card,
+  .home-map-page .pw-trace-bar,
+  .home-map-page .pw-detail-bar,
+  .home-map-page .trace-start-button {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -207,14 +207,14 @@ export function BlastDrawer({
   return createPortal(
     <div className={`blast-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open}>
       <div className="blast-drawer-backdrop" onClick={onClose} />
-      <aside className="blast-drawer" role="dialog" aria-modal="true" aria-label={t("Sequence search (BLASTp)")}>
+      <aside className="blast-drawer" role="dialog" aria-modal="true" aria-label={t("BLAST homolog search")}>
         <div className="blast-drawer-head">
           <div className="blast-drawer-title">
             <span className="blast-drawer-icon">
               <ScanSearch size={17} />
             </span>
             <div>
-              <h2>{t("Find homologous enzymes")}</h2>
+              <h2>{t("BLAST homolog search")}</h2>
             </div>
           </div>
           <button className="blast-drawer-close" type="button" onClick={onClose} title={t("Close")}>

@@ -1,5 +1,6 @@
 import { ResultPagination, useLocalPagination } from './components/ResultPagination'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { GraphExportDialog } from './components/GraphExportDialog'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -8,8 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronsUp,
-  CircleHelp,
+  ChevronUp,
   Dna,
   Download,
   ExternalLink,
@@ -49,7 +49,7 @@ import {
 } from './api'
 
 import { fileNameFromUrl, saveFile } from './lib/saveFile'
-import { sourceLabel, sourceOptionsFromUnits } from './lib/sourceLabels'
+import { reviewStatusLabel, sourceLabel, sourceOptionsFromUnits } from './lib/sourceLabels'
 import type { Entity, EntityKind, PathwayEnzymeChoice, PathwayQueueStep } from './types'
 import type { MapSearchRoute } from './lib/routes'
 import { useLang, useT } from './lib/i18n'
@@ -71,7 +71,7 @@ const atlasTerms = [
   ['ChEBI', '化学实体数据库编号，可用于区分结构或电荷状态。', 'A chemical entity identifier that can distinguish structures and charge states.'],
   ['SMILES', '用字符串表示分子的原子和连接关系。', 'A text representation of molecular structure.'],
   ['Swiss-Prot / TrEMBL', 'UniProt 中的人工审核记录与尚未人工审核的记录。', 'Reviewed and unreviewed UniProt entries, respectively.'],
-  ['DeepSolNet', '0 到 1 的模型参考分，供筛选使用。判断实际溶解性还需实验依据。', 'A model score from 0 to 1 for filtering. Experimental evidence is needed to establish solubility.'],
+  ['DeepSolNet', '0 到 1 的模型参考分，供筛选使用；膜蛋白不受分数阈值限制。实际溶解度仍需实验依据。', 'A model score from 0 to 1 used for filtering; membrane proteins are exempt from the threshold. Experimental evidence is still needed for actual solubility.'],
   ['E-value', '在同样大小的数据库中随机得到同等或更好比对结果的预期次数。越小通常越显著。', 'Expected number of chance matches this good or better. Lower values usually indicate stronger significance.'],
 ] as const
 
@@ -284,7 +284,16 @@ function membraneLabel(membrane?: string | null) {
   if (membrane === MEMBRANE_VALUE) return 'Membrane — exempt from the score filter'
   if (membrane === 'non-membrane') return 'Non-membrane'
   if (membrane === 'unannotated') return 'Unannotated'
-  return 'n/a'
+  return '—'
+}
+
+/** Source rows may carry literal placeholders ("--", "n/a") instead of null;
+ *  every missing fact on the detail page renders the same em dash. */
+function displayValue(value: unknown, fallback = '—'): string {
+  if (value === null || value === undefined) return fallback
+  const text = String(value).trim()
+  if (!text || /^[-–—]+$/.test(text) || /^n\/a$/i.test(text)) return fallback
+  return text
 }
 
 
@@ -374,11 +383,21 @@ type NodeDragState = {
   moved: boolean
 }
 
+type PanelDragBounds = {
+  stageWidth: number
+  stageHeight: number
+  width: number
+  height: number
+  minTop: number
+  bottomReserve: number
+}
+
 type PanelDragState = {
   pointerId: number
   startClientX: number
   startClientY: number
   originPoint: Point
+  bounds: PanelDragBounds
 }
 
 type HomeSearchSuggestion = {
@@ -622,9 +641,26 @@ export function CompoundGraphHome({
   const [pathwaySearchLoading, setPathwaySearchLoading] = useState(false)
   /** Soft business errors surfaced into the composer (SAME_COMPOUND & friends). */
   const [pathwayError, setPathwayError] = useState<string | null>(null)
-  /** The composer pill can be collapsed so the union-graph result is not blocked;
-   *  a successful run hides it and shows a compact launcher instead. */
+  /** The search console can be collapsed into a compact summary pill so the map
+   *  has more room; a successful pathway run collapses it automatically. */
   const [composerOpen, setComposerOpen] = useState(true)
+  const searchBandRef = useRef<HTMLDivElement | null>(null)
+  const [searchBandHeight, setSearchBandHeight] = useState(126)
+  useEffect(() => {
+    const band = searchBandRef.current
+    if (!band) return
+    const update = () => {
+      if (hidden) return
+      const height = band.getBoundingClientRect().height
+      if (height > 1) setSearchBandHeight(Math.round(height * 10) / 10)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    // Watch the border box so the band's padding transition keeps the measured
+    // height in sync while the console expands/collapses.
+    observer.observe(band, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [hidden])
   /** The left filter panel collapses to give the map the whole width. The panel is
    *  an overlay (the SVG starts at 150px, the panel spans 18..234), so hiding it
    *  only *reveals* graph that was already rendered underneath — the map geometry
@@ -779,6 +815,8 @@ export function CompoundGraphHome({
   const [librarySuggestions, setLibrarySuggestions] = useState<HomeSearchSuggestion[]>([])
   const [librarySearchLoading, setLibrarySearchLoading] = useState(false)
   const [selectedLibraryItem, setSelectedLibraryItem] = useState<Entity | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
+  const closeExport = useCallback(() => setExportOpen(false), [])
   const [nodeSize, setNodeSize] = useState(1.8)
   const [edgeThickness, setEdgeThickness] = useState(1)
   const [labelFontScale, setLabelFontScale] = useState(1)
@@ -803,24 +841,6 @@ export function CompoundGraphHome({
   const [sourceTypesFromApi, setSourceTypesFromApi] = useState<string[]>([])
   const [speciesMenuOpen, setSpeciesMenuOpen] = useState(false)
   const [speciesQuery, setSpeciesQuery] = useState('')
-  /** 侧栏预测分数旁边那个问号的说明卡。它要能点空白处/按 Esc 关掉 ——
-   *  同组的 `.home-filter-menu` 只能靠再点一次按钮关，弹一个盖住滑块的卡片不能那样。 */
-  const [scoreHelpOpen, setScoreHelpOpen] = useState(false)
-  const scoreHelpRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (!scoreHelpOpen) return
-    const dismiss = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== 'Escape') return
-      if (event instanceof PointerEvent && scoreHelpRef.current?.contains(event.target as Node)) return
-      setScoreHelpOpen(false)
-    }
-    window.addEventListener('pointerdown', dismiss)
-    window.addEventListener('keydown', dismiss)
-    return () => {
-      window.removeEventListener('pointerdown', dismiss)
-      window.removeEventListener('keydown', dismiss)
-    }
-  }, [scoreHelpOpen])
   const [activeNodeDragId, setActiveNodeDragId] = useState<string | null>(null)
   const [mapDragging, setMapDragging] = useState(false)
   const [panelPosition, setPanelPosition] = useState<Point | null>(null)
@@ -828,6 +848,8 @@ export function CompoundGraphHome({
   const panRef = useRef<PanState | null>(null)
   const nodeDragRef = useRef<NodeDragState | null>(null)
   const panelDragRef = useRef<PanelDragState | null>(null)
+  const compoundPanelRef = useRef<HTMLDivElement | null>(null)
+  const positionedCompoundNodeRef = useRef<string | null>(null)
   const graphRef = useRef<HomeGraphData | null>(null)
   const positionsRef = useRef<Record<string, Point>>({})
   const nodeElementsRef = useRef(new Map<string, SVGGElement>())
@@ -953,7 +975,7 @@ export function CompoundGraphHome({
       const nextPoint = clampPanelPosition({
         x: dragState.originPoint.x + event.clientX - dragState.startClientX,
         y: dragState.originPoint.y + event.clientY - dragState.startClientY,
-      })
+      }, dragState.bounds)
       setPanelPosition(nextPoint)
     }
     const finishPanel = (event: PointerEvent) => {
@@ -1396,6 +1418,43 @@ export function CompoundGraphHome({
     ? { left: panelPosition.x, top: panelPosition.y, right: 'auto', bottom: 'auto' }
     : undefined
 
+  useLayoutEffect(() => {
+    if (!selectedNodeId || selectedPairKey || panelCollapsed || hidden) {
+      if (!selectedNodeId || selectedPairKey) positionedCompoundNodeRef.current = null
+      return
+    }
+    if (positionedCompoundNodeRef.current === selectedNodeId) return
+    const panel = compoundPanelRef.current
+    const svg = svgRef.current
+    const stage = panel?.closest<HTMLElement>('.atlas-live-stage')
+    if (!panel || !svg || !stage) return
+    const nodeDot = svg.querySelector<SVGCircleElement>('.home-map-node.selected .home-map-node-dot')
+    const stageRect = stage.getBoundingClientRect()
+    const panelRect = panel.getBoundingClientRect()
+    const nodeRect = nodeDot?.getBoundingClientRect()
+    if (!nodeRect || panelRect.width < 1 || stageRect.width < 1) return
+    const anchor = {
+      x: nodeRect.left + nodeRect.width / 2 - stageRect.left,
+      y: nodeRect.top + nodeRect.height / 2 - stageRect.top,
+    }
+    const width = panelRect.width
+    const height = Math.max(panel.offsetHeight, panel.scrollHeight)
+    const margin = 8
+    const gap = 28
+    const minTop = panelSafeTop(stage, stageRect)
+    const maxTop = Math.max(minTop, stageRect.height - panelBottomInset(panel) - height)
+    const rightX = anchor.x + gap
+    const leftX = anchor.x - gap - width
+    const x = rightX + width <= stageRect.width - margin
+      ? rightX
+      : leftX >= margin
+        ? leftX
+        : clamp(anchor.x - width / 2, margin, Math.max(margin, stageRect.width - width - margin))
+    const y = clamp(anchor.y - height / 2, minTop, maxTop)
+    positionedCompoundNodeRef.current = selectedNodeId
+    setPanelPosition({ x, y })
+  }, [selectedNodeId, selectedPairKey, panelCollapsed, hidden])
+
   useEffect(() => {
     setLibrarySuggestions([])
     setSuggestionError(false)
@@ -1701,12 +1760,26 @@ export function CompoundGraphHome({
     if (target?.closest('button, a, input, textarea, select')) return
     const panel = event.currentTarget.closest('.map-draggable-panel')
     if (!(panel instanceof HTMLElement)) return
-    const originPoint = { x: panel.offsetLeft, y: panel.offsetTop }
+    const stage = panel.closest<HTMLElement>('.atlas-live-stage')
+    if (!stage) return
+    const stageRect = stage.getBoundingClientRect()
+    const panelRect = panel.getBoundingClientRect()
+    if (stageRect.width < 1 || stageRect.height < 1) return
+    const bounds = {
+      stageWidth: stageRect.width,
+      stageHeight: stageRect.height,
+      width: panelRect.width,
+      height: panelRect.height,
+      minTop: panelSafeTop(stage, stageRect),
+      bottomReserve: panelBottomInset(panel),
+    }
+    const originPoint = { x: panelRect.left - stageRect.left, y: panelRect.top - stageRect.top }
     panelDragRef.current = {
       pointerId: event.pointerId,
       startClientX: event.clientX,
       startClientY: event.clientY,
       originPoint,
+      bounds,
     }
     setPanelPosition(originPoint)
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -1718,7 +1791,7 @@ export function CompoundGraphHome({
     const nextPoint = clampPanelPosition({
       x: dragState.originPoint.x + event.clientX - dragState.startClientX,
       y: dragState.originPoint.y + event.clientY - dragState.startClientY,
-    })
+    }, dragState.bounds)
     setPanelPosition(nextPoint)
   }
 
@@ -2011,6 +2084,7 @@ export function CompoundGraphHome({
     pairSelectionRequest.current += 1
     setExpandedLoading(false)
     setPanelCollapsed(false)
+    if (compoundId !== selectedNodeId) setPanelPosition(null)
     setSelectedNodeId(compoundId)
     setSelectedPairKey(null)
     setExpandedEdges([])
@@ -2114,6 +2188,7 @@ export function CompoundGraphHome({
         await selectPair(pair, { enzymeId: suggestion.enzymeId, reactionId: reaction.reactionId })
         setSearchFeedback(`Focused enzyme: ${detail.primaryName}`)
       } else {
+        if (sourceId !== selectedNodeId) setPanelPosition(null)
         setSelectedNodeId(sourceId)
         setSelectedPairKey(null)
         setExpandedEdges([])
@@ -2700,8 +2775,8 @@ export function CompoundGraphHome({
       cameraRef.current = { x: 0, y: 0 }
       const queryLabel = [payload.startCompoundId, ...payload.viaCompoundIds, payload.endCompoundId].join(' → ')
       setPathwaySession({ graph: res.graph, cards: res.items, total: res.total, query: queryLabel })
-      // Collapse the composer so the union graph + result cards read cleanly;
-      // a compact launcher pill (or clicking the toggle) brings it back.
+      // Collapse the search console into the condition summary so the union
+      // graph + result cards read cleanly; clicking the summary brings it back.
       setComposerOpen(false)
       // Auto-select the shortest chain so the union graph starts with one
       // highlighted pathway; clicking any row switches the highlight.
@@ -2719,7 +2794,7 @@ export function CompoundGraphHome({
     if (chebiId?.startsWith('CHEBI:')) return `/api/v1/assets/compounds/${encodeURIComponent(chebiId)}/structure.svg?v=4`
     return compound.structureImageUrl || null
   }
-  const searchPlaceholder = t('Search compounds or enzymes (e.g. limonene, germacrene D synthase)')
+  const searchPlaceholder = t('Enter enzyme, compound, species or ID (e.g. limonene)')
 
   const selectedNeighborIds = new Set<string>()
   if (selectedNodeId) {
@@ -2783,6 +2858,8 @@ export function CompoundGraphHome({
     ['--home-label-scale' as string]: String(labelFontScale),
     ['--home-node-label-size' as string]: `${nodeLabelSize}px`,
     ['--home-feedback-height' as string]: `${scopeFeedbackHeight}px`,
+    ['--graph-band-bottom' as string]: `${searchBandHeight}px`,
+    ['--graph-band-gap' as string]: `${searchBandHeight + 18}px`,
   } as CSSProperties
   const adjustZoom = (next: number) => {
     const clamped = Math.min(2.5, Math.max(0.6, next))
@@ -2810,103 +2887,178 @@ export function CompoundGraphHome({
     }, 140)
   }
 
+  const exportLabel = scopeSearch?.query || pathwaySession?.query || (blastScope ? (searchValue.trim() || 'BLAST') : searchValue.trim()) || null
+  const pathwayDraftSnapshot = pathwayDraftRef.current
+  const pathwayChainSummary = [
+    pathwayDraftSnapshot.start.text.trim(),
+    ...pathwayDraftSnapshot.vias.map((via) => via.text.trim()),
+    pathwayDraftSnapshot.end.text.trim(),
+  ].filter(Boolean).join(' → ')
+  const enzymeQuerySummary = searchValue.trim() || scopeSearch?.query || (blastScope ? 'BLASTp' : '')
+  const searchSummary = searchMode === 'enzyme'
+    ? enzymeQuerySummary
+    : pathwayChainSummary || pathwaySession?.query || ''
+
   return (
     <div className={`home-map-page${hidden ? ' map-hidden' : ''}`} style={homeMapStyle}>
       <section className="atlas-map-stage atlas-live-stage" aria-label={t("Interactive compound graph homepage")}>
-        <header className="graph-top-nav page-toolbar">
-          <div className={`home-search-bar ${searchMode === 'pathway' ? 'pathway-mode' : ''}`}>
-            <div className="home-mode-toggle" role="group" aria-label={t("Map search mode")}>
-              <button type="button" className={searchMode === 'enzyme' ? 'is-active' : ''} onClick={() => switchSearchMode('enzyme')} title={t("Search compounds and enzymes by keyword / BLAST")}>
-                {t("Enzyme")}
-              </button>
-              <button type="button" className={searchMode === 'pathway' ? 'is-active' : ''} onClick={() => switchSearchMode('pathway')} title={t("Find compound chains from a start through optional waypoints to an end")}>
-                {t("Pathway")}
-              </button>
-            </div>
-            {searchMode === 'enzyme' && (
-              <>
-                <input
-                  aria-label={t("Search the enzyme library")}
-                  value={searchValue}
-                  onFocus={() => setSearchFocused(true)}
-                  onBlur={(event) => {
-                    if (!event.currentTarget.closest('.home-search-bar')?.contains(event.relatedTarget)) setSearchFocused(false)
-                  }}
-                  onChange={(event) => {
-                    setSearchValue(event.target.value)
-                    setSearchFocused(true)
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing || event.keyCode === 229) return
-                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                      event.preventDefault()
-                      setSearchFocused(true)
-                      const count = visibleSearchSuggestions.length
-                      if (count) setActiveSuggestion((activeSuggestion + (event.key === 'ArrowDown' ? 1 : -1) + count) % count)
-                    }
-                    if (event.key === 'Enter') {
-                      const item = visibleSearchSuggestions[activeSuggestion]
-                      if (searchFocused && item) void handleSearchSuggestionSelect(item)
-                      else void handleSearchSubmit()
-                    }
-                    if (event.key === 'Escape') setSearchFocused(false)
-                  }}
-                  placeholder={searchPlaceholder}
-                />
-                <div className="home-result-toggle" role="group" aria-label={t("Search result view")}>
-                  <button type="button" className={resultMode === 'map' ? 'is-active' : ''} onClick={() => setResultMode('map')}>{t("Map")}</button>
-                  <button type="button" className={resultMode === 'table' ? 'is-active' : ''} onClick={() => setResultMode('table')}>{t("Table")}</button>
-                </div>
-                <button className="home-search-submit" type="button" onClick={() => void handleSearchSubmit()} title={t("Search")}>
-                  <Search size={20} />
-                </button>
-                {showSearchSuggestions && (
-                  <div className="home-search-suggestions" onPointerDown={(event) => event.preventDefault()}>
-                    <div className="home-search-filter-row">
-                      {homeSearchFilters.map((filter) => (
-                        <button
-                          key={filter.id}
-                          type="button"
-                          className={searchFilter === filter.id ? 'is-active' : ''}
-                          onClick={() => setSearchFilter(filter.id)}
-                        >
-                          {filter.id === 'all' ? (zh ? '全部' : 'All') : kindLabels[filter.id]}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="home-search-result-list">
-                      {!trimmedSearchValue ? (
-                        <div className="atlas-history">
-                          <strong>{zh ? '最近搜索' : 'Recent searches'}</strong>
-                          <button onClick={() => remember('')}>{zh ? '清空' : 'Clear'}</button>
-                          {history.map((query) => <button key={query} onClick={() => { setSearchValue(query); void handleSearchSubmit(query) }}>{query}</button>)}
-                        </div>
-                      ) : visibleSearchSuggestions.map((item, index) => (
-                        <div key={item.id}>
-                          {visibleSearchSuggestions[index - 1]?.kind !== item.kind && <div className="atlas-kind">{kindLabels[item.kind]}</div>}
-                          <button type="button" className={index === activeSuggestion ? 'is-current' : ''}
-                            ref={(element) => { if (element && index === activeSuggestion) element.scrollIntoView({ block: 'nearest' }) }}
-                            onClick={() => void handleSearchSuggestionSelect(item)}>
-                            <span>
-                              <strong>{item.kind === 'compound' ? displayName(item.title, displayOrder) : item.title}</strong>
-                              <small>{item.subtitle}</small>
-                            </span>
-                          </button>
-                        </div>
-                      ))}
-                      {trimmedSearchValue && librarySearchLoading && <div className="home-search-empty" role="status">{zh ? '正在检索…' : 'Searching…'}</div>}
-                      {spellingHint && !librarySearchLoading && (
-                        <button onClick={() => setSearchValue(spellingHint)}>{zh ? '你是否想找 ' : 'Did you mean '}{spellingHint}?</button>
-                      )}
-                      {suggestionError && <button onClick={() => setRetrySuggestions((n) => n + 1)}>{zh ? '部分联想加载失败，点击重试' : 'Suggestions unavailable. Retry'}</button>}
-                      {trimmedSearchValue && !librarySearchLoading && !suggestionError && !visibleSearchSuggestions.length && (
-                        <div className="home-search-empty">{zh ? '此类别暂无匹配，请尝试其他类别、英文名或数据库编号。' : 'Try a different category, alias or database ID.'}</div>
-                      )}
-                      {trimmedSearchValue && <button type="button" onClick={() => void handleSearchSubmit()}>{zh ? '搜索全部结果' : 'Search all results'}</button>}
+        <header className="graph-top-nav page-toolbar home-search-header">
+          <div ref={searchBandRef} className={`home-search-band${composerOpen ? '' : ' is-collapsed'}`}>
+            {composerOpen ? (
+              <div className={`home-search-console is-${searchMode}`}>
+                <div className="home-search-toolbar">
+                  <div className="home-search-modes" role="group" aria-label={t("Map search mode")}>
+                    <span className="home-search-mode-thumb" aria-hidden="true" />
+                    <button
+                      type="button"
+                      className={searchMode === 'enzyme' ? 'is-active' : ''}
+                      aria-pressed={searchMode === 'enzyme'}
+                      onClick={() => switchSearchMode('enzyme')}
+                      title={t("Search compounds and enzymes by keyword / BLAST")}
+                    >
+                      {t("Enzyme search")}
+                    </button>
+                    <button
+                      type="button"
+                      className={searchMode === 'pathway' ? 'is-active' : ''}
+                      aria-pressed={searchMode === 'pathway'}
+                      onClick={() => switchSearchMode('pathway')}
+                      title={t("Find compound chains from a start through optional waypoints to an end")}
+                    >
+                      {t("Pathway search")}
+                    </button>
+                  </div>
+                  <div className="home-search-toolbar-right">
+                    <div className="home-result-modes" role="group" aria-label={t("Search result view")} aria-hidden={searchMode === 'pathway'}>
+                      <button type="button" className={resultMode === 'map' ? 'is-active' : ''} onClick={() => setResultMode('map')}>{t("Map")}</button>
+                      <button type="button" className={resultMode === 'table' ? 'is-active' : ''} onClick={() => setResultMode('table')}>{t("List")}</button>
                     </div>
                   </div>
-                )}
-              </>
+                </div>
+                <div className="home-search-body" key={searchMode}>
+                  {searchMode === 'enzyme' ? (
+                    <div className="home-search-field">
+                      <input
+                        className="home-search-input"
+                        aria-label={t("Search the enzyme library")}
+                        value={searchValue}
+                        onFocus={() => setSearchFocused(true)}
+                        onBlur={(event) => {
+                          if (!event.currentTarget.closest('.home-search-field')?.contains(event.relatedTarget)) setSearchFocused(false)
+                        }}
+                        onChange={(event) => {
+                          setSearchValue(event.target.value)
+                          setSearchFocused(true)
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                            event.preventDefault()
+                            setSearchFocused(true)
+                            const count = visibleSearchSuggestions.length
+                            if (count) setActiveSuggestion((activeSuggestion + (event.key === 'ArrowDown' ? 1 : -1) + count) % count)
+                          }
+                          if (event.key === 'Enter') {
+                            const item = visibleSearchSuggestions[activeSuggestion]
+                            if (searchFocused && item) void handleSearchSuggestionSelect(item)
+                            else void handleSearchSubmit()
+                          }
+                          if (event.key === 'Escape') setSearchFocused(false)
+                        }}
+                        placeholder={searchPlaceholder}
+                      />
+                      <button className="home-search-go" type="button" onClick={() => void handleSearchSubmit()} title={t("Search")}>
+                        <Search size={17} />
+                        <span>{t("Search")}</span>
+                      </button>
+                      {showSearchSuggestions && (
+                        <div className="home-search-suggestions" onPointerDown={(event) => event.preventDefault()}>
+                          <div className="home-search-filter-row">
+                            {homeSearchFilters.map((filter) => (
+                              <button
+                                key={filter.id}
+                                type="button"
+                                className={searchFilter === filter.id ? 'is-active' : ''}
+                                onClick={() => setSearchFilter(filter.id)}
+                              >
+                                {filter.id === 'all' ? (zh ? '全部' : 'All') : kindLabels[filter.id]}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="home-search-result-list">
+                            {!trimmedSearchValue ? (
+                              <div className="atlas-history">
+                                <strong>{zh ? '最近搜索' : 'Recent searches'}</strong>
+                                <button onClick={() => remember('')}>{zh ? '清空' : 'Clear'}</button>
+                                {history.map((query) => <button key={query} onClick={() => { setSearchValue(query); void handleSearchSubmit(query) }}>{query}</button>)}
+                              </div>
+                            ) : visibleSearchSuggestions.map((item, index) => (
+                              <div key={item.id}>
+                                {visibleSearchSuggestions[index - 1]?.kind !== item.kind && <div className="atlas-kind">{kindLabels[item.kind]}</div>}
+                                <button type="button" className={index === activeSuggestion ? 'is-current' : ''}
+                                  ref={(element) => { if (element && index === activeSuggestion) element.scrollIntoView({ block: 'nearest' }) }}
+                                  onClick={() => void handleSearchSuggestionSelect(item)}>
+                                  <span>
+                                    <strong>{item.kind === 'compound' ? displayName(item.title, displayOrder) : item.title}</strong>
+                                    <small>{item.subtitle}</small>
+                                  </span>
+                                </button>
+                              </div>
+                            ))}
+                            {trimmedSearchValue && librarySearchLoading && <div className="home-search-empty" role="status">{zh ? '正在检索…' : 'Searching…'}</div>}
+                            {spellingHint && !librarySearchLoading && (
+                              <button onClick={() => setSearchValue(spellingHint)}>{zh ? '你是否想找 ' : 'Did you mean '}{spellingHint}?</button>
+                            )}
+                            {suggestionError && <button onClick={() => setRetrySuggestions((n) => n + 1)}>{zh ? '部分联想加载失败，点击重试' : 'Suggestions unavailable. Retry'}</button>}
+                            {trimmedSearchValue && !librarySearchLoading && !suggestionError && !visibleSearchSuggestions.length && (
+                              <div className="home-search-empty">{zh ? '此类别暂无匹配，请尝试其他类别、英文名或数据库编号。' : 'Try a different category, alias or database ID.'}</div>
+                            )}
+                            {trimmedSearchValue && <button type="button" onClick={() => void handleSearchSubmit()}>{zh ? '搜索全部结果' : 'Search all results'}</button>}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <PathwaySearchComposer
+                      busy={pathwaySearchLoading}
+                      externalError={pathwayError}
+                      initialDraft={pathwayDraftRef.current}
+                      onDraftChange={(draft) => {
+                        pathwayDraftRef.current = draft
+                      }}
+                      onRun={(payload) => {
+                        // 先写入 URL, 再由 `mapSearch` 回流触发 `runPathwaySearch`。
+                        if (onMapSearch) {
+                          onMapSearch({
+                            mode: 'pathway',
+                            query: '',
+                            start: payload.startCompoundId,
+                            end: payload.endCompoundId,
+                            via: payload.viaCompoundIds,
+                          })
+                          return
+                        }
+                        void runPathwaySearch(payload)
+                      }}
+                      onDismissError={() => setPathwayError(null)}
+                    />
+                  )}
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="home-search-summary"
+                onClick={() => setComposerOpen(true)}
+                title={t('Expand search')}
+                aria-label={t('Expand search')}
+                aria-expanded="false"
+              >
+                {searchMode === 'enzyme' ? <Search size={16} /> : <Route size={16} />}
+                <span className="home-search-summary-mode">{t(searchMode === 'enzyme' ? 'Enzyme search' : 'Pathway search')}</span>
+                {searchSummary && <span className="home-search-summary-query">{searchSummary}</span>}
+                <ChevronDown size={16} className="home-search-summary-chevron" />
+              </button>
             )}
           </div>
         </header>
@@ -2990,7 +3142,10 @@ export function CompoundGraphHome({
               搜索集生效但图上一个来源都没有时会走到这里。 */}
           {sourceFilterOptions.length > 0 && (
           <div className="home-filter-group">
-            <p className="home-filter-label">{t("Result source")} <TermHelp term="Swiss-Prot / TrEMBL" /></p>
+            <p
+              className="home-filter-label"
+              title={zh ? 'Swiss-Prot 为人工审核记录，TrEMBL 为尚未人工审核的记录。' : 'Swiss-Prot holds reviewed UniProt entries; TrEMBL holds unreviewed ones.'}
+            >{t("Result source")}</p>
             <div className="home-chip-row home-source-chips" aria-busy={loading && !graph}>
               {loading && !graph ? <span className="home-source-loading" aria-hidden="true" /> : sourceFilterOptions.map((key) => {
                 const checked = activeFilters.sourceTypes.includes(key)
@@ -3006,26 +3161,9 @@ export function CompoundGraphHome({
 
           {/* The score filter also covers unannotated entries. Keep both states explicit. */}
           <div className="home-filter-group">
-            <div className="home-filter-label-row" ref={scoreHelpRef}>
+            <div className="home-filter-label-row">
               <p className="home-filter-label">{t("DeepSolNet prediction score")}</p>
-              <button
-                type="button"
-                className={`home-filter-help ${scoreHelpOpen ? 'is-open' : ''}`}
-                onClick={() => setScoreHelpOpen((open) => !open)}
-                aria-expanded={scoreHelpOpen}
-                aria-label={t("What is the predicted solubility score?")}
-                title={t("What is the predicted solubility score?")}
-              >
-                <CircleHelp size={13} />
-              </button>
-              {scoreHelpOpen && (
-                <div className="home-filter-help-card" role="note">
-                  <p className="home-filter-help-title">{t("DeepSolNet prediction score")}</p>
-                  <p className="home-filter-help-body">
-                    {t('DeepSolNet predicts solubility on a scale of 0 to 1. Use experimental evidence to assess actual solubility.')}
-                  </p>
-                </div>
-              )}
+              <TermHelp term="DeepSolNet" />
             </div>
             <div className="home-chip-row home-membrane-chips">
               <button
@@ -3073,11 +3211,6 @@ export function CompoundGraphHome({
                     />
                     <span className="control-value">{activeFilters.minScore.toFixed(2)}</span>
                   </div>
-                  <p className="home-filter-hint">
-                    {activeFilters.minScore > 0
-                      ? `${t('Hide scores below')} ${activeFilters.minScore.toFixed(2)}. ${t('Membrane proteins exempt.')}`
-                      : t('Membrane proteins exempt.')}
-                  </p>
                 </div>
               </div>
             </div>
@@ -3185,6 +3318,22 @@ export function CompoundGraphHome({
           <button className="atlas-tool" aria-expanded={guideOpen} onClick={() => { dismissIntro(); setGuideOpen(!guideOpen) }}>
             {zh ? '图例与操作' : 'Graph guide'}
           </button>
+          <button
+            className="atlas-tool atlas-tool-export"
+            type="button"
+            onClick={() => { dismissIntro(); setGuideOpen(false); setExportOpen(true) }}
+            aria-label={t("Export graph")}
+            title={t("Export graph")}
+          >
+            <Download size={14} />
+            <span>{t("Export graph")}</span>
+          </button>
+          <GraphExportDialog
+            open={exportOpen}
+            onClose={closeExport}
+            svgRef={svgRef}
+            label={exportLabel}
+          />
           {intro && !scopeActive && !guideOpen && !selectedPair && !selectedNode && (
             <div className="atlas-intro">
               {zh ? '点圆点查看化合物，点连线查看酶，再点「详情」打开记录。' : 'Select a dot for a compound, then a line and Details for an enzyme.'}
@@ -3279,48 +3428,8 @@ export function CompoundGraphHome({
           </div>
         )}
 
-        {searchMode === 'pathway' && !loading && !error && graph && !detailOpen && (composerOpen ? (
-          <PathwaySearchComposer
-            busy={pathwaySearchLoading}
-            externalError={pathwayError}
-            initialDraft={pathwayDraftRef.current}
-            onDraftChange={(draft) => {
-              pathwayDraftRef.current = draft
-            }}
-            onRun={(payload) => {
-              // 同上: 先写进 URL, 再由 `mapSearch` 回流触发 `runPathwaySearch`。
-              // 带的是 composer 交给 API 的那串 token, 所以从 URL 重放出来的
-              // `pathwaySession.query` 标签与手动跑一次逐字相同。
-              if (onMapSearch) {
-                onMapSearch({
-                  mode: 'pathway',
-                  query: '',
-                  start: payload.startCompoundId,
-                  end: payload.endCompoundId,
-                  via: payload.viaCompoundIds,
-                })
-                return
-              }
-              void runPathwaySearch(payload)
-            }}
-            onDismissError={() => setPathwayError(null)}
-            onCollapse={() => setComposerOpen(false)}
-          />
-        ) : traceChain ? null : (
-          <button
-            className="pw-composer-launcher"
-            type="button"
-            onClick={() => setComposerOpen(true)}
-            title={t("Show pathway search")}
-          >
-            <Route size={15} />
-            <span>{t("Pathway search")}</span>
-          </button>
-        ))}
-
-        {/* 连星 floats directly beneath the composer pill (not in the results
-            header) so it never crowds the card list; it only makes sense once a
-            pathway session has results to trace across. */}
+        {/* The 连星 pill sits directly beneath the collapsed search summary so it
+            never overlaps the pathway card list on the right. */}
         {searchMode === 'pathway' && !loading && !error && graph && !detailOpen && pathwaySession && !composerOpen && !traceChain && (
           <button
             className="trace-start-button"
@@ -3627,7 +3736,7 @@ export function CompoundGraphHome({
           <button className="atlas-tool atlas-restore" onClick={() => setPanelCollapsed(false)}>{zh ? '展开详情' : 'Show details'}</button>
         )}
         {!panelCollapsed && !selectedPair && selectedNode && (
-          <div className="compound-popover live-compound-popover map-draggable-panel" style={detailPanelStyle}>
+          <div ref={compoundPanelRef} className="compound-popover live-compound-popover map-draggable-panel" style={detailPanelStyle}>
             <div className="popover-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <strong title={selectedNode.name}>{displayName(selectedNode.name, displayOrder)}</strong>
               <div className="popover-heading-actions">
@@ -3977,15 +4086,12 @@ export function CompoundGraphHome({
 }
 
 /* ---------------------------------------------------------------------------
- * Pathway-mode composer: ordered start → (…via…) → end with a whole-library
- * compound dictionary autocomplete on every slot. Rendered only while
- * searchMode === 'pathway'.
+ * Pathway-mode form, rendered in place of the enzyme search field.
  *
  * The slot text is *borrowed* from the parent (`initialDraft`), because this
- * component unmounts every time it collapses — after a run, or by hand via the
- * launcher pill. Owning the text locally meant every remount started blank, so
- * backing out of a result threw away the chain just described. The parent's copy
- * is a ref, so typing here never re-renders the map.
+ * component unmounts whenever the search console collapses or the user flips
+ * back to enzyme mode. The parent's copy is a ref, so typing here never
+ * re-renders the map.
  * ------------------------------------------------------------------------- */
 function PathwaySearchComposer({
   busy,
@@ -3994,7 +4100,6 @@ function PathwaySearchComposer({
   onDraftChange,
   onRun,
   onDismissError,
-  onCollapse,
 }: {
   busy: boolean
   externalError: string | null
@@ -4002,14 +4107,11 @@ function PathwaySearchComposer({
   onDraftChange: (draft: PathwayDraft) => void
   onRun: (payload: PathwayComposerPayload) => void
   onDismissError: () => void
-  onCollapse: () => void
 }) {
   const t = useT()
   type ComposerSlot = PathwayComposerSlot
   type ActiveField = { field: 'start' | 'end' | 'via'; viaIndex: number }
   const newSlot = (): ComposerSlot => ({ id: null, text: '' })
-  // Seeded once per mount — `initialDraft` is read here and nowhere else, so the
-  // composer stays free to edit its own copy while typing.
   const [start, setStart] = useState<ComposerSlot>(() => initialDraft.start)
   const [end, setEnd] = useState<ComposerSlot>(() => initialDraft.end)
   const [vias, setVias] = useState<ComposerSlot[]>(() => initialDraft.vias)
@@ -4017,8 +4119,6 @@ function PathwaySearchComposer({
   const [suggestions, setSuggestions] = useState<CompoundSuggestion[]>([])
   const [suggestionsLoading, setSuggestionsLoading] = useState(false)
 
-  // Hand every edit up so a remount can pick the composition back up. Writes the
-  // parent's ref only — no state there, so typing never re-renders the map.
   useEffect(() => {
     onDraftChange({ start, end, vias })
   }, [start, end, vias, onDraftChange])
@@ -4064,12 +4164,28 @@ function PathwaySearchComposer({
 
   const addVia = () => {
     setVias((prev) => [...prev, newSlot()])
+    setActive(null)
+    setSuggestions([])
     onDismissError()
   }
 
   const removeVia = (index: number) => {
     setVias((prev) => prev.filter((_, itemIndex) => itemIndex !== index))
-    if (active?.field === 'via' && active.viaIndex === index) setActive(null)
+    setActive(null)
+    setSuggestions([])
+    onDismissError()
+  }
+
+  const moveVia = (index: number, delta: number) => {
+    const target = index + delta
+    if (target < 0 || target >= vias.length) return
+    setVias((prev) => {
+      const next = [...prev]
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
+    setActive(null)
+    setSuggestions([])
     onDismissError()
   }
 
@@ -4079,7 +4195,6 @@ function PathwaySearchComposer({
   const swapEndpoints = () => {
     setStart(end)
     setEnd(start)
-    // The open suggestion dropdown belongs to the slot that used to hold `active`.
     setActive(null)
     setSuggestions([])
     onDismissError()
@@ -4104,7 +4219,6 @@ function PathwaySearchComposer({
       if (suggestions.length > 0) {
         pickSuggestion(suggestions[0])
       } else {
-        // Raw typed token: let the server resolve it on Run.
         setActive(null)
         setSuggestions([])
       }
@@ -4149,17 +4263,22 @@ function PathwaySearchComposer({
     badge: string,
     field: ActiveField,
     value: string,
-    placeholder: string,
     onChange: (value: string) => void,
-    onRemove?: () => void,
+    options?: {
+      className?: string
+      onRemove?: () => void
+      onMove?: (delta: number) => void
+      canMoveUp?: boolean
+      canMoveDown?: boolean
+    },
   ) => (
-    <div className={`pw-slot-chip ${onRemove ? 'is-removable' : ''}`} key={key}>
+    <div className={`pw-slot-chip${options?.className ? ` ${options.className}` : ''}`} key={key}>
       <span className="pw-slot-badge">{field.field === 'via' ? t('Via {index}', { index: field.viaIndex + 1 }) : t(badge)}</span>
       <div className="pw-slot-control">
         <input
           className="pw-slot-input"
           value={value}
-          placeholder={t(placeholder)}
+          placeholder={t('Compound name or ID')}
           onFocus={() => setActive(field)}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
@@ -4168,17 +4287,43 @@ function PathwaySearchComposer({
           <PathwaySuggestions items={suggestions} loading={suggestionsLoading} onPick={pickSuggestion} />
         )}
       </div>
-      {onRemove && (
-        <button className="pw-slot-remove" type="button" onClick={onRemove} title={t("Remove this intermediate")} aria-label={t("Remove this intermediate")}>
-          <X size={14} />
-        </button>
+      {options?.onRemove && (
+        <div className="pw-slot-actions">
+          {options.onMove && (
+            <>
+              <button
+                className="pw-via-move"
+                type="button"
+                onClick={() => options.onMove?.(-1)}
+                disabled={!options.canMoveUp}
+                title={t("Move intermediate up")}
+                aria-label={t("Move intermediate up")}
+              >
+                <ChevronUp size={14} />
+              </button>
+              <button
+                className="pw-via-move"
+                type="button"
+                onClick={() => options.onMove?.(1)}
+                disabled={!options.canMoveDown}
+                title={t("Move intermediate down")}
+                aria-label={t("Move intermediate down")}
+              >
+                <ChevronDown size={14} />
+              </button>
+            </>
+          )}
+          <button className="pw-slot-remove" type="button" onClick={options.onRemove} title={t("Remove this intermediate")} aria-label={t("Remove this intermediate")}>
+            <X size={14} />
+          </button>
+        </div>
       )}
     </div>
   )
 
   return (
     <div
-      className="home-pathway-composer"
+      className="home-pathway-form"
       onBlur={(event) => {
         const next = event.relatedTarget
         if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
@@ -4187,31 +4332,9 @@ function PathwaySearchComposer({
         }
       }}
     >
-      <span className="pw-composer-title">{t("Pathway")}</span>
-      <button
-        className="pw-composer-collapse"
-        type="button"
-        onClick={onCollapse}
-        title={t("Hide pathway search bar")}
-        aria-label={t("Hide pathway search bar")}
-      >
-        <ChevronsUp size={15} />
-      </button>
-      {renderSlot('slot:start', 'Start', { field: 'start', viaIndex: -1 }, start.text, 'Start compound (name / id / ChEBI)', updateStartText)}
-      {vias.map((via, index) =>
-        renderSlot(
-          `slot:via:${index}`,
-          `Via ${index + 1}`,
-          { field: 'via', viaIndex: index },
-          via.text,
-          'Pass through…',
-          (value) => updateViaText(index, value),
-          () => removeVia(index),
-        ),
-      )}
-      {renderSlot('slot:end', 'End', { field: 'end', viaIndex: -1 }, end.text, 'End compound (name / id / ChEBI)', updateEndText)}
-      {/* Sits next to the End capsule, not in the actions row below: swapping the
-          two endpoints belongs to the endpoints, not to Add via / Find pathways. */}
+      {renderSlot('slot:start', 'Start', { field: 'start', viaIndex: -1 }, start.text, updateStartText, {
+        className: 'pw-endpoint pw-endpoint-start',
+      })}
       <button
         className="pw-swap-ends"
         type="button"
@@ -4220,18 +4343,37 @@ function PathwaySearchComposer({
         title={t("Swap the start and end compounds")}
         aria-label={t("Swap the start and end compounds")}
       >
-        <ArrowLeftRight size={14} />
+        <ArrowLeftRight size={16} />
       </button>
-      <div className="pw-composer-actions">
+      {renderSlot('slot:end', 'End', { field: 'end', viaIndex: -1 }, end.text, updateEndText, {
+        className: 'pw-endpoint pw-endpoint-end',
+      })}
+      {vias.map((via, index) =>
+        renderSlot(
+          `slot:via:${index}`,
+          `Via ${index + 1}`,
+          { field: 'via', viaIndex: index },
+          via.text,
+          (value) => updateViaText(index, value),
+          {
+            className: 'pw-via-row',
+            onRemove: () => removeVia(index),
+            onMove: (delta) => moveVia(index, delta),
+            canMoveUp: index > 0,
+            canMoveDown: index < vias.length - 1,
+          },
+        ),
+      )}
+      <div className="home-pathway-footer">
         <button className="pw-add-via" type="button" onClick={addVia} title={t("Add an intermediate compound the chain must pass through")}>
-          <Plus size={14} /> {t('Add via')}
+          <Plus size={15} /> {t('Add via')}
         </button>
         <span className="pw-composer-hint">{t("≤ 6 steps · via order kept")}</span>
-        <button className="pw-run" type="button" disabled={!canRun} onClick={submit} title={t("Run pathway search")}>
-          {busy ? <Loader2 size={15} className="spin" /> : null}
-          {t(busy ? 'Searching…' : 'Find pathways')}
-        </button>
       </div>
+      <button className="pw-run" type="button" disabled={!canRun} onClick={submit} title={t("Run pathway search")}>
+        {busy ? <Loader2 size={15} className="spin" /> : null}
+        {t(busy ? 'Searching…' : 'Find pathways')}
+      </button>
       {externalError && (
         <div className="pw-composer-status is-error" role="status">
           <X size={13} /> {t(externalError)}
@@ -4347,6 +4489,11 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   /** The element that actually scrolls — the page itself is locked by
    *  `html:has(.home-map-page) { overflow: hidden }`. */
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  /** While a rail jump is scrolling, the spy stays out of the way so the
+   *  clicked entry keeps the highlight instead of flickering to whatever
+   *  section passes the reading line on the way. */
+  const spyLockedRef = useRef(false)
+  const spyReleaseTimer = useRef<number | null>(null)
   const [copyNotice, setCopyNotice] = useState<{ x: number; y: number; key: number } | null>(null)
   const copyNoticeTimer = useRef<number | null>(null)
 
@@ -4379,34 +4526,56 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   }, [enzymeId, detail, showReferences])
 
   /** Scroll spy: highlight the rail entry of the module the reader is looking
-   *  at. Bound to the inner container because the window never scrolls here. */
+   *  at. Bound to the inner container because the window never scrolls here.
+   *  The reading line sits at mid-height rather than at the container top:
+   *  short trailing modules (cross-references, references) can never reach the
+   *  top, so a top-pinned line leaves them unreachable by scrolling, and a
+   *  bottom fallback then lets the last module steal the highlight a moment
+   *  after the reader clicked a short one above it. */
   useEffect(() => {
     const container = scrollRef.current
     if (!container || !detail) return
+    const release = () => {
+      if (spyReleaseTimer.current) window.clearTimeout(spyReleaseTimer.current)
+      spyReleaseTimer.current = window.setTimeout(() => {
+        spyLockedRef.current = false
+        spyReleaseTimer.current = null
+      }, 160)
+    }
     const sync = () => {
-      // Bottom fallback: the last module can never reach the container top, so
-      // without this it would be unreachable by scrolling.
-      if (container.scrollTop + container.clientHeight >= container.scrollHeight - 4) {
-        setActiveModule(ENZYME_MODULES[ENZYME_MODULES.length - 1].id)
+      if (spyLockedRef.current) {
+        release()
         return
       }
       const containerTop = container.getBoundingClientRect().top
+      const readingLine = containerTop + container.clientHeight * 0.5
       let current: string = ENZYME_MODULES[0].id
       for (const module of ENZYME_MODULES) {
         const node = container.querySelector<HTMLElement>(`[data-module="${module.id}"]`)
-        if (node && node.getBoundingClientRect().top - containerTop <= 48) current = module.id
+        if (node && node.getBoundingClientRect().top <= readingLine) current = module.id
       }
       setActiveModule(current)
     }
     sync()
     container.addEventListener('scroll', sync, { passive: true })
-    return () => container.removeEventListener('scroll', sync)
+    return () => {
+      container.removeEventListener('scroll', sync)
+      if (spyReleaseTimer.current) window.clearTimeout(spyReleaseTimer.current)
+      spyReleaseTimer.current = null
+      spyLockedRef.current = false
+    }
   }, [detail])
 
   const jumpToModule = (id: string) => {
     // Set first so the rail answers the click immediately, before the smooth
     // scroll settles.
     setActiveModule(id)
+    spyLockedRef.current = true
+    if (spyReleaseTimer.current) window.clearTimeout(spyReleaseTimer.current)
+    spyReleaseTimer.current = window.setTimeout(() => {
+      spyLockedRef.current = false
+      spyReleaseTimer.current = null
+    }, 900)
     const node = scrollRef.current?.querySelector<HTMLElement>(`[data-module="${id}"]`)
     node?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -4503,7 +4672,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
               />
               <div className="home-result-toggle" role="group" aria-label={t("Search result view")}>
                 <button type="button" onClick={() => onOpenMap(searchDraft)} title={t("Show these results on the map")}>{t("Map")}</button>
-                <button type="button" className="is-active" aria-current="page">{t("Table")}</button>
+                <button type="button" className="is-active" aria-current="page">{t("List")}</button>
               </div>
               <button className="home-search-submit" type="button" onClick={() => onOpenSearch(searchDraft)} title={t("Search")}>
                 <Search size={18} />
@@ -4562,12 +4731,12 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                     </div>
                     <div className="detail-card main-detail-card">
                       <dl className="detail-facts">
-                        <div><dt>{t("Enzyme name")}</dt><dd>{detail.primaryName || '—'}</dd></div>
+                        <div><dt>{t("Enzyme name")}</dt><dd>{displayValue(detail.primaryName)}</dd></div>
                         {aliases.length > 0 && (
                           <div><dt>{t("Secondary Names")}</dt><dd>{aliases.join(zh ? '、' : ' · ')}</dd></div>
                         )}
-                        <div><dt>{t("Library code")}</dt><dd>{detail.databaseCode}</dd></div>
-                        <div><dt>{t("Species")}</dt><dd>{detail.organismName || 'n/a'}</dd></div>
+                        <div><dt>{t("Library code")}</dt><dd>{displayValue(detail.databaseCode)}</dd></div>
+                        <div><dt>{t("Species")}</dt><dd>{displayValue(detail.organismName)}</dd></div>
                         <div>
                           <dt>UniProt</dt>
                           <dd>{detail.uniprotId ? (
@@ -4576,12 +4745,12 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                             </a>
                           ) : '—'}</dd>
                         </div>
-                        <div><dt>{t("Data source")}</dt><dd>{detail.sourceType ? t(sourceLabel(detail.sourceType)) : 'n/a'}</dd></div>
-                        <div><dt>{t("Enzyme review")}</dt><dd>{detail.reviewStatus ? t(detail.reviewStatus) : 'n/a'}</dd></div>
-                        <div><dt>{t("Gene name")}</dt><dd>{detail.gene?.geneName || 'n/a'}</dd></div>
-                        <div><dt>{t("Length")}</dt><dd>{canonicalLengthValue ? `${canonicalLengthValue} aa` : 'n/a'}</dd></div>
-                        <div><dt>{t('Mass (Da)')}</dt><dd>{canonicalMassValue != null ? Math.round(canonicalMassValue).toLocaleString() : 'n/a'}</dd></div>
-                        <div><dt>{t("DeepSolNet prediction score")}</dt><dd>{detail.deepSolnetScore != null ? detail.deepSolnetScore.toFixed(3) : 'n/a'}</dd></div>
+                        <div><dt>{t("Data source")}</dt><dd>{displayValue(detail.sourceType && t(sourceLabel(detail.sourceType)))}</dd></div>
+                        <div><dt>{t("Enzyme review")}</dt><dd>{displayValue(detail.reviewStatus && t(reviewStatusLabel(detail.reviewStatus)))}</dd></div>
+                        <div><dt>{t("Gene name")}</dt><dd>{displayValue(detail.gene?.geneName)}</dd></div>
+                        <div><dt>{t("Length")}</dt><dd>{canonicalLengthValue ? `${canonicalLengthValue} aa` : '—'}</dd></div>
+                        <div><dt>{t('Mass (Da)')}</dt><dd>{canonicalMassValue != null ? Math.round(canonicalMassValue).toLocaleString() : '—'}</dd></div>
+                        <div><dt>{t("DeepSolNet prediction score")}</dt><dd>{detail.deepSolnetScore != null ? detail.deepSolnetScore.toFixed(3) : '—'}</dd></div>
                         <div><dt>{t("Membrane")}</dt><dd>{t(membraneLabel(detail.membrane))}</dd></div>
                       </dl>
                     </div>
@@ -4596,20 +4765,20 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                           <article key={reaction.reactionId} className="reaction-card">
                             <div className="reaction-card-head">
                               <div><strong>{reaction.equation}</strong><p>{reactionDirectionLabel(reaction.direction, zh)}</p></div>
-                              {reaction.rheaUrl ? <a href={reaction.rheaUrl} target="_blank" rel="noreferrer">{reaction.rheaId || 'Rhea'} <ExternalLink size={12} /></a> : <span>{reaction.rheaId || 'Rhea n/a'}</span>}
+                              {reaction.rheaUrl ? <a href={reaction.rheaUrl} target="_blank" rel="noreferrer">{displayValue(reaction.rheaId)} <ExternalLink size={12} /></a> : <span>{displayValue(reaction.rheaId)}</span>}
                             </div>
                             <div className="reaction-meta-grid">
-                              <div><span>EC</span><strong>{reaction.ecNumber || 'n/a'}</strong></div>
-                              <div className="is-smiles"><span>SMILES</span><strong>{reaction.smiles || 'n/a'}</strong></div>
+                              <div><span>EC</span><strong>{displayValue(reaction.ecNumber)}</strong></div>
+                              <div className="is-smiles"><span>SMILES</span><strong>{displayValue(reaction.smiles)}</strong></div>
                               {/* Deliberately NOT "Source type": a reaction is a shared
                                   objective entity, so etl_reactions stamps every reaction row
                                   swiss_prot/official regardless of which enzyme referenced it.
                                   Labelling it plainly made a TrEMBL enzyme look Swiss-Prot —
                                   the enzyme's own source is the "Data source" fact above. */}
                               <div title={t("The reaction's own source. Reactions are shared between enzymes, so this is always Swiss-Prot even when the enzyme above is TrEMBL.")}>
-                                <span>{t("Reaction source")}</span><strong>{t(sourceLabel(reaction.sourceType))}</strong>
+                                <span>{t("Reaction source")}</span><strong>{displayValue(reaction.sourceType && t(sourceLabel(reaction.sourceType)))}</strong>
                               </div>
-                              <div><span>{t("Reaction review")}</span><strong>{t(reaction.reviewStatus)}</strong></div>
+                              <div><span>{t("Reaction review")}</span><strong>{displayValue(reaction.reviewStatus && t(reviewStatusLabel(reaction.reviewStatus)))}</strong></div>
                             </div>
                             <div className="reaction-compounds">
                               <div><span>{t("Substrates")}</span><div className="tag-row compact">{reaction.substrates.map((compound) => <CompoundTag key={compound.compoundId} compound={compound} />)}</div></div>
@@ -4737,6 +4906,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                         const titleUrl = referenceUrl(item)
                         const title = item.title || item.sourceDescription || 'Untitled evidence record'
                         const authors = item.authors ? formatReferenceAuthors(item.authors) : null
+                        const reviewLabel = displayValue(item.reviewStatus && t(reviewStatusLabel(item.reviewStatus)), '')
                         return (
                           <div key={`${item.doi || item.pubmedId || index}`} className="reference-row enzyme-reference-row">
                             <div className="enzyme-reference-main">
@@ -4748,7 +4918,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
                               <div className="enzyme-reference-tags">
                                 {item.referenceType && <span className="enzyme-reference-tag">{item.referenceType}</span>}
                                 {item.positions && <span className="enzyme-reference-tag is-position">{item.positions}</span>}
-                                {item.reviewStatus && <span className="enzyme-reference-tag is-review">{t(item.reviewStatus)}</span>}
+                                {reviewLabel && <span className="enzyme-reference-tag is-review">{reviewLabel}</span>}
                               </div>
                             </div>
                             <div className="reference-links">
@@ -5948,13 +6118,13 @@ function SelectedEnzymeDownload({
         type="button"
         className="atlas-tool enzyme-batch-download"
         disabled={!entities.size}
-        title={zh ? '加入下载队列' : 'Add to download queue'}
+        title={zh ? '加入待下载清单' : 'Add to download list'}
         onClick={addToQueue}
       >
         <ListPlus size={16} />
         {zh ? '批量加入清单' : 'Queue selected'} ({entities.size})
       </button>
-      {added && <span role="status">{zh ? '已加入下载队列' : 'Added to the download queue'}</span>}
+      {added && <span role="status">{zh ? '已加入待下载清单' : 'Added to the download list'}</span>}
     </>
   )
 }
@@ -6545,12 +6715,21 @@ function getNodeExpansionDirection(point: Point, camera: Point, scale = 1): Expa
   const closest = distances.sort((a, b) => a.distance - b.distance)[0]
   return closest && closest.distance <= margin ? closest.direction : null
 }
-function clampPanelPosition(point: Point) {
-  if (typeof window === 'undefined') return point
+function clampPanelPosition(point: Point, bounds: PanelDragBounds) {
+  const margin = 8
   return {
-    x: clamp(point.x, 8, Math.max(8, window.innerWidth - 120)),
-    y: clamp(point.y, 8, Math.max(8, window.innerHeight - 84)),
+    x: clamp(point.x, margin, Math.max(margin, bounds.stageWidth - bounds.width - margin)),
+    y: clamp(point.y, bounds.minTop, Math.max(bounds.minTop, bounds.stageHeight - bounds.bottomReserve - bounds.height)),
   }
+}
+function panelSafeTop(stage: HTMLElement, stageRect: DOMRect) {
+  const band = stage.querySelector<HTMLElement>('.home-search-band')
+  const bandBottom = band ? band.getBoundingClientRect().bottom - stageRect.top : 0
+  return Math.max(8, bandBottom + 12)
+}
+function panelBottomInset(panel: HTMLElement) {
+  const inset = parseFloat(getComputedStyle(panel).getPropertyValue('--panel-bottom'))
+  return Number.isFinite(inset) ? inset : 16
 }
 function clamp(value: number, min: number, max: number) { return Math.min(max, Math.max(min, value)) }
 function wrapCompoundLabel(name: string) {

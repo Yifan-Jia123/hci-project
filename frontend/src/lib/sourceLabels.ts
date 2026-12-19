@@ -45,6 +45,18 @@ export function sourceOptions(fromApi?: string[] | null, seen?: Iterable<string>
   return options
 }
 
+const REVIEW_STATUS_LABELS: Record<string, string> = {
+  official: 'Official',
+  reviewed: 'Reviewed',
+  pending: 'Pending',
+  deprecated: 'Deprecated',
+}
+
+/** Review statuses travel as lowercase enum values; the UI shows them as words. */
+export function reviewStatusLabel(value: string): string {
+  return REVIEW_STATUS_LABELS[value.trim().toLowerCase()] || value
+}
+
 /**
  * Graph-side filter options: only the sources that the current graph actually
  * carries.

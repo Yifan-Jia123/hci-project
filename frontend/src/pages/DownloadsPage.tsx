@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Loader2,
   Route,
+  Search,
   X,
 } from 'lucide-react'
 import type { Entity } from '../types'
@@ -603,8 +604,12 @@ export function DownloadsPage({
                   )
                 })
               ) : (
-                <div className="empty-home">
+                <div className="empty-home downloads-empty">
                   <p>{t("No enzyme records yet.")}</p>
+                  <small>{t('Add enzymes from search results or the map.')}</small>
+                  <button type="button" className="downloads-empty-action" onClick={() => onOpenSearch('')}>
+                    <Search size={15} /> {t('Find enzymes')}
+                  </button>
                 </div>
               )
             ) : pathwayItems.length > 0 ? (
@@ -709,8 +714,12 @@ export function DownloadsPage({
                 </article>
               ))
             ) : (
-              <div className="empty-home">
+              <div className="empty-home downloads-empty">
                 <p>{t('No pathway records yet.')}</p>
+                <small>{t('Pick enzymes along a route on the map.')}</small>
+                <button type="button" className="downloads-empty-action" onClick={onOpenPathwaySearch}>
+                  <Route size={15} /> {t('Find pathways')}
+                </button>
               </div>
             )}
           </div>

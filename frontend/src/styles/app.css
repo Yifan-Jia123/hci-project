@@ -6713,20 +6713,9 @@ body:has(.home-map-page) {
   background: rgba(237, 227, 175, 0.98);
   box-shadow: 0 8px 18px rgba(8, 26, 58, 0.18);
 }
-
-.home-map-page .home-search-mode {
-  min-width: 0;
-  height: 100%;
-  display: inline-flex;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px 0 0 6px;
-  background: rgba(255, 255, 255, 0.32);
-  color: rgba(8, 26, 58, 0.82);
-  font: 600 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
-}
+/* The gold `.home-search-bar` rules above now only dress the shared enzyme-detail
+   and search-result top bars; the homepage header uses `.home-search-header` /
+   `.home-search-console` in home-rework.css instead. */
 
 .home-map-page .home-search-bar input {
   width: 100%;

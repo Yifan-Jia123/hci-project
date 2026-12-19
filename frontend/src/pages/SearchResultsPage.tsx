@@ -4,10 +4,14 @@ import { isString, isStringArray, useCachedState } from '../lib/browserCache'
 import { ArrowUpRight, Check, Download, ListPlus, Loader2, Search, X } from 'lucide-react'
 import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
 import type { BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
-import { sourceLabel, sourceOptions } from '../lib/sourceLabels'
+import { reviewStatusLabel, sourceLabel, sourceOptions } from '../lib/sourceLabels'
 import type { Entity } from '../types'
 import { useLang, useT } from '../lib/i18n'
 import { organismLabel, organismMatches } from '../lib/chineseNames'
+import { BatchSelectionBar } from '../components/BatchSelectionBar'
+import { ResultViewSwitch, type ResultView } from '../components/ResultViewSwitch'
+import { SearchResultsTable } from '../components/SearchResultsTable'
+import { displayRowKey, formatEValue, isEcPlaceholder, presentEcNumbers, type DisplayRow } from '../lib/searchRows'
 
 /**
  * Table-form search results page ("Table" half of the home Map/Table toggle).
@@ -107,15 +111,6 @@ const MEMBRANE_LABELS: Record<string, string> = {
   unannotated: 'Unannotated',
 }
 
-/** EC strings that are only placeholders ("--", "-") are not real EC numbers. */
-function isEcPlaceholder(ec: string) {
-  return /^-+$/.test(ec.trim())
-}
-
-function presentEcNumbers(row: TableEnzymeRow) {
-  return (row.ecNumbers || []).filter((ec) => ec && !isEcPlaceholder(ec))
-}
-
 function ecGroups(ec: string): string[] {
   const value = ec.replace(/^EC\s*/i, '').trim()
   if (!value) return []
@@ -169,34 +164,8 @@ function rowMatchesEc(row: TableEnzymeRow, prefixes: string[][]): boolean {
   return ecs.some((ec) => prefixes.some((prefix) => prefixMatches(ec, prefix)))
 }
 
-/** One table row rendered in this page — either a keyword hit or a BLAST hit
- *  (the latter merges the rich enzyme row with the per-subject BLAST metrics). */
-export type DisplayRow = TableEnzymeRow & {
-  blastHit?: {
-    rank: number
-    eValue: number
-    identity: number
-    queryCover: number
-    alignmentLength: number
-    bitscore: number
-    subjectType: 'canonical' | 'isoform'
-    isoformId?: string | null
-    subjectLength: number
-  }
-}
-
-function displayRowKey(row: DisplayRow) {
-  return `${row.enzymeId}:${row.blastHit ? row.blastHit.rank : 'row'}`
-}
-
 function blastThresholdLabel(value: number): string {
   return value === 10 ? '10' : value.toExponential(0)
-}
-
-function formatEValue(value: number): string {
-  if (value === 0) return '0'
-  if (value >= 0.01) return value.toFixed(3)
-  return value.toExponential(2)
 }
 
 function displayRowToEntity(row: DisplayRow): Entity {
@@ -239,6 +208,7 @@ export function SearchResultsPage({
   onOpenEnzyme,
   onOpenBlast,
   onToggleQueue,
+  onQueueMany,
   isQueued,
   queueCount,
   blastSession,
@@ -256,6 +226,7 @@ export function SearchResultsPage({
   onOpenEnzyme: (enzymeId: string, references?: boolean) => void
   onOpenBlast: () => void
   onToggleQueue: (entry: string | Entity) => void
+  onQueueMany: (entries: Entity[]) => void
   isQueued: (id: string) => boolean
   queueCount: number
   /** When set, this page shows the BLAST run through the keyword result views
@@ -302,6 +273,10 @@ export function SearchResultsPage({
   const lastSearch = useRef<string | null>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null)
+  const [resultView, setResultView] = useState<ResultView>('cards')
+  const [batchSelection, setBatchSelection] = useState<Map<string, DisplayRow>>(() => new Map())
+  const [batchFeedback, setBatchFeedback] = useState<string | null>(null)
+  const batchFeedbackTimer = useRef<number | null>(null)
 
   const blastMode = Boolean(blastSession)
   const blastPayload = blastSession?.payload ?? null
@@ -376,6 +351,10 @@ export function SearchResultsPage({
 
   const resultScope = JSON.stringify([organismScopeKey, organismFilterKey, blastSession?.id, runNonce, pageSize,
     blastMode ? ecText : null])
+  // Temporary batch selection survives paging and view switches, but not a new
+  // search term, filter, scope or BLAST run.
+  const selectionScope = JSON.stringify([organismScopeKey, organismFilterKey, blastSession?.id, runNonce,
+    blastMode ? ecText : null])
   const [pageScope, setPageScope] = useState(resultScope)
   if (pageScope !== resultScope) {
     setPageScope(resultScope)
@@ -388,6 +367,24 @@ export function SearchResultsPage({
     resultsRef.current?.scrollTo(0, 0)
     setSelectedResultKey(null)
   }, [page, resultScope])
+
+  // Card and table rows have different heights, so keep a view switch at the top.
+  useEffect(() => {
+    resultsRef.current?.scrollTo(0, 0)
+  }, [resultView])
+
+  useEffect(() => {
+    setBatchSelection((current) => (current.size === 0 ? current : new Map()))
+    if (batchFeedbackTimer.current !== null) {
+      window.clearTimeout(batchFeedbackTimer.current)
+      batchFeedbackTimer.current = null
+    }
+    setBatchFeedback(null)
+  }, [selectionScope])
+
+  useEffect(() => () => {
+    if (batchFeedbackTimer.current !== null) window.clearTimeout(batchFeedbackTimer.current)
+  }, [])
 
   // Keyword table search — suspended while a BLAST session is being shown.
   //
@@ -641,6 +638,88 @@ export function SearchResultsPage({
     if (!selectionVisible) setSelectedResultKey(null)
   }, [displayedRows, selectedResultKey])
 
+  const clearBatchFeedback = () => {
+    if (batchFeedbackTimer.current !== null) {
+      window.clearTimeout(batchFeedbackTimer.current)
+      batchFeedbackTimer.current = null
+    }
+    setBatchFeedback(null)
+  }
+
+  const showBatchFeedback = (message: string) => {
+    if (batchFeedbackTimer.current !== null) window.clearTimeout(batchFeedbackTimer.current)
+    setBatchFeedback(message)
+    batchFeedbackTimer.current = window.setTimeout(() => {
+      batchFeedbackTimer.current = null
+      setBatchFeedback(null)
+    }, 5000)
+  }
+
+  const highlightRow = (row: DisplayRow) => {
+    const key = displayRowKey(row)
+    setSelectedResultKey((current) => (current === key ? null : key))
+  }
+
+  const queueRow = (row: DisplayRow) => {
+    onToggleQueue(isQueued(row.enzymeId) ? row.enzymeId : displayRowToEntity(row))
+  }
+
+  const toggleBatchRow = (row: DisplayRow) => {
+    const key = displayRowKey(row)
+    clearBatchFeedback()
+    setBatchSelection((current) => {
+      const next = new Map(current)
+      if (next.has(key)) next.delete(key)
+      else next.set(key, row)
+      return next
+    })
+  }
+
+  const togglePageSelection = () => {
+    const pageRows = renderedRows
+    clearBatchFeedback()
+    setBatchSelection((current) => {
+      const next = new Map(current)
+      const allSelected = pageRows.length > 0 && pageRows.every((row) => next.has(displayRowKey(row)))
+      pageRows.forEach((row) => {
+        const key = displayRowKey(row)
+        if (allSelected) next.delete(key)
+        else next.set(key, row)
+      })
+      return next
+    })
+  }
+
+  const clearBatchSelection = () => {
+    clearBatchFeedback()
+    setBatchSelection((current) => (current.size === 0 ? current : new Map()))
+  }
+
+  const handleBatchAdd = () => {
+    const unique = new Map<string, DisplayRow>()
+    batchSelection.forEach((row) => {
+      if (!unique.has(row.enzymeId)) unique.set(row.enzymeId, row)
+    })
+    if (unique.size === 0) return
+    let added = 0
+    let existing = 0
+    const entries: Entity[] = []
+    unique.forEach((row, enzymeId) => {
+      if (isQueued(enzymeId)) {
+        existing += 1
+        return
+      }
+      added += 1
+      entries.push(displayRowToEntity(row))
+    })
+    if (entries.length > 0) onQueueMany(entries)
+    if (added === 0) showBatchFeedback(t('All {count} selected items are already in the download list', { count: existing }))
+    else if (existing > 0) showBatchFeedback(t('Added {count} to the download list ({existing} already in the list)', { count: added, existing }))
+    else showBatchFeedback(t('Added {count} to the download list', { count: added }))
+  }
+
+  const allPageSelected = renderedRows.length > 0 && renderedRows.every((row) => batchSelection.has(displayRowKey(row)))
+
   const resetFilters = () => {
     setSelectedSources([])
     setSelectedOrganisms([])
@@ -705,28 +784,38 @@ export function SearchResultsPage({
         key={resultKey}
         className={`search-table-card ${hit ? 'has-blast-hit' : ''} ${selected ? 'selected' : ''}`}
         onClick={event => {
-          if ((event.target as Element).closest('button, a')) return
-          setSelectedResultKey(current => current === resultKey ? null : resultKey)
+          if ((event.target as Element).closest('button, a, input, label')) return
+          highlightRow(row)
         }}
         onDoubleClick={event => {
-          if ((event.target as Element).closest('button, a')) return
+          if ((event.target as Element).closest('button, a, input, label')) return
           onOpenEnzyme(row.enzymeId)
         }}
         aria-current={selected ? 'true' : undefined}
       >
         <div className="search-table-card-head">
           <div className="search-table-card-titles">
-            <h3>{row.primaryName}</h3>
+            <h3>
+              <button
+                type="button"
+                className="search-table-card-title-link"
+                onClick={() => onOpenEnzyme(row.enzymeId)}
+                title={row.primaryName}
+              >
+                {row.primaryName}
+              </button>
+            </h3>
             <p title={row.organismName || undefined}>{row.organismName ? <OrganismName name={row.organismName} lang={lang} /> : t('Unknown organism')}</p>
           </div>
           <button
             type="button"
             className={`search-table-card-check ${queued ? 'checked' : ''}`}
-            onClick={() => onToggleQueue(queued ? row.enzymeId : displayRowToEntity(row))}
+            onClick={() => queueRow(row)}
             aria-pressed={queued}
             title={t(queued ? 'Remove from download list' : 'Add to download list')}
           >
-            {queued ? <Check size={18} /> : <ListPlus size={18} />}
+            {queued ? <Check size={16} /> : <ListPlus size={16} />}
+            <span>{t(queued ? 'Queued' : 'Add to list')}</span>
           </button>
         </div>
 
@@ -772,8 +861,8 @@ export function SearchResultsPage({
         <div className="search-table-card-foot">
           <span className="search-table-card-meta">
             {row.sourceTypes.length > 0 && row.sourceTypes.map((source) => <span key={source} className={`search-table-source-tag ${source}`}>{t(sourceLabel(source))}</span>)}
-            {row.reviewStatus && <span className="search-table-reaction-count">{t(row.reviewStatus)}</span>}
-            {row.reactionCount > 0 && <span className="search-table-reaction-count">{t('Reactions')} {row.reactionCount}</span>}
+            {row.reviewStatus && <span className="search-table-reaction-count">{t(reviewStatusLabel(row.reviewStatus))}</span>}
+            {row.reactionCount > 0 && <span className="search-table-reaction-count">{t(row.reactionCount === 1 ? '1 reaction' : '{count} reactions', { count: row.reactionCount })}</span>}
             {row.deepSolnetScore != null && (
               <span className="search-table-reaction-count" title={t("DeepSolNet model reference score — not a solubility label")}>
                 {t('DeepSolNet prediction score')} {row.deepSolnetScore.toFixed(3)}{row.membrane === 'membrane' ? ` · ${t('Membrane')}` : ''}
@@ -821,7 +910,7 @@ export function SearchResultsPage({
               />
               <div className="home-result-toggle" role="group" aria-label={t("Search result view")}>
                 <button type="button" onClick={goToMap} title={t("Show these results on the map")}>{t("Map")}</button>
-                <button type="button" className="is-active" aria-current="page">{t("Table")}</button>
+                <button type="button" className="is-active" aria-current="page">{t("List")}</button>
               </div>
               <button className="home-search-submit" type="button" onClick={() => submitKeywordSearch(draft)} title={t("Search")}>
                 <Search size={18} />
@@ -952,139 +1041,180 @@ export function SearchResultsPage({
             </button>
           </section>
 
-          <div className="search-table-main" ref={resultsRef}>
-            {blastMode ? (
-              <>
-                {blastPayload && (
-                  <div className="blast-results-context">
-                    <div className="blast-results-context-copy">
-                      <strong>BLAST results — {blastHitTotal} hit{blastHitTotal === 1 ? '' : 's'} from a {blastPayload.queryLength} aa query</strong>
-                      <span>threshold E-value ≤ {blastThresholdLabel(blastPayload.threshold)} · {blastPayload.searchedSubjects} subjects searched · ranked by E-value · same table and filters as a keyword search.</span>
+          <div className="search-table-main">
+            {(blastMode || hasQuery) && (
+              <div className="search-table-summary">
+                {blastMode ? (
+                  <>
+                    <div className="search-table-summary-query">
+                      <span>{t("BLAST hits")}</span>
                     </div>
-                    <div className="blast-results-context-actions">
-                      <button className="blast-results-context-map" type="button" onClick={onOpenBlastMap} title={t("Show the hit enzymes as a scope subgraph on the map")}>
-                        View on map <ArrowUpRight size={14} />
-                      </button>
-                      <button className="blast-results-context-exit" type="button" onClick={onExitBlast} title={t("Back to plain keyword library results")}>
-                        <X size={13} />
-                        {t("Exit BLAST results")}
-                      </button>
+                    <div className="search-table-summary-tools">
+                      <div className="search-table-result-count" role="status">
+                        {blastLoading && blastRows === null ? (
+                          <>
+                            <Loader2 size={14} className="spin" />
+                            Enriching…
+                          </>
+                        ) : (
+                          <>
+                            <strong>{shownCount}</strong>
+                            {blastHitTotal > 0 && shownCount < blastHitTotal ? ` of ${blastHitTotal}` : ''} hit{shownCount === 1 ? '' : 's'}
+                          </>
+                        )}
+                      </div>
+                      <ResultViewSwitch view={resultView} onChange={setResultView} />
                     </div>
-                  </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="search-table-summary-query">
+                      <span>{t("Results for")}</span>
+                      <strong>“{activeQuery}”</strong>
+                    </div>
+                    <div className="search-table-summary-tools">
+                      <div className="search-table-result-count" role="status">
+                        {loading ? (
+                          <><Loader2 size={14} className="spin" />{t('Searching the library…')}</>
+                        ) : payload && (
+                          <>
+                            <strong>{total}</strong> {lang === 'zh' ? '条酶记录' : total === 1 ? 'enzyme result' : 'enzyme results'}
+                          </>
+                        )}
+                      </div>
+                      <ResultViewSwitch view={resultView} onChange={setResultView} />
+                    </div>
+                  </>
                 )}
-
-                {blastRowsError && (
-                  <div className="search-table-feedback blast-enrich-note">
-                    <X size={15} />
-                    {t(blastRowsError)} {t('Showing per-hit cards.')}
-                  </div>
-                )}
-
-                <div className="search-table-summary">
-                  <div className="search-table-summary-query">
-                    <span>{t("BLAST hits")}</span>
-                  </div>
-                  <div className="search-table-result-count" role="status">
-                    {blastLoading && blastRows === null ? (
-                      <>
-                        <Loader2 size={14} className="spin" />
-                        Enriching…
-                      </>
-                    ) : (
-                      <>
-                        <strong>{shownCount}</strong>
-                        {blastHitTotal > 0 && shownCount < blastHitTotal ? ` of ${blastHitTotal}` : ''} hit{shownCount === 1 ? '' : 's'}
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {blastLoading && blastRows === null && (
-                  <div className="search-table-feedback">
-                    <Loader2 size={18} className="spin" />
-                    Enriching BLAST hits with reaction rows…
-                  </div>
-                )}
-
-                {blastRows && blastRows.length === 0 && (
-                  <div className="search-table-no-results">
-                    <h3>{t("No BLAST hits")}</h3>
-                    <p>{t("The alignment returned no significant hits above the chosen threshold.")}</p>
-                  </div>
-                )}
-
-                {blastRows && blastRows.length > 0 && shownCount === 0 && (
-                  <div className="search-table-no-results">
-                    <h3>{t("No enzymes match the current filters")}</h3>
-                    <button type="button" onClick={resetFilters}>{t("Reset filters")}</button>
-                  </div>
-                )}
-
-              </>
-            ) : !hasQuery ? (
-              <div className="search-table-empty-state">
-                <div className="search-table-empty-icon">
-                  <Search size={26} />
-                </div>
-                <h2>{t("Search the enzyme library")}</h2>
-                <p>{t('Enter a compound name, enzyme name, UniProt accession or EC number and press Enter.')}</p>
-              </div>
-            ) : (
-              <>
-                <div className="search-table-summary">
-                  <div className="search-table-summary-query">
-                    <span>{t("Results for")}</span>
-                    <strong>“{activeQuery}”</strong>
-                  </div>
-                  <div className="search-table-result-count" role="status">
-                    {loading ? (
-                      <><Loader2 size={14} className="spin" />{t('Searching the library…')}</>
-                    ) : payload && (
-                      <>
-                        <strong>{total}</strong> {lang === 'zh' ? '条酶记录' : total === 1 ? 'enzyme result' : 'enzyme results'}
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {error && !loading && (
-                  <div className="search-table-feedback error-state">
-                    <X size={18} />
-                    {t(error)}
-                  </div>
-                )}
-
-                {!loading && payload && shownCount === 0 && (
-                  <div className="search-table-no-results">
-                    {anyFilterActive ? (
-                      // With server-side filtering a zero-row reply means the filters
-                      // excluded everything. We cannot tell that apart from "the term
-                      // itself matches nothing" without a second query, and "no rows
-                      // match the current filters" is true either way — so say the
-                      // actionable thing and offer the undo.
-                      <>
-                        <h3>{t("No enzymes match the current filters")}</h3>
-                        <p>{sourcesOutsideSearchSet.length
-                          ? `${t('Outside search scope')} · ${sourcesOutsideSearchSet.map(sourceLabel).join(', ')}`
-                          : t('Try removing a filter.')}</p>
-                        <button type="button" onClick={resetFilters}>{t("Reset filters")}</button>
-                      </>
-                    ) : (
-                      <>
-                        <h3>{t("No matching enzymes")}</h3>
-                        <p>“{activeQuery}” · {t('Try a different name, UniProt accession or EC number.')}</p>
-                      </>
-                    )}
-                  </div>
-                )}
-
-              </>
-            )}
-            {renderedRows.length > 0 && (blastMode || hasQuery) && (
-              <div className={`search-table-card-grid ${loading ? 'is-stale' : ''}`} inert={loading}>
-                {renderedRows.map(renderRowCard)}
               </div>
             )}
+            {resultView === 'table' && batchSelection.size > 0 && (
+              <BatchSelectionBar
+                count={batchSelection.size}
+                allPageSelected={allPageSelected}
+                pageEmpty={renderedRows.length === 0}
+                onTogglePage={togglePageSelection}
+                onClear={clearBatchSelection}
+                onAdd={handleBatchAdd}
+                feedback={batchFeedback}
+              />
+            )}
+
+            <div className="search-table-scroll" ref={resultsRef}>
+              {blastMode ? (
+                <>
+                  {blastPayload && (
+                    <div className="blast-results-context">
+                      <div className="blast-results-context-copy">
+                        <strong>BLAST results — {blastHitTotal} hit{blastHitTotal === 1 ? '' : 's'} from a {blastPayload.queryLength} aa query</strong>
+                        <span>threshold E-value ≤ {blastThresholdLabel(blastPayload.threshold)} · {blastPayload.searchedSubjects} subjects searched · ranked by E-value · same table and filters as a keyword search.</span>
+                      </div>
+                      <div className="blast-results-context-actions">
+                        <button className="blast-results-context-map" type="button" onClick={onOpenBlastMap} title={t("Show the hit enzymes as a scope subgraph on the map")}>
+                          View on map <ArrowUpRight size={14} />
+                        </button>
+                        <button className="blast-results-context-exit" type="button" onClick={onExitBlast} title={t("Back to plain keyword library results")}>
+                          <X size={13} />
+                          {t("Exit BLAST results")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {blastRowsError && (
+                    <div className="search-table-feedback blast-enrich-note">
+                      <X size={15} />
+                      {t(blastRowsError)} {t('Showing per-hit cards.')}
+                    </div>
+                  )}
+
+                  {blastLoading && blastRows === null && (
+                    <div className="search-table-feedback">
+                      <Loader2 size={18} className="spin" />
+                      Enriching BLAST hits with reaction rows…
+                    </div>
+                  )}
+
+                  {blastRows && blastRows.length === 0 && (
+                    <div className="search-table-no-results">
+                      <h3>{t("No BLAST hits")}</h3>
+                      <p>{t("The alignment returned no significant hits above the chosen threshold.")}</p>
+                    </div>
+                  )}
+
+                  {blastRows && blastRows.length > 0 && shownCount === 0 && (
+                    <div className="search-table-no-results">
+                      <h3>{t("No enzymes match the current filters")}</h3>
+                      <button type="button" onClick={resetFilters}>{t("Reset filters")}</button>
+                    </div>
+                  )}
+
+                </>
+              ) : !hasQuery ? (
+                <div className="search-table-empty-state">
+                  <div className="search-table-empty-icon">
+                    <Search size={26} />
+                  </div>
+                  <h2>{t("Search the enzyme library")}</h2>
+                  <p>{t('Enter a compound name, enzyme name, UniProt accession or EC number and press Enter.')}</p>
+                </div>
+              ) : (
+                <>
+                  {error && !loading && (
+                    <div className="search-table-feedback error-state">
+                      <X size={18} />
+                      {t(error)}
+                    </div>
+                  )}
+
+                  {!loading && payload && shownCount === 0 && (
+                    <div className="search-table-no-results">
+                      {anyFilterActive ? (
+                        // With server-side filtering a zero-row reply means the filters
+                        // excluded everything. We cannot tell that apart from "the term
+                        // itself matches nothing" without a second query, and "no rows
+                        // match the current filters" is true either way — so say the
+                        // actionable thing and offer the undo.
+                        <>
+                          <h3>{t("No enzymes match the current filters")}</h3>
+                          <p>{sourcesOutsideSearchSet.length
+                            ? `${t('Outside search scope')} · ${sourcesOutsideSearchSet.map(sourceLabel).join(', ')}`
+                            : t('Try removing a filter.')}</p>
+                          <button type="button" onClick={resetFilters}>{t("Reset filters")}</button>
+                        </>
+                      ) : (
+                        <>
+                          <h3>{t("No matching enzymes")}</h3>
+                          <p>“{activeQuery}” · {t('Try a different name, UniProt accession or EC number.')}</p>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                </>
+              )}
+              {renderedRows.length > 0 && (blastMode || hasQuery) && (
+                resultView === 'table' ? (
+                  <SearchResultsTable
+                    rows={renderedRows}
+                    blastMode={blastMode}
+                    loading={loading}
+                    highlightedKey={selectedResultKey}
+                    onHighlightRow={highlightRow}
+                    batchSelection={batchSelection}
+                    onToggleBatchRow={toggleBatchRow}
+                    onTogglePageSelection={togglePageSelection}
+                    onOpenEnzyme={onOpenEnzyme}
+                    onQueueRow={queueRow}
+                    isQueued={isQueued}
+                  />
+                ) : (
+                  <div className={`search-table-card-grid ${loading ? 'is-stale' : ''}`} inert={loading}>
+                    {renderedRows.map(renderRowCard)}
+                  </div>
+                )
+              )}
+            </div>
           </div>
           {(blastMode ? !!blastRows : hasQuery && !!payload) && (
             <ResultPagination

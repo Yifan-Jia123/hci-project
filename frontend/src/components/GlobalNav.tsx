@@ -55,9 +55,9 @@ export function GlobalNav({
         title={t('Back to the Atlas home map')}
       >
         <span className="global-nav-logo">
-          <img src="/starase-atlas-logo.png" alt="" />
+          <img src="/atlas-symbol.png" alt="" />
         </span>
-        <span className="global-nav-wordmark">Starase Atlas</span>
+        <img className="global-nav-wordmark" src="/atlas-wordmark.png" alt="Starase Atlas" />
       </button>
 
       <nav className="global-nav-primary" aria-label={t('Global navigation')}>
@@ -82,7 +82,7 @@ export function GlobalNav({
         <details className="global-nav-menu">
           <summary className="global-nav-tab" aria-label={t('Tools')} title={t('Tools')}><Menu size={16} aria-hidden="true" /><span>{t('Tools')}</span><ChevronDown className="global-nav-chevron" size={15} aria-hidden="true" /></summary>
           <div className="global-nav-menu-popover">
-            <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenBlast() }}>{t('BLAST')}</button>
+            <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenBlast() }}>{t('BLAST homolog search')}</button>
             <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenStructure() }}>{t('Structure search')}</button>
             <div className="global-nav-menu-set"><SearchSetControl value={searchSet} onChange={onSearchSetChange} /></div>
           </div>

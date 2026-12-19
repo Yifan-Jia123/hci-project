@@ -868,6 +868,7 @@
 
 .enzyme-atlas-page .atom-map-wrap {
   display: block;
+  place-items: normal;
 }
 
 /* Fixed box, not max-height: an enzyme can carry up to 28 reactions, so the
@@ -883,7 +884,7 @@
 .enzyme-atlas-page .atom-map-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 12px;
   margin-bottom: 10px;
   color: var(--atlas-brass-deep);
@@ -898,6 +899,7 @@
   color: var(--atlas-muted);
   font-size: 14.5px;
   line-height: 1.5;
+  text-align: center;
 }
 
 .enzyme-atlas-page .atom-map-credit a {
@@ -1148,5 +1150,14 @@
   .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
+  }
+}
+
+/* English labels ("REACTION SOURCE", "REACTION REVIEW") are wider than the
+   Chinese ones; widen the label column so they stay on one line. */
+@media (min-width: 761px) {
+  html[lang="en"] .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-meta-grid div,
+  html[lang="en"] .app-shell:not(.home-shell) .enzyme-atlas-page .reaction-compounds > div {
+    grid-template-columns: minmax(152px, 184px) minmax(0, 1fr);
   }
 }

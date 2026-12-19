@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Beaker, CornerDownLeft, ExternalLink, FlaskConical, Loader2, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { searchStructureByInchikey, type StructureSearchCompoundHit } from '../api'
 import { useLang, useT } from '../lib/i18n'
-import { localizeKetcherUi } from '../lib/ketcherUi'
+import { localizeKetcherUi, themeKetcherUi } from '../lib/ketcherUi'
 
 type KetcherApi = {
   getSmiles: () => Promise<string> | string
@@ -46,6 +46,10 @@ export function StructureSearchDrawer({
   useEffect(() => {
     if (editorDocument) return localizeKetcherUi(editorDocument, lang)
   }, [editorDocument, lang])
+
+  useEffect(() => {
+    if (editorDocument) return themeKetcherUi(editorDocument)
+  }, [editorDocument])
 
   useEffect(() => {
     if (!open) return
@@ -171,14 +175,14 @@ export function StructureSearchDrawer({
   return createPortal(
     <div className={`structure-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open}>
       <div className="structure-drawer-backdrop" onClick={onClose} />
-      <aside className="structure-drawer" role="dialog" aria-modal="true" aria-label={t('Molecular structure search')}>
+      <aside className="structure-drawer" role="dialog" aria-modal="true" aria-label={t('Structure search')}>
         <div className="structure-drawer-head">
           <div className="structure-drawer-title">
             <span className="structure-drawer-icon">
               <FlaskConical size={16} />
             </span>
             <div>
-              <h2>{t('Molecular structure search')}</h2>
+              <h2>{t('Structure search')}</h2>
             </div>
           </div>
           <button ref={closeRef} className="structure-drawer-close" type="button" onClick={onClose} title={t("Close")} aria-label={t("Close")}>

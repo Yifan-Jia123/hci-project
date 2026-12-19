@@ -1,0 +1,338 @@
+.graph-export-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(3, 10, 26, 0.58);
+  backdrop-filter: blur(3px);
+}
+
+.graph-export-dialog {
+  width: min(780px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px 22px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(8, 26, 58, 0.12);
+  background: #ffffff;
+  color: #0b2148;
+  box-shadow: 0 28px 70px rgba(4, 12, 28, 0.42);
+  outline: none;
+}
+
+.graph-export-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.graph-export-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #0b2148;
+}
+
+.graph-export-close {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #0b2148;
+  cursor: pointer;
+}
+
+.graph-export-close:hover:not(:disabled) {
+  background: rgba(8, 26, 58, 0.08);
+}
+
+.graph-export-close:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.graph-export-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(260px, 0.92fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.graph-export-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.graph-export-preview-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  max-height: 360px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(8, 26, 58, 0.14);
+  background-color: #eef2f6;
+  background-image:
+    linear-gradient(45deg, #dfe6ee 25%, transparent 25%),
+    linear-gradient(-45deg, #dfe6ee 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #dfe6ee 75%),
+    linear-gradient(-45deg, transparent 75%, #dfe6ee 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+  overflow: hidden;
+}
+
+.graph-export-preview-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 336px;
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(8, 26, 58, 0.16);
+}
+
+.graph-export-placeholder {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(11, 33, 72, 0.62);
+  text-align: center;
+}
+
+.graph-export-preview-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(238, 242, 246, 0.55);
+  color: #0b2148;
+}
+
+.graph-export-spin {
+  animation: graph-export-spin 0.9s linear infinite;
+}
+
+@keyframes graph-export-spin {
+  to { transform: rotate(360deg); }
+}
+
+.graph-export-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.graph-export-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.graph-export-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgba(11, 33, 72, 0.72);
+}
+
+.graph-export-seg {
+  display: flex;
+  gap: 6px;
+}
+
+.graph-export-seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(8, 26, 58, 0.18);
+  background: #f7fafc;
+  color: #0b2148;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.graph-export-seg button:hover {
+  border-color: rgba(8, 26, 58, 0.5);
+}
+
+.graph-export-seg button[aria-pressed='true'] {
+  border-color: #0b2148;
+  background: #0b2148;
+  color: #f2e4b4;
+}
+
+.graph-export-seg-wrap {
+  flex-wrap: wrap;
+}
+
+.graph-export-seg-wrap button {
+  flex: 1 1 calc(50% - 3px);
+  white-space: normal;
+}
+
+.graph-export-seg-inline {
+  justify-content: flex-start;
+}
+
+.graph-export-seg-inline button {
+  flex: 0 0 62px;
+}
+
+.graph-export-note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(11, 33, 72, 0.68);
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(11, 33, 72, 0.05);
+}
+
+.graph-export-checks {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.graph-export-checks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0b2148;
+  cursor: pointer;
+}
+
+.graph-export-checks input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #0b2148;
+  cursor: pointer;
+}
+
+.graph-export-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(178, 48, 66, 0.28);
+  background: rgba(178, 48, 66, 0.08);
+  color: #8f2438;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.graph-export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(8, 26, 58, 0.1);
+}
+
+.graph-export-cancel,
+.graph-export-submit {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.graph-export-cancel {
+  border: 1px solid rgba(8, 26, 58, 0.24);
+  background: #ffffff;
+  color: #0b2148;
+}
+
+.graph-export-cancel:hover:not(:disabled) {
+  border-color: #0b2148;
+}
+
+.graph-export-submit {
+  border: 1px solid #0b2148;
+  background: #0b2148;
+  color: #f4e7bc;
+}
+
+.graph-export-submit:hover:not(:disabled) {
+  background: #12305f;
+  border-color: #12305f;
+}
+
+.graph-export-cancel:disabled,
+.graph-export-submit:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* Toolbar trigger: icon + text on desktop, icon only on small screens. */
+.home-map-page .atlas-tool.atlas-tool-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-map-page .atlas-tool.atlas-tool-export svg {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .graph-export-dialog {
+    padding: 16px 16px 14px;
+    max-height: calc(100dvh - 20px);
+  }
+
+  .graph-export-overlay {
+    padding: 10px;
+  }
+
+  .graph-export-body {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .graph-export-preview-frame {
+    min-height: 180px;
+    max-height: 240px;
+  }
+
+  .graph-export-preview-frame img {
+    max-height: 220px;
+  }
+}
+
+@media (max-width: 760px) {
+  .home-map-page .atlas-tool.atlas-tool-export {
+    padding: 7px 9px;
+    gap: 0;
+  }
+
+  .home-map-page .atlas-tool.atlas-tool-export span {
+    display: none;
+  }
+}

@@ -717,6 +717,44 @@
   color: var(--celestial-muted);
 }
 
+.app-shell:not(.home-shell) .empty-home.downloads-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+
+.app-shell:not(.home-shell) .downloads-empty small {
+  max-width: 320px;
+  color: var(--celestial-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.app-shell:not(.home-shell) .downloads-empty-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 9px 16px;
+  border: 1px solid rgba(237, 227, 175, 0.55);
+  border-radius: 999px;
+  background: transparent;
+  color: #f2e8c4;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app-shell:not(.home-shell) .downloads-empty-action:hover,
+.app-shell:not(.home-shell) .downloads-empty-action:focus-visible {
+  border-color: #ede3af;
+  background: rgba(237, 227, 175, 0.16);
+}
+
 .app-shell:not(.home-shell) .enzyme-detail-page,
 .app-shell:not(.home-shell) .enzyme-atlas-page {
   background: transparent;

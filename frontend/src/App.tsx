@@ -562,6 +562,7 @@ function App() {
             onOpenEnzyme={(enzymeId, references) => navigate({ view: 'enzyme', enzymeId, references })}
             onOpenBlast={openBlast}
             onToggleQueue={toggleQueue}
+            onQueueMany={queueEntities}
             isQueued={(id) => queuedIds.has(id)}
             queueCount={queueCount}
             blastSession={route.blast ? blastSession : null}

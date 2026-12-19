@@ -214,9 +214,33 @@
   }
 }
 
+/* Lift the launcher clear of bottom-docked bars: result pagination on the
+   search table and the scope footer on the map. */
+body:has(.search-table-page .search-pagination) .database-assistant {
+  bottom: 73px;
+}
+
+body:has(.home-map-stats) .database-assistant {
+  bottom: 128px;
+}
+
 @media (max-width: 760px) {
   .database-assistant {
     right: 12px;
     bottom: 12px;
+  }
+
+  body:has(.search-table-page .search-pagination) .database-assistant {
+    bottom: 54px;
+  }
+
+  body:has(.home-map-stats) .database-assistant {
+    bottom: 136px;
+  }
+}
+
+@media (max-width: 460px) {
+  body:has(.search-table-page .search-pagination) .database-assistant {
+    bottom: 83px;
   }
 }

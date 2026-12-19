@@ -88,7 +88,9 @@ export function DatabaseAssistant({
           <div className="database-assistant-messages" ref={messagesRef} aria-live="polite">
             {messages.length === 0 && (
               <div className="database-assistant-welcome">
-                <p>{lang === 'zh' ? '可以问我当前酶的信息，或查找数据库中的酶和化合物。' : 'Ask about this enzyme or find enzymes and compounds in the database.'}</p>
+                <p>{enzymeId
+                  ? (lang === 'zh' ? '可以问我当前酶的信息，或查找数据库中的酶和化合物。' : 'Ask about this enzyme or find enzymes and compounds in the database.')
+                  : (lang === 'zh' ? '可以问我数据库中的酶、反应和化合物。' : 'Ask about enzymes, reactions and compounds in the database.')}</p>
                 <div className="database-assistant-examples">
                   {examples.map((example) => <button type="button" key={example} onClick={() => void ask(example)}>{example}</button>)}
                 </div>

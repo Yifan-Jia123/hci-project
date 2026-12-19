@@ -76,6 +76,101 @@ const labels: Record<string, string> = {
 
 const lowercaseLabels = Object.fromEntries(Object.entries(labels).map(([key, value]) => [key.toLowerCase(), value]))
 
+const KETCHER_PALETTE: Array<[string, string]> = [
+  ['#167782', '#0b2148'],
+  ['#00838f', '#1b3a66'],
+  ['#005662', '#0b2148'],
+  ['#2e858f', '#244a7c'],
+  ['#188794', '#1b3a66'],
+  ['#43b5c0', '#b89345'],
+  ['#4fb3bf', '#a17e36'],
+  ['#f3f8f9', '#f6f2e6'],
+  ['#f8feff', '#fbf8ef'],
+]
+
+function rgbChannels(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+const KETCHER_THEME_MAP: Array<[RegExp, string]> = KETCHER_PALETTE.flatMap(([from, to]) => {
+  const [r, g, b] = rgbChannels(from)
+  const [tr, tg, tb] = rgbChannels(to)
+  const spaced = (red: number, green: number, blue: number) => `${red},\\s*${green},\\s*${blue}`
+  return [
+    [new RegExp(from, 'gi'), to],
+    [new RegExp(`%23${from.slice(1)}`, 'gi'), `%23${to.slice(1)}`],
+    [new RegExp(`rgb\\(\\s*${spaced(r, g, b)}\\s*\\)`, 'gi'), `rgb(${tr}, ${tg}, ${tb})`],
+    [new RegExp(`rgba\\(\\s*${spaced(r, g, b)}\\s*,\\s*([\\d.]+)\\s*\\)`, 'gi'), `rgba(${tr}, ${tg}, ${tb}, $1)`],
+  ] as Array<[RegExp, string]>
+})
+
+function recolorKetcherCss(text: string): string {
+  let next = text
+  for (const [pattern, replacement] of KETCHER_THEME_MAP) next = next.replace(pattern, replacement)
+  return next
+}
+
+/** Recolor Ketcher's bundled teal theme to the Atlas navy/gold palette. The
+ *  editor ships as a standalone iframe with its own stylesheet, so declarations
+ *  have to be rewritten inside that document's CSSOM; each touched property is
+ *  recorded so unmounting can restore the original sheet. */
+export function themeKetcherUi(document: Document): () => void {
+  const view = document.defaultView
+  const originals: Array<{ style: CSSStyleDeclaration; prop: string; value: string; priority: string }> = []
+  const processed = new WeakSet<CSSRule>()
+  const recolorStyle = (style: CSSStyleDeclaration) => {
+    const updates: Array<[string, string, string, string]> = []
+    for (let index = 0; index < style.length; index += 1) {
+      const prop = style[index]
+      const value = style.getPropertyValue(prop)
+      const next = recolorKetcherCss(value)
+      if (next !== value) updates.push([prop, value, next, style.getPropertyPriority(prop)])
+    }
+    for (const [prop, value, next, priority] of updates) {
+      style.setProperty(prop, next, priority)
+      originals.push({ style, prop, value, priority })
+    }
+  }
+  const visit = (rules: CSSRuleList) => {
+    for (const rule of Array.from(rules)) {
+      if (processed.has(rule)) continue
+      processed.add(rule)
+      const style = (rule as CSSStyleRule).style
+      if (style) recolorStyle(style)
+      const nested = (rule as CSSGroupingRule).cssRules
+      if (nested) visit(nested)
+    }
+  }
+  const scan = () => {
+    for (const sheet of Array.from(document.styleSheets)) {
+      try {
+        if (sheet.cssRules) visit(sheet.cssRules)
+      } catch {
+        // Inaccessible stylesheets are left untouched.
+      }
+    }
+  }
+  scan()
+  // Ketcher mounts most of its UI lazily and emotion injects its rules after the
+  // iframe has loaded, so keep picking up new rules until the drawer closes.
+  const observer = new MutationObserver(scan)
+  observer.observe(document.head ?? document.documentElement, { childList: true, subtree: true, characterData: true })
+  const timer = view?.setInterval(scan, 250)
+  return () => {
+    observer.disconnect()
+    if (timer !== undefined) view?.clearInterval(timer)
+    for (const { style, prop, value, priority } of originals.reverse()) {
+      try {
+        style.setProperty(prop, value, priority)
+      } catch {
+        // Ignore declarations that disappeared with the document.
+      }
+    }
+    originals.length = 0
+  }
+}
+
 function translatedLabel(value: string): string {
   const trimmed = value.trim().replace(/\s+/g, ' ')
   const shortcut = trimmed.match(/^(.*?)( \([^()]+\))$/)
