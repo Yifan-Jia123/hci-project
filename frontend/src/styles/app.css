@@ -7117,7 +7117,7 @@ body:has(.home-map-page) {
   scale: calc(1 + var(--star-depth) * 0.17);
 }
 
-.home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging, :focus-within) .home-map-node-dot {
+.home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging) .home-map-node-dot:not(:focus-visible) {
   opacity: calc(0.86 + var(--star-depth) * 0.14);
   filter: drop-shadow(0 0 calc(0.34px + var(--star-depth) * 0.19px) #ffc66d);
 }
@@ -7136,7 +7136,7 @@ body:has(.home-map-page) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-map-svg:not(.is-dragging) .map-base .home-map-node:not(:hover, :focus-within, .selected, .highlighted, .pathway, .dragging, .is-distant, .trace-current, .trace-reachable, .trace-goal) .home-map-node-dot {
+  .home-map-svg:not(.is-dragging) .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging, .is-distant, .trace-current, .trace-reachable, .trace-goal) .home-map-node-dot:not(:focus-visible) {
     animation: star-twinkle var(--twinkle-duration) ease-in-out var(--twinkle-delay) infinite;
   }
 
@@ -7146,10 +7146,10 @@ body:has(.home-map-page) {
 }
 
 @keyframes star-twinkle {
-  0%, 100% { opacity: calc(0.72 + var(--star-depth) * 0.13); }
-  38% { opacity: calc(0.96 + var(--star-depth) * 0.04); }
-  62% { opacity: calc(0.79 + var(--star-depth) * 0.11); }
-  76% { opacity: calc(0.88 + var(--star-depth) * 0.1); }
+  0%, 100% { opacity: calc(0.5 + var(--star-depth) * 0.1); }
+  24% { opacity: 1; }
+  56% { opacity: calc(0.62 + var(--star-depth) * 0.1); }
+  72% { opacity: calc(0.88 + var(--star-depth) * 0.08); }
 }
 
 @keyframes map-emerge {
