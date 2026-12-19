@@ -7073,13 +7073,28 @@ body:has(.home-map-page) {
   fill: transparent;
 }
 
-.home-map-camera :is(.home-map-edge-group, .home-map-node, [data-pair]) {
-  translate: calc(var(--map-depth) * var(--drift-x, 0px)) calc(var(--map-depth) * var(--drift-y, 0px));
-  transition: translate 280ms ease-out, opacity 300ms ease, filter 300ms ease;
+.home-map-camera [data-depth] {
+  transition: translate 280ms ease-out;
 }
 
-.home-map-svg.is-dragging .home-map-camera :is(.home-map-edge-group, [data-pair]) {
+.home-map-camera :is(.home-map-edge-group, .home-map-node) {
+  transition: opacity 300ms ease, filter 300ms ease;
+}
+
+.home-map-svg.is-dragging .home-map-camera [data-depth] {
   transition: none;
+}
+
+.home-map-page .home-map-svg.is-dragging .home-map-node-dot {
+  transition: none;
+}
+
+.home-map-page .home-map-svg.is-dragging .home-map-camera {
+  pointer-events: none;
+}
+
+.atlas-live-stage:has(.home-map-svg.is-dragging) :is(.graph-filter-sidebar, .graph-top-nav.page-toolbar) {
+  backdrop-filter: none;
 }
 
 .map-base .home-map-edge-group:not(.is-distant, :hover) {
@@ -7138,8 +7153,8 @@ body:has(.home-map-page) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-map-camera :is(.home-map-edge-group, .home-map-node, .home-map-node-dot, [data-pair]) {
-    translate: none;
+  .home-map-camera :is(.home-map-edge-group, .home-map-node, .home-map-node-dot, [data-depth]) {
+    translate: none !important;
     transition: none;
   }
 }

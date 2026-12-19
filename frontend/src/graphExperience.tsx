@@ -366,6 +366,7 @@ type ForceLayoutLink = {
 type ExpansionDirection = 'left' | 'right' | 'top' | 'bottom'
 
 type PanState = {
+  viewport: DOMRect
   pointerId: number
   startClientX: number
   startClientY: number
@@ -375,6 +376,7 @@ type PanState = {
 }
 
 type NodeDragState = {
+  connectedPairs: PairEntry[]
   pointerId: number
   nodeId: string
   startClientX: number
@@ -842,7 +844,6 @@ export function CompoundGraphHome({
   const [speciesMenuOpen, setSpeciesMenuOpen] = useState(false)
   const [speciesQuery, setSpeciesQuery] = useState('')
   const [activeNodeDragId, setActiveNodeDragId] = useState<string | null>(null)
-  const [mapDragging, setMapDragging] = useState(false)
   const [panelPosition, setPanelPosition] = useState<Point | null>(null)
   const svgRef = useRef<SVGSVGElement | null>(null)
   const panRef = useRef<PanState | null>(null)
@@ -862,6 +863,13 @@ export function CompoundGraphHome({
       图越大越闪。手势结束才 commit 回 state(见 finishMapPan / handleMapWheel)。 */
   const zoomScaleRef = useRef(HOME_INITIAL_ZOOM)
   const cameraLayerRef = useRef<SVGGElement | null>(null)
+  const overviewWindowRef = useRef<SVGRectElement>(null)
+  const overviewDrag = useRef<{
+    pointerId: number
+    inverse: DOMMatrix
+    grab: Point
+  } | null>(null)
+  const viewportSize = useRef({ width: HOME_VIEWBOX_WIDTH, height: HOME_VIEWBOX_HEIGHT })
   const cameraFrameRef = useRef<number | null>(null)
   const zoomCommitTimerRef = useRef<number | null>(null)
   const expansionKeysRef = useRef<Set<string>>(new Set())
@@ -956,9 +964,6 @@ export function CompoundGraphHome({
     positionsRef.current = positions
   }, [positions])
 
-  useEffect(() => {
-    cameraRef.current = camera
-  }, [camera])
 
   useEffect(() => {
     // The trace-hint message auto-dismisses on a timer; clear it on unmount so
@@ -994,6 +999,75 @@ export function CompoundGraphHome({
   }, [])
 
   const viewModel = useMemo(() => createHomeViewModel(graph, positions, selectedPairKey, expandedEdges), [graph, positions, selectedPairKey, expandedEdges])
+  const overview = useMemo(() => {
+    const points = viewModel.nodes.map(node => positions[node.compoundId]).filter(Boolean)
+    if (!points.length) return null
+    const horizontal = points.map(point => point.x)
+    const vertical = points.map(point => point.y)
+    const lines = viewModel.pairs.map(pair => {
+      const source = positions[pair.sourceId]
+      const target = positions[pair.targetId]
+      return source && target ? `M${source.x} ${source.y}L${target.x} ${target.y}` : ''
+    }).join('')
+    const left = Math.min(...horizontal)
+    const right = Math.max(...horizontal)
+    const top = Math.min(...vertical)
+    const bottom = Math.max(...vertical)
+    const height = Math.max(HOME_VIEWBOX_HEIGHT, bottom - top + 20, (right - left + 20) * 0.75)
+    const width = height * 4 / 3
+    return {
+      left: (left + right - width) / 2,
+      top: (top + bottom - height) / 2,
+      width,
+      height,
+      lines,
+      dots: points.map(point => `M${point.x} ${point.y}h0.01`).join(''),
+    }
+  }, [viewModel, positions])
+
+  const cameraTransform = (camera: Point, zoom: number) =>
+    `translate(${camera.x + HOME_VIEWBOX_WIDTH / 2} ${camera.y + HOME_VIEWBOX_HEIGHT / 2}) scale(${zoom}) translate(${-HOME_VIEWBOX_WIDTH / 2} ${-HOME_VIEWBOX_HEIGHT / 2})`
+
+  const syncCamera = useCallback((offset: Point, zoom: number) => {
+    const frame = overviewWindowRef.current
+    if (!overview || !frame) {
+      cameraRef.current = offset
+      return
+    }
+    const width = Math.min(overview.width, viewportSize.current.width / zoom)
+    const height = Math.min(overview.height, viewportSize.current.height / zoom)
+    const left = clamp((HOME_VIEWBOX_WIDTH - width) / 2 - offset.x / zoom, overview.left, overview.left + overview.width - width)
+    const top = clamp((HOME_VIEWBOX_HEIGHT - height) / 2 - offset.y / zoom, overview.top, overview.top + overview.height - height)
+    cameraRef.current = {
+      x: ((HOME_VIEWBOX_WIDTH - width) / 2 - left) * zoom,
+      y: ((HOME_VIEWBOX_HEIGHT - height) / 2 - top) * zoom,
+    }
+    cameraLayerRef.current?.setAttribute('transform', cameraTransform(cameraRef.current, zoom))
+    frame.setAttribute('x', String(left))
+    frame.setAttribute('y', String(top))
+    frame.setAttribute('width', String(width))
+    frame.setAttribute('height', String(height))
+  }, [overview])
+
+  useLayoutEffect(() => {
+    const svg = svgRef.current
+    if (!svg || !overview) return
+    const resize = () => {
+      const { clientWidth, clientHeight } = svg
+      const scale = Math.min(clientWidth / HOME_VIEWBOX_WIDTH, clientHeight / HOME_VIEWBOX_HEIGHT)
+      if (!scale) return
+      viewportSize.current = { width: clientWidth / scale, height: clientHeight / scale }
+      syncCamera(cameraRef.current, zoomScaleRef.current)
+    }
+    resize()
+    const observer = new ResizeObserver(resize)
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [overview, syncCamera, loading, error])
+
+  useLayoutEffect(() => {
+    syncCamera(camera, zoomScale)
+  }, [camera, zoomScale, syncCamera])
   const depthById = useMemo(() => buildMapDepths(viewModel.nodes, viewModel.pairs), [viewModel])
   const selectedPair = viewModel.pairs.find((pair) => pair.key === selectedPairKey) ?? null
   const selectedNode = viewModel.nodes.find((node) => node.compoundId === selectedNodeId) ?? null
@@ -1562,23 +1636,20 @@ export function CompoundGraphHome({
     if (direction) void expandFromNodeAtEdge(nodeId, direction)
   }
 
-  // 与 JSX 里 .home-map-camera 的 transform 表达式保持逐字一致。
-  const cameraTransform = (camera: Point, zoom: number) =>
-    `translate(${camera.x + HOME_VIEWBOX_WIDTH / 2} ${camera.y + HOME_VIEWBOX_HEIGHT / 2}) scale(${zoom}) translate(${-HOME_VIEWBOX_WIDTH / 2} ${-HOME_VIEWBOX_HEIGHT / 2})`
-
   // 拖动/缩放进行中:绕过 React,把最新 transform 直接写到 <g> 上(每帧最多一次)。
-  // 这一帧的开销只剩浏览器的 repaint,不再随图里节点数增长。
   const applyCameraTransform = () => {
     const layer = cameraLayerRef.current
     if (!layer) return
-    layer.setAttribute('transform', cameraTransform(cameraRef.current, zoomScaleRef.current))
+    syncCamera(cameraRef.current, zoomScaleRef.current)
     const pan = panRef.current
     if (pan?.moved) {
       const dx = cameraRef.current.x - pan.originCamera.x
       const dy = cameraRef.current.y - pan.originCamera.y
       const scale = 0.055 / (zoomScaleRef.current * (1 + Math.hypot(dx, dy) / 22))
-      layer.style.setProperty('--drift-x', `${dx * scale}px`)
-      layer.style.setProperty('--drift-y', `${dy * scale}px`)
+      layer.querySelectorAll<SVGGElement>('[data-depth]').forEach(group => {
+        const offset = Number(group.dataset.depth) * scale
+        group.style.translate = `${dx * offset}px ${dy * offset}px`
+      })
     }
   }
   const scheduleCameraTransform = () => {
@@ -1587,6 +1658,42 @@ export function CompoundGraphHome({
       cameraFrameRef.current = null
       applyCameraTransform()
     })
+  }
+
+  const moveOverview = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const drag = overviewDrag.current
+    if (!overview || !drag || drag.pointerId !== event.pointerId) return
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(drag.inverse)
+    const centerX = point.x - drag.grab.x
+    const centerY = point.y - drag.grab.y
+    cameraRef.current = {
+      x: (HOME_VIEWBOX_WIDTH / 2 - centerX) * zoomScaleRef.current,
+      y: (HOME_VIEWBOX_HEIGHT / 2 - centerY) * zoomScaleRef.current,
+    }
+    scheduleCameraTransform()
+  }
+
+  const startOverview = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (event.button !== 0 || overviewDrag.current) return
+    const matrix = event.currentTarget.getScreenCTM()
+    const frame = overviewWindowRef.current
+    if (!matrix || !frame) return
+    const inverse = matrix.inverse()
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse)
+    const box = frame.getBBox()
+    const grab = event.target === frame
+      ? { x: point.x - box.x - box.width / 2, y: point.y - box.y - box.height / 2 }
+      : { x: 0, y: 0 }
+    overviewDrag.current = { pointerId: event.pointerId, inverse, grab }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    if (event.target !== frame) moveOverview(event)
+  }
+
+  const finishOverview = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (overviewDrag.current?.pointerId !== event.pointerId) return
+    overviewDrag.current = null
+    setCamera(cameraRef.current)
+    scheduleCameraTransform()
   }
 
   useEffect(() => () => {
@@ -1598,6 +1705,7 @@ export function CompoundGraphHome({
   const handleMapPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return
     panRef.current = {
+      viewport: event.currentTarget.getBoundingClientRect(),
       pointerId: event.pointerId,
       startClientX: event.clientX,
       startClientY: event.clientY,
@@ -1616,11 +1724,11 @@ export function CompoundGraphHome({
     const panState = panRef.current
     const svg = svgRef.current
     if (!panState || panState.pointerId !== event.pointerId || !svg) return
-    const rect = svg.getBoundingClientRect()
+    const rect = panState.viewport
     const deltaX = ((event.clientX - panState.startClientX) / Math.max(rect.width, 1)) * HOME_VIEWBOX_WIDTH
     const deltaY = ((event.clientY - panState.startClientY) / Math.max(rect.height, 1)) * HOME_VIEWBOX_HEIGHT
     if (Math.abs(deltaX) > 0.8 || Math.abs(deltaY) > 0.8) {
-      if (!panState.moved) setMapDragging(true)
+      if (!panState.moved) svg.classList.add('is-dragging')
       panState.moved = true
     }
     const nextCamera = { x: panState.originCamera.x + deltaX, y: panState.originCamera.y + deltaY }
@@ -1637,9 +1745,10 @@ export function CompoundGraphHome({
     const panState = panRef.current
     if (!panState || panState.pointerId !== event.pointerId) return
     panRef.current = null
-    cameraLayerRef.current?.style.removeProperty('--drift-x')
-    cameraLayerRef.current?.style.removeProperty('--drift-y')
-    setMapDragging(false)
+    event.currentTarget.classList.remove('is-dragging')
+    cameraLayerRef.current?.querySelectorAll<SVGGElement>('[data-depth]').forEach(group => {
+      group.style.removeProperty('translate')
+    })
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     // 手势只 commit 这一次整树重渲染;JSX 的 transform 读的是 ref,值与 DOM 里已写的一致。
     setCamera(cameraRef.current)
@@ -1650,6 +1759,7 @@ export function CompoundGraphHome({
     if (event.button !== 0) return
     event.stopPropagation()
     nodeDragRef.current = {
+      connectedPairs: viewModel.pairs.filter(pair => pair.sourceId === node.compoundId || pair.targetId === node.compoundId),
       pointerId: event.pointerId,
       nodeId: node.compoundId,
       startClientX: event.clientX,
@@ -1668,6 +1778,7 @@ export function CompoundGraphHome({
     const delta = svgPointerDelta(svg, dragState.startClientX, dragState.startClientY, clientX, clientY, zoomScaleRef.current)
     if (!dragState.moved && (Math.abs(delta.x) > 0.35 || Math.abs(delta.y) > 0.35)) {
       dragState.moved = true
+      positionsRef.current = { ...positionsRef.current }
       if (!traceChain && !selectedPairKey) {
         setSelectedNodeId(null)
         setSelectedPairKey(null)
@@ -1681,19 +1792,15 @@ export function CompoundGraphHome({
       x: dragState.originPoint.x + delta.x,
       y: dragState.originPoint.y + delta.y,
     }
-    const nextPositions = {
-      ...positionsRef.current,
-      [dragState.nodeId]: nextPoint,
-    }
-    positionsRef.current = nextPositions
+    if (!dragState.moved) return true
+    positionsRef.current[dragState.nodeId] = nextPoint
     if (nodeFrameRef.current === null) {
       nodeFrameRef.current = requestAnimationFrame(() => {
         nodeFrameRef.current = null
         const point = positionsRef.current[dragState.nodeId]
         if (!point) return
         nodeElementsRef.current.get(dragState.nodeId)?.setAttribute('transform', `translate(${point.x} ${point.y})`)
-        viewModel.pairs.forEach((pair) => {
-          if (pair.sourceId !== dragState.nodeId && pair.targetId !== dragState.nodeId) return
+        dragState.connectedPairs.forEach((pair) => {
           const source = positionsRef.current[pair.sourceId]
           const target = positionsRef.current[pair.targetId]
           const element = edgeElementsRef.current.get(pair.key)
@@ -2844,11 +2951,21 @@ export function CompoundGraphHome({
     && (!anyFilterActive || pairFilterMeta.get(selectedPair.key)?.visible !== false)
   const fanSource = fanVisible ? mapPositions[selectedPair.sourceId] : null
   const fanTarget = fanVisible ? mapPositions[selectedPair.targetId] : null
-  const depthStyle = (id: string) => ({ '--map-depth': depthById.get(id) ?? 0 } as CSSProperties)
+  const depthLayers = useMemo(() => {
+    const layers = new Map<number, { nodes: NodeCard[]; pairs: PairEntry[] }>()
+    for (const node of viewModel.nodes) {
+      const depth = depthById.get(node.compoundId) ?? 0
+      if (!layers.has(depth)) layers.set(depth, { nodes: [], pairs: [] })
+      layers.get(depth)?.nodes.push(node)
+    }
+    for (const pair of viewModel.pairs) {
+      layers.get(depthById.get(pair.sourceId) ?? 0)?.pairs.push(pair)
+    }
+    return Array.from(layers.entries()).sort(([left], [right]) => left - right)
+  }, [viewModel, depthById])
   const starStyle = (id: string) => {
     const jitter = stableJitter(id)
     return {
-      ...depthStyle(id),
       '--star-depth': (depthById.get(id) ?? 0) * 0.45 + jitter.x * 0.55,
       '--twinkle-duration': `${2.6 + Math.abs(jitter.y) * 0.65}s`,
       '--twinkle-delay': `${(jitter.x - 1) * 2}s`,
@@ -3476,7 +3593,7 @@ export function CompoundGraphHome({
         {!loading && !error && graph && (
           <svg
             ref={svgRef}
-            className={`home-map-svg home-live-map ${mapDragging ? 'is-dragging' : ''}`}
+            className="home-map-svg home-live-map"
             viewBox={`0 0 ${HOME_VIEWBOX_WIDTH} ${HOME_VIEWBOX_HEIGHT}`}
             tabIndex={0}
             role="group"
@@ -3521,7 +3638,9 @@ export function CompoundGraphHome({
               {(selectedPair ? [false, true] : [false]).map((foreground) => (
               <g key={String(foreground)} className={foreground ? 'map-foreground' : 'map-base'}>
               <g className="home-map-edges live-map-edges">
-                {viewModel.pairs.map((pair) => {
+                {depthLayers.map(([depth, layer]) => (
+                <g key={depth} data-depth={depth} style={{ '--map-depth': depth } as CSSProperties}>
+                {layer.pairs.map((pair) => {
                   if ((pair === selectedPair) !== foreground) return null
                   const source = mapPositions[pair.sourceId]
                   const target = mapPositions[pair.targetId]
@@ -3582,7 +3701,7 @@ export function CompoundGraphHome({
                     })
                   }
                   return (
-                    <g key={pair.key} style={depthStyle(pair.sourceId)} className={`home-map-edge-group${distant ? ' is-distant' : ''}${tracePath ? ' trace-path' : ''}${traceMuted ? ' trace-muted' : ''}`} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
+                    <g key={pair.key} className={`home-map-edge-group${distant ? ' is-distant' : ''}${tracePath ? ' trace-path' : ''}${traceMuted ? ' trace-muted' : ''}`} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
                       {!isExpanded && <title>{zh ? '点击展开查看反应方向' : 'Click to see reaction directions'}</title>}
                       {!isExpanded && (
                         <>
@@ -3646,10 +3765,14 @@ export function CompoundGraphHome({
                     </g>
                   )
                 })}
+                </g>
+                ))}
               </g>
 
               <g className="home-map-nodes">
-                {viewModel.nodes.map((node) => {
+                {depthLayers.map(([depth, layer]) => (
+                <g key={depth} data-depth={depth}>
+                {layer.nodes.map((node) => {
                   const pairEndpoint = selectedPair?.sourceId === node.compoundId || selectedPair?.targetId === node.compoundId
                   if (pairEndpoint !== foreground) return null
                   const distant = focused && !selectedNeighborIds.has(node.compoundId)
@@ -3714,9 +3837,11 @@ export function CompoundGraphHome({
                     </g>
                   )
                 })}
+                </g>
+                ))}
               </g>
               {foreground && selectedPair && fanSource && fanTarget && (
-                <g ref={enzymeHitsRef} style={depthStyle(selectedPair.sourceId)} data-pair={selectedPairKey} fill="transparent" fillRule="evenodd" pointerEvents="fill" cursor="pointer"
+                <g ref={enzymeHitsRef} data-depth={depthById.get(selectedPair.sourceId) ?? 0} data-pair={selectedPairKey} fill="transparent" fillRule="evenodd" pointerEvents="fill" cursor="pointer"
                   onPointerDown={(event) => event.stopPropagation()}>
                   {drawnUnits.map((edge, index) => (
                     <path key={edge.key} d={enzymeBandPath(fanSource, fanTarget, index, drawnUnits.length)}
@@ -3729,6 +3854,25 @@ export function CompoundGraphHome({
               </g>
               ))}
             </g>
+          </svg>
+        )}
+
+        {!loading && !error && graph && overview && (
+          <svg
+            className="atlas-overview"
+            viewBox={`${overview.left} ${overview.top} ${overview.width} ${overview.height}`}
+            preserveAspectRatio="none"
+            role="group"
+            aria-label={zh ? '星图总览，点击定位或拖动金框' : 'Atlas overview. Click to navigate or drag the gold frame.'}
+            onPointerDown={startOverview}
+            onPointerMove={moveOverview}
+            onPointerUp={finishOverview}
+            onPointerCancel={finishOverview}
+            onLostPointerCapture={finishOverview}
+          >
+            <path d={overview.lines} stroke="#98b9e3" strokeOpacity="0.52" strokeWidth="0.75" vectorEffect="non-scaling-stroke" />
+            <path d={overview.dots} stroke="#ffe4ae" strokeWidth="2.6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <rect ref={overviewWindowRef} fill="#ffd16a" fillOpacity="0.14" stroke="#ffda80" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
           </svg>
         )}
 

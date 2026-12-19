@@ -550,6 +550,57 @@
   background: rgba(237, 227, 175, 0.2);
 }
 
+.atlas-overview {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: clamp(120px, 11vw, 168px);
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  fill: none;
+  border: 1px solid rgba(180, 212, 255, 0.23);
+  border-radius: 6px;
+  background: rgba(5, 16, 39, 0.38);
+  transition: background-color 160ms ease;
+}
+
+.atlas-overview:hover,
+.atlas-overview:active {
+  background-color: rgba(5, 16, 39, 0.66);
+}
+
+.atlas-overview rect {
+  cursor: grab;
+}
+
+.atlas-overview:active,
+.atlas-overview:active rect {
+  cursor: grabbing;
+}
+
+@media (min-width: 1440px) {
+  .atlas-overview {
+    max-width: calc(50vw - 570px);
+  }
+}
+
+@media (max-width: 1439px) {
+  .atlas-overview {
+    top: max(78px, var(--filter-top));
+  }
+}
+
+@media (max-width: 760px) {
+  .atlas-overview {
+    width: 96px;
+    right: 8px;
+  }
+}
+
 .home-map-page .home-live-map {
   inset: 0;
   width: 100%;
