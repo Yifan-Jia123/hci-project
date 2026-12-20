@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  ApiError,
   createEnzymeDownload,
   enzymeDetailQueueEntity,
   loadExpandedEdgeGroup,
@@ -893,6 +894,9 @@ export function CompoundGraphHome({
   // `searchSet` 只在真的改动时换引用（App 里每次都是新数组），所以不会白重跑。
   useEffect(() => {
     let cancelled = false
+    // A new search set invalidates the result of the same URL, even if the
+    // scope was changed on a detail page while the map was hidden.
+    appliedMapSearchRef.current = null
     setLoading(true)
     setError(null)
     loadHomeGraph({ sourceTypes: searchSet })
@@ -1309,11 +1313,14 @@ export function CompoundGraphHome({
   // Fit the horizontal pathway chain or union graph into the visible part of the
   // stage, keeping it clear of the sidebar, footer, results panel and floating
   // detail card. Skipped while 连星 owns the camera so its own hop-fit stays exact.
-  const pathwayFitActive = Boolean(pathwaySession) && !hidden && traceChain === null
+  const pathwayFitActive = Boolean(pathwaySession) && traceChain === null
   useLayoutEffect(() => {
     if (!pathwayFitActive) return
     const svg = svgRef.current
     if (!svg) return
+    // Ignore the zero-size/restore cycle of a hidden map. Preserve manual
+    // pan and zoom unless the space available for the pathway actually changes.
+    let lastBounds = ''
     const fit = () => {
       const box = svg.getBoundingClientRect()
       if (box.width <= 0 || box.height <= 0) return
@@ -1373,6 +1380,9 @@ export function CompoundGraphHome({
       top += 10
       bottom -= 10
       if (right <= left || bottom <= top) return
+      const bounds = [box.width, box.height, left, right, top, bottom].join(',')
+      if (bounds === lastBounds) return
+      lastBounds = bounds
       const xs = points.map((point) => point.x)
       const ys = points.map((point) => point.y)
       // Reserve room for the labels drawn under each node (up to 16 chars wide).
@@ -1406,7 +1416,7 @@ export function CompoundGraphHome({
     ].filter((element): element is HTMLElement => Boolean(element))
     targets.forEach((element) => observer.observe(element))
     return () => observer.disconnect()
-  }, [pathwayFitActive, detailOpen, pathwayDetail?.card.pathwayId, filtersOpen])
+  }, [pathwayFitActive, pathwaySession, detailOpen, pathwayDetail?.card.pathwayId, filtersOpen])
   /** Build a synthetic pathway card for a chain the user traced by clicking, so
    *  the traced route can be highlighted and returned exactly like a server card.
    *  Steps resolve against the session union graph's real pair/edge ids. */
@@ -4606,10 +4616,11 @@ function displayAliases({ primaryName, secondaryNames }: EnzymeDetailData) {
   return [...aliases].filter(name => name && name !== shortName(primary) && !primary.includes(`(${name})`))
 }
 
-export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQueue, isQueued }: {
+export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibrary, onToggleQueue, isQueued }: {
   enzymeId: string | null
   showReferences?: boolean
   onBack: () => void
+  onOpenLibrary: () => void
   onToggleQueue: (entry: string | Entity) => void
   isQueued: (id: string) => boolean
 }) {
@@ -4617,8 +4628,8 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   const { lang } = useLang()
   const zh = lang === 'zh'
   const [detail, setDetail] = useState<EnzymeDetailData | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<'missing' | 'failed' | null>(null)
+  const [retry, setRetry] = useState(0)
   const [downloadState, setDownloadState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [activeModule, setActiveModule] = useState<string>(ENZYME_MODULES[0].id)
   /** The element that actually scrolls — the page itself is locked by
@@ -4639,16 +4650,16 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   useEffect(() => {
     if (!enzymeId) return
     let cancelled = false
-    setLoading(true)
     setError(null)
     setDownloadState('idle')
     setDetail(null)
     loadEnzymeDetail(enzymeId)
       .then((payload) => { if (!cancelled) setDetail(payload) })
-      .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Unable to load enzyme detail') })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof ApiError && err.code === 'NOT_FOUND' ? 'missing' : 'failed')
+      })
     return () => { cancelled = true }
-  }, [enzymeId])
+  }, [enzymeId, retry])
 
   /** Honor a direct link to evidence once the requested record is rendered. */
   useEffect(() => {
@@ -4771,6 +4782,32 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
     }
   }
 
+  if (!detail) {
+    const missing = error === 'missing' || !enzymeId
+    return (
+      <div className="home-map-page enzyme-atlas-page">
+        <section className="enzyme-detail-state" role="status">
+          {error || missing ? (
+            <>
+              <Dna size={32} aria-hidden="true" />
+              <h1>{missing
+                ? (zh ? '未找到酶记录' : 'Enzyme record not found')
+                : (zh ? '暂时无法加载酶详情' : 'Could not load enzyme details')}</h1>
+              <p>{missing
+                ? (zh ? `请核对编号 ${enzymeId ?? ''}，或在检索库中搜索名称。` : `Check the ID ${enzymeId ?? ''} or search the library by name.`)
+                : (zh ? '请检查网络连接后重试。' : 'Check your connection and try again.')}</p>
+              <div>
+                <button type="button" className="enzyme-back-button" onClick={onBack}><ArrowLeft size={15} />{zh ? '返回上一页' : 'Go back'}</button>
+                {!missing && <button type="button" onClick={() => setRetry(n => n + 1)}>{t('Retry')}</button>}
+                <button type="button" onClick={onOpenLibrary}>{zh ? '前往检索库' : 'Search library'}</button>
+              </div>
+            </>
+          ) : <><Loader2 size={18} className="spin" /> {t('Loading enzyme detail...')}</>}
+        </section>
+      </div>
+    )
+  }
+
   return (
     <div className="home-map-page enzyme-atlas-page">
       <section className="enzyme-atlas-stage">
@@ -4806,12 +4843,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
 
           <div className="enzyme-atlas-main" ref={scrollRef}>
             <div className="enzyme-detail-page">
-              {loading && <div className="detail-status"><Loader2 size={18} className="spin" /> {t('Loading enzyme detail...')}</div>}
-              {error && <div className="detail-status error-state"><X size={18} /> {t(error)}</div>}
-              {!enzymeId && !loading && (
-                <div className="detail-empty-card"><Dna size={30} /><h2>{t("No enzyme selected")}</h2><button className="primary-button" type="button" onClick={onBack}><ArrowLeft size={15} /> {t('Back')}</button></div>
-              )}
-
               {detail && (
                 <>
                   <section className="enzyme-module" data-module="basic" id="enzyme-module-basic">

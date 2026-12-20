@@ -177,3 +177,46 @@
   .home-search-console .home-pathway-footer { padding-inline: 2px; }
 }
 
+/* Let the whole library scroll past the toolbar on short windows. Keep
+   enough room inside the results for the sticky header and several rows. */
+@media (max-height: 560px) {
+  .search-table-stage { overflow-y: auto; }
+  .search-table-body {
+    bottom: auto;
+    height: max(330px, 100% - var(--graph-band-bottom));
+  }
+  .app-shell.home-shell .search-table-page .home-search-header > .home-search-band:not(.is-collapsed) {
+    padding-block: 6px;
+  }
+  .search-table-filter {
+    inset: 8px 12px auto auto;
+    margin: 0;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  .search-table-summary, .search-table-batch-bar, .search-table-body .search-pagination {
+    padding-block: 4px;
+  }
+  .search-table-summary-tools { width: auto; }
+  .search-table-summary-query { flex: 1; }
+  .search-table-page .search-result-view-label { display: none; }
+}
+
+@media (max-height: 560px) and (max-width: 599px) {
+  .search-table-body { height: max(460px, 100% - var(--graph-band-bottom)); }
+}
+
+@media (max-height: 560px) and (min-width: 600px) and (max-width: 1039px) {
+  .search-table-page .home-search-console {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+  }
+  .search-table-page .home-search-toolbar { display: contents; }
+  .search-table-page .home-search-toolbar-right { order: 1; gap: 4px; }
+  .search-table-page .home-search-modes button { padding-inline: 6px; font-size: 13px; }
+  .search-table-page .home-search-go span,
+  .search-table-page .database-assistant-trigger span { display: none; }
+}
+

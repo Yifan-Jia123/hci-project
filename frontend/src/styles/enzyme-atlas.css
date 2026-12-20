@@ -55,6 +55,36 @@
   overflow: hidden;
 }
 
+.enzyme-detail-state {
+  height: 100%;
+  overflow: auto;
+  padding: 32px 20px 96px;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  align-items: center;
+  gap: 14px;
+  background: var(--atlas-paper);
+  color: var(--atlas-navy);
+  text-align: center;
+}
+
+.enzyme-detail-state :is(h1, p) { margin: 0; overflow-wrap: anywhere; }
+.enzyme-detail-state h1 { font-size: 22px; }
+.enzyme-detail-state p { color: var(--atlas-muted); }
+.enzyme-detail-state div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.enzyme-detail-state button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--atlas-line);
+  border-radius: 8px;
+  background: white;
+  color: var(--atlas-navy);
+  font-weight: 600;
+}
+.enzyme-detail-state button:last-child { background: var(--atlas-navy); color: white; }
+.enzyme-detail-state button:hover { border-color: var(--atlas-brass); }
+
 /* --- Top bar: a back button on the shared page toolbar ------------------- */
 
 .enzyme-atlas-page .graph-top-nav {

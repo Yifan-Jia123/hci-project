@@ -1,11 +1,13 @@
 // Run against the local app and its populated API with npm run test:review.
 // Defaults to http://127.0.0.1:5173 and Playwright Chromium (npx playwright install chromium).
 // Set REVIEW_URL for a preview server or REVIEW_BROWSER=msedge to use installed Edge.
+// REVIEW_TIMEOUT_MS can extend the default wait for a cold or busy database.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 
 const baseURL = process.env.REVIEW_URL || 'http://127.0.0.1:5173'
+const reviewTimeout = Number(process.env.REVIEW_TIMEOUT_MS) || 30000
 const query = '柠檬烯'
 const species = 'Arabidopsis thaliana'
 let browser
@@ -41,6 +43,7 @@ after(async () => browser?.close())
 
 async function newPage(t, width = 390) {
   const page = await browser.newPage({ baseURL, viewport: { width, height: 844 } })
+  page.context().setDefaultTimeout(reviewTimeout)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   t.after(async () => {
@@ -58,6 +61,15 @@ async function checkQueueIcon(button) {
   assert.ok(inner.width >= 14 && inner.height >= 14)
   assert.ok(Math.abs(outer.x + outer.width / 2 - inner.x - inner.width / 2) < 1)
   assert.ok(Math.abs(outer.y + outer.height / 2 - inner.y - inner.height / 2) < 1)
+}
+
+async function settleSearchConsole(page) {
+  await page.locator('.home-search-band').evaluate(async band => {
+    await document.fonts.ready
+    await Promise.all(band.getAnimations({ subtree: true })
+      .filter(animation => Number.isFinite(animation.effect.getComputedTiming().endTime))
+      .map(animation => animation.finished.catch(() => {})))
+  })
 }
 
 test('map controls clear the sidebar and expanded details fit the available space', async t => {
@@ -87,7 +99,12 @@ test('map controls clear the sidebar and expanded details fit the available spac
   assert.ok(await page.locator('.compound-smiles code').innerText())
   await page.locator('.popover-close-button').click()
 
-  await page.locator('.home-map-path.multi').first().dispatchEvent('click')
+  // Pick the largest group in this data set. The first multi-edge can have
+  // only two entries, which cannot exercise the drawer's second page.
+  const groups = page.locator('.home-edge-label')
+  const sizes = (await groups.allTextContents()).map(label => Number(label.match(/×\s*(\d+)/)?.[1] ?? 0))
+  assert.ok(Math.max(...sizes) > 100, 'The graph needs a group spanning multiple pages')
+  await groups.nth(sizes.indexOf(Math.max(...sizes))).dispatchEvent('click')
   await page.locator('.live-enzyme-stack .enzyme-card').first().waitFor()
   await checkQueueIcon(page.locator('.live-enzyme-stack .card-check[aria-pressed=false]').first())
   const stack = await page.locator('.live-enzyme-stack').boundingBox()
@@ -217,6 +234,7 @@ test('search library reuses the graph search console', async t => {
   assert.deepEqual(await page.locator('.home-search-modes button').allInnerTexts(), ['酶检索', '通路检索'])
   assert.deepEqual(await page.locator('.home-result-modes button').allInnerTexts(), ['图谱', '列表'])
   assert.equal(await input.getAttribute('placeholder'), '输入酶名、化合物、物种或编号，例如 柠檬烯')
+  await settleSearchConsole(page)
   const consoleBox = await page.locator('.home-search-console').boundingBox()
   const bandBox = await page.locator('.home-search-band').boundingBox()
   const go = page.locator('.home-search-go')
@@ -541,7 +559,7 @@ async function composingEnter(page, input) {
   await input.fill(previous)
 }
 
-test('pathway messages follow language changes and the overview is removed', async t => {
+test('pathway messages follow language changes and the overview remains available', async t => {
   const page = await newPage(t, 1440)
   const graph = {
     nodes: [
@@ -566,8 +584,9 @@ test('pathway messages follow language changes and the overview is removed', asy
   await page.waitForFunction(() => document.querySelector('.home-noresult-panel p')?.textContent.includes('未找到'))
   assert.match(await message.innerText(), /6.*CHEBI:15384.*CHEBI:17580/)
   assert.doesNotMatch(await message.innerText(), /No pathway|Try fewer/)
-  assert.equal(await page.locator('.atlas-overview').count(), 0)
-  assert.equal(await page.getByRole('button', { name: '缩略图', exact: true }).count(), 0)
+  const overview = page.locator('.atlas-overview')
+  await overview.waitFor()
+  assert.match(await overview.getAttribute('aria-label'), /星图总览/)
   assert.equal(await page.locator('.pw-slot-input').first().getAttribute('placeholder'), '化合物名称或编号')
   assert.equal(await page.locator('.pw-add-via').innerText(), '添加途经点')
   await page.locator('.global-nav-lang-option').getByText('EN', { exact: true }).click()
@@ -601,6 +620,7 @@ test('homepage search console switches modes in place and remembers both drafts'
   assert.deepEqual(await modeButtons.allInnerTexts(), ['酶检索', '通路检索'])
   assert.equal(await inputLocator.getAttribute('placeholder'), '输入酶名、化合物、物种或编号，例如 柠檬烯')
 
+  await settleSearchConsole(page)
   const fieldBox = await page.locator('.home-search-field').boundingBox()
   const bandBox = await bandLocator.boundingBox()
   const modeBox = await page.locator('.home-search-modes').boundingBox()
@@ -1015,7 +1035,7 @@ test('partial pages never imply zero counts, and a failed organism request can b
 test('organism totals include all pages and honor source, EC and multi-term restrictions', async t => {
   const { request } = await newPage(t)
   const read = async path => {
-    const result = await request.get('/api/v1/search/table' + path)
+    const result = await request.get('/api/v1/search/table' + path, { timeout: reviewTimeout })
     assert.ok(result.ok())
     const json = await result.json()
     assert.ok(json.success)
@@ -1166,4 +1186,156 @@ test('queue paginates enzymes and routes independently and exports the entire ca
   assert.equal(await page.locator('.downloads-pw-route').count(), 7)
   assert.deepEqual(exported, [['enzyme', 101], ['pathway', 101]])
   assert.equal(requests.length, 0)
+})
+
+test('returning from a record keeps both pathway picks, the active step and the camera', async t => {
+  const page = await newPage(t, 1366)
+  const graphReads = []
+  page.on('request', request => {
+    if (/\/api\/v1\/(graph\?|search\/pathways)/.test(request.url())) graphReads.push(request.url())
+  })
+  await page.goto('/?mode=pathway&start=CHEBI:57907&end=variecolin')
+  await page.locator('.pathway-card-main').first().click()
+  await page.locator('.pw-detail-download').click()
+  const chips = page.locator('.pw-drawer-chip')
+  const choice = page.locator('.pw-drawer-candidate input').first()
+  await choice.check()
+  await chips.nth(1).click()
+  await choice.check()
+  await page.locator('.graph-zoom-controls button').first().click()
+  const camera = page.locator('.home-map-camera')
+  const transform = await camera.getAttribute('transform')
+  const route = page.url()
+  const reads = graphReads.length
+  await page.locator('.pw-drawer-candidate-open').first().click()
+  await page.locator('.enzyme-detail-page').waitFor()
+  await page.locator('.enzyme-back-button').click()
+  await page.waitForURL(route)
+  await page.locator('.pw-enzyme-drawer').waitFor()
+  assert.equal(await page.locator('.home-map-node-dot').count(), 3)
+  assert.equal(await page.locator('.pw-drawer-chip.is-done').count(), 2)
+  assert.equal(await chips.nth(1).getAttribute('aria-selected'), 'true')
+  assert.equal(await choice.isChecked(), true)
+  assert.equal(await camera.getAttribute('transform'), transform)
+  assert.equal(graphReads.length, reads)
+  await chips.first().click()
+  assert.equal(await choice.isChecked(), true)
+  await page.locator('.pw-drawer-add').click()
+  assert.equal(await page.locator('.global-nav-downloads-badge').innerText(), '1')
+})
+
+test('library preserves page size, page, table scroll and selections on both Back actions', async t => {
+  const page = await newPage(t, 1024)
+  await page.goto('/search?q=' + encodeURIComponent(query))
+  const size = page.locator('.search-page-info input')
+  await size.fill('30')
+  await size.press('Enter')
+  await page.waitForFunction(() => document.querySelectorAll('.search-table-card').length === 30)
+  await page.getByRole('button', { name: '表格视图' }).click()
+  const rows = page.locator('.search-results-table tbody tr')
+  await rows.first().locator('input').check()
+  const pager = page.locator('.search-pagination')
+  const second = page.waitForResponse(r => r.url().includes('/search/table?') && new URL(r.url()).searchParams.get('offset') === '30')
+  await pager.locator('button').last().click()
+  await second
+  await page.locator('.search-pagination[aria-busy=false]').waitFor()
+  await rows.nth(17).locator('input').check()
+  const scroll = page.locator('.search-table-scroll')
+  const position = () => scroll.evaluate(el => [el.scrollTop, el.scrollLeft])
+  const link = rows.nth(17).locator('.search-table-name-link')
+  await link.scrollIntoViewIfNeeded()
+  const before = await position()
+  assert.ok(before[0] > 0)
+  for (const browserBack of [true, false]) {
+    await link.click()
+    await page.locator('.enzyme-detail-page').waitFor()
+    if (browserBack) await page.goBack()
+    else await page.locator('.enzyme-back-button').click()
+    await rows.nth(17).waitFor()
+    assert.deepEqual(await position(), before)
+    assert.equal(await size.inputValue(), '30')
+    assert.equal(await pager.locator('[aria-current=page]').innerText(), '2')
+    assert.match(await page.locator('.search-table-batch-count').innerText(), /2/)
+    assert.equal(await rows.nth(17).locator('input').isChecked(), true)
+    assert.equal(await page.locator('.search-table-search-bar input').inputValue(), query)
+  }
+  await pager.locator('button').first().click()
+  await page.locator('tbody tr:first-child input:checked').waitFor()
+})
+
+test('enzyme ID searches honor matching and conflicting scopes and source filters', async t => {
+  const { request } = await newPage(t)
+  for (const id of ['ENZ000982', 'ENZ000744']) {
+    for (const [source, expected] of [['swiss_prot', 1], ['trembl', 0]]) {
+      const params = new URLSearchParams({ q: id, display_source_types: source })
+      const response = await request.get('/api/v1/search/table?' + params)
+      const { data } = await response.json()
+      assert.equal(data.total, expected)
+      assert.deepEqual(data.items.map(item => item.enzymeId), expected ? [id] : [])
+      const counts = await (await request.get('/api/v1/search/table/organisms?' + params)).json()
+      assert.equal(Object.values(counts.data).reduce((sum, count) => sum + count, 0), expected)
+    }
+  }
+  const conflict = await request.get('/api/v1/search/table?q=ENZ000982&source_types=trembl&display_source_types=swiss_prot')
+  assert.equal((await conflict.json()).data.total, 0)
+})
+
+test('library filters switch with a single click on desktop and mobile', async t => {
+  const page = await newPage(t, 1366)
+  await page.goto('/search?q=ENZ000982')
+  await page.locator('.search-table-card').waitFor()
+  const filters = page.locator('#table-filters details')
+  for (const width of [1366, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.locator('.search-filter-trigger').click()
+    for (const index of [0, 1, 2, 0]) {
+      await filters.nth(index).locator('summary').click()
+      assert.deepEqual(await filters.evaluateAll(list => list.map(item => item.open)), [0, 1, 2].map(i => i === index))
+    }
+    await page.locator('.search-table-summary').click({ position: { x: 6, y: 6 } })
+    await page.locator('#table-filters').waitFor({ state: 'hidden' })
+  }
+})
+
+test('library assistant leaves results visible and short windows keep usable rows and controls', async t => {
+  const page = await newPage(t, 1366)
+  await page.goto('/search?q=' + encodeURIComponent(query))
+  await page.locator('.search-table-card').first().waitFor()
+  await page.getByRole('button', { name: '表格视图' }).click()
+  await page.locator('tbody tr input').first().check()
+  for (const [width, height] of [[1366, 768], [1440, 900], [1024, 768], [844, 390], [667, 375], [320, 640]]) {
+    await page.setViewportSize({ width, height })
+    await page.locator('.search-table-stage').evaluate(el => el.scrollTo(0, 0))
+    await settleSearchConsole(page)
+    const trigger = page.locator('.database-assistant-trigger')
+    const button = await trigger.boundingBox()
+    const results = await page.locator('.search-table-scroll').boundingBox()
+    const header = await page.locator('thead').boundingBox()
+    assert.ok(button.x >= 0 && button.x + button.width <= width && button.y + button.height <= results.y)
+    assert.ok(results.height >= header.height + 100, 'Insufficient row space at ' + width)
+    await trigger.click({ trial: true })
+    await page.locator('.search-table-batch-add').click({ trial: true })
+    await page.locator('tbody tr:first-child .st-actions button').first().click({ trial: true })
+    await page.locator('.search-pagination input').click({ trial: true })
+  }
+  await page.locator('.database-assistant-trigger').click()
+  await page.locator('.database-assistant-header button').click()
+})
+
+test('missing records offer recovery without empty modules and network errors allow retry', async t => {
+  const page = await newPage(t)
+  await page.goto('/enzymes/ENZ9999999')
+  const status = page.locator('.enzyme-detail-state')
+  await status.getByText('未找到酶记录').waitFor()
+  assert.match(await status.innerText(), /ENZ9999999/)
+  assert.equal(await page.locator('.enzyme-module-rail').count(), 0)
+  await status.getByText('前往检索库').click()
+  await page.waitForURL('**/search')
+  const detailApi = '**/api/v1/enzymes/ENZ000744'
+  await page.route(detailApi, route => route.fulfill({ status: 503 }))
+  await page.goto('/enzymes/ENZ000744')
+  await status.getByText('暂时无法加载酶详情').waitFor()
+  await page.unroute(detailApi)
+  await status.getByRole('button', { name: '重试' }).click()
+  await page.locator('.detail-facts').waitFor()
 })

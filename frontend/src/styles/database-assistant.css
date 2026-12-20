@@ -21,6 +21,24 @@
   font-weight: 700;
 }
 
+.home-search-toolbar-right .database-assistant-trigger {
+  flex: none;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.home-search-toolbar-right .database-assistant-trigger svg {
+  width: 18px;
+  height: 18px;
+}
+
+.home-search-toolbar-right .database-assistant-trigger:hover {
+  background: #213e67;
+}
+
 .database-assistant-panel {
   width: min(390px, calc(100vw - var(--open-graph-drawer, 0px) - 40px));
   height: min(590px, calc(100vh - 96px));
@@ -76,6 +94,8 @@
 .database-assistant-welcome p,
 .database-assistant-answer p {
   margin: 0 0 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .database-assistant-examples,
@@ -214,13 +234,8 @@
   }
 }
 
-/* Lift the launcher clear of bottom-docked bars: result pagination on the
-   search table and the scope footer on the map. */
-body:has(.search-table-page .search-pagination) .database-assistant {
-  bottom: 73px;
-}
-
-body:has(.home-map-stats) .database-assistant {
+/* Only the visible map needs clearance for its scope footer. */
+body:has(.home-map-page:not(.map-hidden) .home-map-stats) .database-assistant {
   bottom: 128px;
 }
 
@@ -230,17 +245,7 @@ body:has(.home-map-stats) .database-assistant {
     bottom: 12px;
   }
 
-  body:has(.search-table-page .search-pagination) .database-assistant {
-    bottom: 54px;
-  }
-
-  body:has(.home-map-stats) .database-assistant {
+  body:has(.home-map-page:not(.map-hidden) .home-map-stats) .database-assistant {
     bottom: 136px;
-  }
-}
-
-@media (max-width: 460px) {
-  body:has(.search-table-page .search-pagination) .database-assistant {
-    bottom: 83px;
   }
 }

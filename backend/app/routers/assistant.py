@@ -72,35 +72,88 @@ def enzyme_facts(detail) -> dict:
     }
 
 
+RECORD_TOPICS = {
+    "id": r"库编号|记录编号|酶编号|(?<![A-Za-z])编号|(?<![A-Za-z])(?:database|record|enzyme|atlas)\s*id\b|(?<![A-Za-z])id(?![A-Za-z])",
+    "organism": r"物种|organism|species",
+    "score": r"分数|评分|参考分|score|solubility|deepsolnet",
+    "gene": r"基因|gene\b",
+    "sequence": r"序列|sequence|长度|length",
+    "reaction": r"反应|催化|reaction|cataly[sz]",
+    "evidence": r"文献|证据|引用|reference|evidence|paper|citation|pubmed|doi\b",
+}
+
+
+def asks_about_record(question: str, enzyme_id: str) -> bool:
+    # A new lookup must not silently answer about the record in the background.
+    target = re.search(r"ENZ\d+|CHEBI:\d+|RHEA:\d+", question, re.I)
+    if target:
+        return target.group().upper() == enzyme_id.upper()
+    if re.search(r"查找|搜索|检索|(?<!\w)(find|search)\b", question, re.I):
+        return False
+    return bool(re.search(r"这[个条](?:酶|记录)|当前(?:酶|记录)|它|酶的|(?:this|current) (?:enzyme|record)|\bits\b", question, re.I)
+                or any(re.search(pattern, question, re.I) for pattern in RECORD_TOPICS.values()))
+
+
+def record_answer(question: str, detail: dict, language: str) -> str:
+    zh = language == "zh"
+    topics = [key for key, pattern in RECORD_TOPICS.items() if re.search(pattern, question, re.I)]
+    lines = []
+    for topic in topics or ["reaction"]:
+        if topic == "id":
+            lines.append(f"库编号为 {detail['id']}。" if zh else f"The database ID is {detail['id']}.")
+        elif topic == "organism":
+            organism = detail["organism"]
+            if organism:
+                lines.append(f"来源物种为 {organism}。" if zh else f"The recorded organism is {organism}.")
+            else:
+                lines.append("未记录物种。" if zh else "No organism is recorded.")
+        elif topic == "score":
+            score = detail["deepSolnetScore"]
+            if score is not None:
+                lines.append(f"DeepSolNet 模型参考分为 {score:.3f}。" if zh else f"The DeepSolNet reference score is {score:.3f}.")
+            else:
+                lines.append("未记录 DeepSolNet 分数。" if zh else "No DeepSolNet score is recorded.")
+        elif topic == "gene":
+            gene = detail["gene"]
+            if gene:
+                lines.append(f"基因名为 {gene}。" if zh else f"The recorded gene is {gene}.")
+            else:
+                lines.append("未记录基因名。" if zh else "No gene name is recorded.")
+        elif topic == "sequence":
+            length = detail["length"]
+            if length:
+                lines.append(f"蛋白质长度为 {length} 个氨基酸。" if zh else f"The protein length is {length} amino acids.")
+            else:
+                lines.append("未记录蛋白质长度。" if zh else "No protein length is recorded.")
+        elif topic == "reaction":
+            reactions = detail["reactions"]
+            count = detail.get("reactionCount", len(reactions))
+            if not reactions:
+                lines.append("未记录关联反应。" if zh else "No reaction is recorded.")
+                continue
+            lines.append(f"共关联 {count} 条反应。" if zh else f"This record has {count} reactions.")
+            lines.extend(f"• {item['id']}  {item['equation']}" for item in reactions[:3])
+            if count > 3:
+                lines.append("其余反应可在详情页查看。" if zh else "See the detail page for the remaining reactions.")
+        elif topic == "evidence":
+            count = detail["evidenceCount"]
+            if not count:
+                lines.append("未记录文献证据。" if zh else "No evidence is recorded.")
+                continue
+            lines.append(f"共 {count} 条证据，完整列表见详情页的文献栏目。" if zh else f"See References for all {count} evidence entries.")
+            lines.extend(f"• {citation}" for citation in detail.get("citations", []))
+    return "\n".join(lines)
+
+
 def database_answer(question: str, facts: dict, language: str) -> str:
     detail = facts["currentEnzyme"]
     hits = facts["enzymeHits"]
     compounds = facts["compoundHits"]
-    topic = (
-        "score" if re.search(r"分数|评分|score|solubility", question, re.I)
-        else "gene" if re.search(r"基因|gene", question, re.I)
-        else "sequence" if re.search(r"序列|sequence|长度|length", question, re.I)
-        else "evidence" if re.search(r"文献|证据|reference|evidence|paper", question, re.I)
-        else "organism" if re.search(r"物种|来源物种|organism|species", question, re.I)
-        else "reaction"
-    )
+    if detail and not facts["pathway"]:
+        return record_answer(question, detail, language)
     if language == "en":
         if facts["pathway"]:
             return f"Found {facts['pathway']['total']} pathways from {facts['pathway']['start']} to {facts['pathway']['end']}. Open the graph to inspect the routes."
-        if detail:
-            if topic == "score":
-                return f"{detail['name']}: DeepSolNet reference score {detail['deepSolnetScore']:.3f}." if detail["deepSolnetScore"] is not None else "No DeepSolNet score is recorded for this enzyme."
-            if topic == "gene":
-                return f"Recorded gene: {detail['gene']}." if detail["gene"] else "No gene name is recorded for this enzyme."
-            if topic == "sequence":
-                return f"Recorded protein length: {detail['length']} amino acids." if detail["length"] else "No protein length is recorded for this enzyme."
-            if topic == "evidence":
-                return f"This record has {detail['evidenceCount']} evidence entries. Open the References section for citations."
-            if topic == "organism":
-                return f"Recorded organism: {detail['organism']}." if detail["organism"] else "No organism is recorded for this enzyme."
-            if detail["reactions"]:
-                return f"{detail['name']} has {len(detail['reactions'])} shown reactions: " + "; ".join(item["equation"] for item in detail["reactions"][:3]) + "."
-            return "No reaction is recorded for this enzyme."
         if hits:
             return f"Found {facts['enzymeTotal']} matching enzymes. Open a record below or view all results."
         if compounds:
@@ -108,20 +161,6 @@ def database_answer(question: str, facts: dict, language: str) -> str:
         return "No matching record found. Try an enzyme name, UniProt ID, EC number, or compound name. For pathways, ask “from CHEBI:… to CHEBI:…”."
     if facts["pathway"]:
         return f"从 {facts['pathway']['start']} 到 {facts['pathway']['end']} 检索到 {facts['pathway']['total']} 条通路，可打开图谱查看。"
-    if detail:
-        if topic == "score":
-            return f"{detail['name']} 的 DeepSolNet 模型参考分为 {detail['deepSolnetScore']:.3f}。" if detail["deepSolnetScore"] is not None else "这条酶记录没有 DeepSolNet 分数。"
-        if topic == "gene":
-            return f"记录的基因名：{detail['gene']}。" if detail["gene"] else "这条酶记录没有基因名。"
-        if topic == "sequence":
-            return f"记录的蛋白质长度：{detail['length']} 个氨基酸。" if detail["length"] else "这条酶记录没有蛋白质长度。"
-        if topic == "evidence":
-            return f"这条酶记录有 {detail['evidenceCount']} 条文献证据；可打开详情页的 References 分区查看。"
-        if topic == "organism":
-            return f"记录的物种：{detail['organism']}。" if detail["organism"] else "这条酶记录没有物种信息。"
-        if detail["reactions"]:
-            return f"{detail['name']} 的反应包括：" + "；".join(item["equation"] for item in detail["reactions"][:3]) + "。"
-        return "这条酶记录没有反应信息。"
     if hits:
         return f"检索到 {facts['enzymeTotal']} 条匹配酶记录，下面列出前 {len(hits)} 条。"
     if compounds:
@@ -189,6 +228,8 @@ async def ask_assistant(request: AskRequest, db: AsyncSession = Depends(get_db))
             return ApiResponse(data={"answer": message, "mode": "database", "references": [], "searchQuery": "", "enzymeTotal": 0, "pathway": None})
     term = search_term(question)
     use_current = bool(request.enzyme_id and re.search(r"这个酶|当前酶|它|this enzyme|current enzyme|催化|序列|文献|score|分数|物种|基因|反应|酶的|its\b", question, re.I))
+    if not settings.assistant_api_key and request.enzyme_id:
+        use_current = not endpoints and asks_about_record(question, request.enzyme_id)
     detail = await load_enzyme_detail(db, request.enzyme_id) if use_current else None
     if use_current:
         term = ""
@@ -210,6 +251,16 @@ async def ask_assistant(request: AskRequest, db: AsyncSession = Depends(get_db))
     references.extend({"kind": "enzyme", "id": hit.enzyme_id, "label": hit.primary_name} for hit in enzyme_hits if not detail or hit.enzyme_id != detail.enzyme_id)
     references.extend({"kind": "compound", "id": hit.compound_id, "label": hit.name} for hit in compound_hits)
     generated = await model_answer(question, facts, request.language)
+    if not generated and detail:
+        # Add local display data only after model processing. Evidence rows
+        # without a usable identifier still count, but cannot be cited by ID.
+        citations = []
+        for item in detail.evidence:
+            identifier = f"PMID {item.pubmed_id}" if item.pubmed_id else f"DOI {item.doi}" if item.doi else item.url
+            if identifier:
+                citations.append(f"{identifier}  {item.title or ''}".strip())
+        facts["currentEnzyme"]["citations"] = list(dict.fromkeys(citations))[:3]
+        facts["currentEnzyme"]["reactionCount"] = len(detail.reactions)
     return ApiResponse(data={
         "answer": generated or database_answer(question, facts, request.language),
         "mode": "ai" if generated else "database",

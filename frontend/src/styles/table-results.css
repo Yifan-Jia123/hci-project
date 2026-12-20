@@ -864,12 +864,11 @@
   outline-offset: 1px;
 }
 
-/* Leave room for the assistant at the right edge. */
 @media (max-width: 980px) {
   .search-pagination {
     display: flex;
     justify-content: space-between;
-    padding-right: 180px;
+    flex-wrap: wrap;
   }
   .search-page-info { gap: 10px; }
   .search-page-numbers { gap: 2px; }
@@ -879,7 +878,7 @@
   .search-pagination {
     flex-wrap: wrap;
     justify-content: center;
-    padding: 6px 68px 6px 8px;
+    padding: 6px 8px;
     gap: 4px 12px;
     font-size: 13px;
   }
@@ -1764,7 +1763,7 @@
 }
 
 
-/* Side panels have no floating assistant to clear and can be narrow on desktop. */
+/* Side panels can be narrow even on desktop. */
 :is(.merged-enzyme-drawer, .downloads-main) > .search-pagination {
   display: flex;
   flex: 0 0 auto;

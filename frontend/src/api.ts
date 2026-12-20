@@ -172,13 +172,19 @@ function sharedRead<T>(path: string): Promise<T> {
   return result
 }
 
+export class ApiError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message)
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}`, init)
-  if (!response.ok) throw new Error(`API ${path} returned ${response.status}`)
+  if (!response.ok) throw new ApiError(`API ${path} returned ${response.status}`, response.status === 404 ? 'NOT_FOUND' : undefined)
 
   const payload = (await response.json()) as ApiResponse<T>
   if (!payload.success) {
-    throw new Error(payload.error?.message || `API ${path} failed`)
+    throw new ApiError(payload.error?.message || `API ${path} failed`, payload.error?.code)
   }
 
   return payload.data

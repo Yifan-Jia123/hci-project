@@ -9,6 +9,7 @@ import type { Entity } from '../types'
 import { useLang, useT } from '../lib/i18n'
 import { organismLabel, organismMatches } from '../lib/chineseNames'
 import { BatchSelectionBar } from '../components/BatchSelectionBar'
+import { AssistantTrigger } from '../components/DatabaseAssistant'
 import { ResultViewSwitch, type ResultView } from '../components/ResultViewSwitch'
 import { SearchResultsTable } from '../components/SearchResultsTable'
 import { displayRowKey, formatEValue, isEcPlaceholder, presentEcNumbers, type DisplayRow } from '../lib/searchRows'
@@ -197,6 +198,8 @@ function cardFallbackRow(hit: BlastHit): TableEnzymeRow {
 }
 
 export function SearchResultsPage({
+  hidden,
+  onOpenAssistant,
   query,
   setQuery,
   onOpenMap,
@@ -212,6 +215,8 @@ export function SearchResultsPage({
   searchSet,
   onSearchSetChange,
 }: {
+  hidden: boolean
+  onOpenAssistant: () => void
   query: string
   setQuery: (value: string) => void
   onOpenMap: (query: string) => void
@@ -893,7 +898,7 @@ export function SearchResultsPage({
   const pageStyle = { ['--graph-band-bottom' as string]: `${searchBandHeight}px` } as CSSProperties
 
   return (
-    <div className="home-map-page search-table-page" style={pageStyle}>
+    <div className={`home-map-page search-table-page${hidden ? ' map-hidden' : ''}`} style={pageStyle}>
       <section className="search-table-stage">
         <header className="graph-top-nav page-toolbar home-search-header">
           <div ref={searchBandRef} className="home-search-band">
@@ -923,6 +928,7 @@ export function SearchResultsPage({
                     <button type="button" onClick={goToMap} title={t("Show these results on the map")}>{t("Map")}</button>
                     <button type="button" className="is-active" aria-current="page">{t("List")}</button>
                   </div>
+                  {!hidden && <AssistantTrigger onOpen={onOpenAssistant} />}
                 </div>
               </div>
               <div className="home-search-body">

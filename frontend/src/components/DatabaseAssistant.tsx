@@ -11,10 +11,24 @@ type Message = {
   error?: string
 }
 
+export function AssistantTrigger({ onOpen }: { onOpen: () => void }) {
+  const { lang } = useLang()
+  const label = lang === 'zh' ? '打开数据库助手' : 'Open database assistant'
+  return (
+    <button className="database-assistant-trigger" type="button" onClick={onOpen} aria-label={label} title={label} aria-haspopup="dialog">
+      <Bot size={23} />
+      <span>{lang === 'zh' ? '问数据库' : 'Ask Atlas'}</span>
+    </button>
+  )
+}
+
 export function DatabaseAssistant({
   enzymeId,
   searchSet,
   hidden = false,
+  floating,
+  open,
+  setOpen,
   onOpenEnzyme,
   onOpenCompound,
   onSearch,
@@ -24,13 +38,15 @@ export function DatabaseAssistant({
   searchSet: string[]
   /** Hide the launcher (and any open panel) on pages where the assistant is not offered. */
   hidden?: boolean
+  floating: boolean
+  open: boolean
+  setOpen: (open: boolean) => void
   onOpenEnzyme: (id: string) => void
   onOpenCompound: (id: string) => void
   onSearch: (query: string) => void
   onOpenPathway: (start: string, end: string) => void
 }) {
   const { lang } = useLang()
-  const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
@@ -47,7 +63,7 @@ export function DatabaseAssistant({
 
   useEffect(() => {
     if (hidden) setOpen(false)
-  }, [hidden])
+  }, [hidden, setOpen])
 
   const ask = async (text: string) => {
     const question = text.trim()
@@ -70,7 +86,7 @@ export function DatabaseAssistant({
     ? (lang === 'zh' ? ['这个酶催化什么反应？', '这个酶的物种和分数是什么？'] : ['What reactions does this enzyme catalyze?', 'What is its organism and score?'])
     : (lang === 'zh' ? ['查找 limonene synthase', '查找 CHEBI:15384', '从 CHEBI:58057 到 CHEBI:15384 有通路吗？'] : ['Find limonene synthase', 'Find CHEBI:15384', 'From CHEBI:58057 to CHEBI:15384'])
 
-  if (hidden) return null
+  if (hidden || (!open && !floating)) return null
 
   return createPortal(
     <div className="database-assistant">
@@ -154,12 +170,7 @@ export function DatabaseAssistant({
           </form>
         </section>
       )}
-      {!open && (
-        <button className="database-assistant-trigger" type="button" onClick={() => setOpen(true)} aria-label={lang === 'zh' ? '打开数据库助手' : 'Open database assistant'}>
-          <Bot size={23} />
-          <span>{lang === 'zh' ? '问数据库' : 'Ask Atlas'}</span>
-        </button>
-      )}
+      {!open && <AssistantTrigger onOpen={() => setOpen(true)} />}
     </div>,
     document.body,
   )

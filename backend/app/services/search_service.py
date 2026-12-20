@@ -602,6 +602,14 @@ async def _search_single(
         return ScoredEnzymes([], 0)
 
     scope = scope or ScopeFilters()
+    # Some index builds omit the internal enzyme ID entirely. The primary key
+    # supports both exact and prefix lookup with the same scope and pagination.
+    field = input_type if input_type in SEARCH_INDEX_FIELD_MAP else cond.field
+    if field == "enzyme_id" or (not field and detect_input_type(value) == "enzyme_id"):
+        return await _search_single_legacy(
+            cond, "enzyme_id", limit, offset, db, value, scope, with_total
+        )
+
     scope_sql, scope_params = _scope_filter_sql(scope)
 
     if await _search_index_ready(db):

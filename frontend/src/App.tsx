@@ -25,7 +25,7 @@ import type { FilterState, SearchKind, View } from './lib/entities'
 import type { Entity } from './types'
 import { isBlastSession, isEntity, isRecord, isString, isStringArray, useCachedState } from './lib/browserCache'
 import { useAppRoute } from './lib/routes'
-import type { MapSearchRoute } from './lib/routes'
+import type { AppRoute, MapSearchRoute } from './lib/routes'
 
 const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage }) => ({ default: HomePage })))
 const EnzymeDetailView = lazy(() => import('./graphExperience').then(({ EnzymeDetailView }) => ({ default: EnzymeDetailView })))
@@ -50,6 +50,13 @@ function App() {
   useEffect(() => {
     if (view === 'home') setVisitedMap(true)
   }, [view])
+  // Keep the result DOM (including both scroll axes and cross-page selections)
+  // only while inspecting a record. A direct detail visit needs no library.
+  const [lastLibrary, setLastLibrary] = useState<AppRoute | null>(null)
+  const library = view === 'search' ? route : view === 'enzyme' ? lastLibrary : null
+  useEffect(() => {
+    if (route.view !== 'enzyme') setLastLibrary(route.view === 'search' ? route : null)
+  }, [route])
   const [cachedQuery, setQuery] = useCachedState('query', '', isString)
   const query = view === 'search' ? route.query ?? '' : cachedQuery
   const [searchKind, setSearchKind] = useCachedState<SearchKind>('searchKind', 'all', (value): value is SearchKind => isString(value) && ['all', 'compound', 'enzyme', 'reaction', 'pathway'].includes(value))
@@ -78,6 +85,7 @@ function App() {
    * 全局导航栏只有一个「结构检索」入口，所以只能有一个抽屉。
    */
   const [structureOpen, setStructureOpen] = useState(false)
+  const [assistantOpen, setAssistantOpen] = useState(false)
   /** Last completed BLAST run, shown through the keyword-search table/map result views. */
   const [blastSession, setBlastSession] = useCachedState<BlastSession | null>('blastSession', null, isBlastSession)
   /** One-shot hand-off telling the home map to scope itself to the active BLAST session. */
@@ -103,7 +111,10 @@ function App() {
       const target = event.target
       if (!(target instanceof Node)) return
       document.querySelectorAll<HTMLDetailsElement>(menuSelector).forEach(menu => {
-        if (!menu.contains(target)) menu.open = false
+        // Named details switch on click. Closing a sibling on pointerdown or
+        // focusin moves the next summary out from under the pointer.
+        const group = menu.closest('#table-filters') ?? menu
+        if (!group.contains(target)) menu.open = false
       })
     }
     const dismissOnEscape = (event: KeyboardEvent) => {
@@ -501,7 +512,8 @@ function App() {
           </div>
         </header>}
 
-        <Suspense fallback={<p role="status">{t(view === 'enzyme' ? 'Loading enzyme detail...' : 'Loading graph…')}</p>}>
+        {/* Loading detail must not suspend the resident graph and restart its fetch. */}
+        <Suspense fallback={<p role="status">{t('Loading graph…')}</p>}>
           {(view === 'home' || visitedMap) && (
             <HomePage
               hidden={view !== 'home'}
@@ -532,20 +544,27 @@ function App() {
             />
           )}
 
-          {view === 'enzyme' && (
+        </Suspense>
+
+        {view === 'enzyme' && (
+          <Suspense fallback={<p role="status">{t('Loading enzyme detail...')}</p>}>
             <EnzymeDetailView
+              key={selectedId}
               enzymeId={selectedId}
               showReferences={route.references}
               onBack={goHomeFromBack}
+              onOpenLibrary={() => openLibrarySearch('')}
               onToggleQueue={toggleQueue}
               isQueued={(id) => queuedIds.has(id)}
             />
-          )}
-        </Suspense>
+          </Suspense>
+        )}
 
-        {view === 'search' && (
+        {library && (
           <SearchResultsPage
-            query={query}
+            hidden={view !== 'search'}
+            onOpenAssistant={() => setAssistantOpen(true)}
+            query={library.query ?? ''}
             setQuery={openLibrarySearch}
             onOpenMap={(nextQuery) => openMapSearch(nextQuery)}
             onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
@@ -553,7 +572,7 @@ function App() {
             onToggleQueue={toggleQueue}
             onQueueMany={queueEntities}
             isQueued={(id) => queuedIds.has(id)}
-            blastSession={route.blast ? blastSession : null}
+            blastSession={library.blast ? blastSession : null}
             onExitBlast={() => {
               exitBlastSession()
               navigate({ view: 'search', query }, true)
@@ -605,7 +624,10 @@ function App() {
       />
       <DatabaseAssistant
         enzymeId={view === 'enzyme' ? selectedId ?? undefined : undefined}
-        hidden={view === 'downloads'}
+        hidden={view === 'downloads' || blastOpen || structureOpen}
+        floating={view !== 'search'}
+        open={assistantOpen}
+        setOpen={setAssistantOpen}
         searchSet={searchSet}
         onOpenEnzyme={(id) => goTo('enzyme', id)}
         onOpenCompound={(id) => openMapSearch(id)}
