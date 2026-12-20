@@ -8,7 +8,9 @@ export function BatchSelectionBar({
   onTogglePage,
   onClear,
   onAdd,
+  onCompare,
   feedback,
+  onUndo,
 }: {
   count: number
   allPageSelected: boolean
@@ -16,7 +18,9 @@ export function BatchSelectionBar({
   onTogglePage: () => void
   onClear: () => void
   onAdd: () => void
+  onCompare: () => void
   feedback: string | null
+  onUndo?: () => void
 }) {
   const t = useT()
   return (
@@ -28,6 +32,7 @@ export function BatchSelectionBar({
         {feedback && <span className="search-table-batch-feedback" role="status">{feedback}</span>}
       </div>
       <div className="search-table-batch-actions">
+        {onUndo && <button type="button" className="search-table-batch-undo" onClick={onUndo}>{t('Undo')}</button>}
         <button
           type="button"
           className="search-table-batch-page"
@@ -40,6 +45,7 @@ export function BatchSelectionBar({
         <button type="button" className="search-table-batch-clear" onClick={onClear}>
           {t('Clear selection')}
         </button>
+        <button type="button" disabled={count < 2} onClick={onCompare}>{t('Compare records')}</button>
         <button type="button" className="search-table-batch-add" onClick={onAdd}>
           <ListPlus size={15} aria-hidden="true" />
           {t('Add selected to download list')}

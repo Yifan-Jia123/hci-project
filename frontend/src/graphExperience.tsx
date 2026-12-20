@@ -1,5 +1,6 @@
 import { ResultPagination, useLocalPagination } from './components/ResultPagination'
 import { GraphExportDialog } from './components/GraphExportDialog'
+import { useWorkspace } from './lib/workspace'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
@@ -824,9 +825,10 @@ export function CompoundGraphHome({
   const [selectedLibraryItem, setSelectedLibraryItem] = useState<Entity | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const closeExport = useCallback(() => setExportOpen(false), [])
-  const [nodeSize, setNodeSize] = useState(1.8)
-  const [edgeThickness, setEdgeThickness] = useState(1)
-  const [labelFontScale, setLabelFontScale] = useState(1)
+  const { settings: { nodeSize, edgeThickness, labelFontScale }, update } = useWorkspace()
+  const setNodeSize = (value: number) => update({ nodeSize: value })
+  const setEdgeThickness = (value: number) => update({ edgeThickness: value })
+  const setLabelFontScale = (value: number) => update({ labelFontScale: value })
   const [nodeLabelSize, setNodeLabelSize] = useState(1.7)
   useEffect(() => {
     const svg = svgRef.current
@@ -2034,7 +2036,8 @@ export function CompoundGraphHome({
     // 回来时选中的边/配对莫名其妙没了。
     if (hidden) return
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+      if (event.target instanceof Element && event.target.closest('dialog, input, textarea, [role="dialog"]')) return
       if (controlsOpen) {
         if (inlineControls) setControlsOpen(false)
         return
@@ -2992,6 +2995,36 @@ export function CompoundGraphHome({
     ['--graph-band-bottom' as string]: `${searchBandHeight}px`,
     ['--graph-band-gap' as string]: `${searchBandHeight + 18}px`,
   } as CSSProperties
+  const focusMapDot = (from?: string, direction?: Point) => {
+    const origin = from ? positions[from] : {
+      x: HOME_VIEWBOX_WIDTH / 2 - cameraRef.current.x / zoomScaleRef.current,
+      y: HOME_VIEWBOX_HEIGHT / 2 - cameraRef.current.y / zoomScaleRef.current,
+    }
+    if (!origin) return
+    let bestDistance = Infinity
+    let bestId = ''
+    for (const node of viewModel.nodes) {
+      const id = node.compoundId
+      const point = positions[id]
+      if (!point || id === from || !nodeElementsRef.current.has(id)) continue
+      if (traceChain && !traceNextIds?.has(id)) continue
+      const dx = point.x - origin.x
+      const dy = point.y - origin.y
+      if (direction && dx * direction.x + dy * direction.y <= 0) continue
+      const lateral = direction ? Math.abs(dx * direction.y - dy * direction.x) : 0
+      const distance = Math.hypot(dx, dy) + 2 * lateral
+      if (distance < bestDistance) {
+        bestId = id
+        bestDistance = distance
+      }
+    }
+    const dot = nodeElementsRef.current.get(bestId)?.querySelector<SVGCircleElement>('.home-map-node-dot')
+    if (!dot) return
+    dot.focus({ preventScroll: true })
+    const rect = dot.getBoundingClientRect()
+    const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    if (top !== dot) focusCameraOnNode(bestId, { x: HOME_VIEWBOX_WIDTH / 2, y: HOME_VIEWBOX_HEIGHT / 2 })
+  }
   const adjustZoom = (next: number) => {
     const clamped = Math.min(2.5, Math.max(0.6, next))
     zoomScaleRef.current = clamped
@@ -3611,6 +3644,12 @@ export function CompoundGraphHome({
             tabIndex={0}
             role="group"
             onKeyDown={(event) => {
+              if (event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return
+              if (['+', '=', '-'].includes(event.key)) {
+                event.preventDefault()
+                adjustZoom(zoomScaleRef.current + (event.key === '-' ? -0.1 : 0.1))
+                return
+              }
               if (event.target !== event.currentTarget) return
               const directions: Record<string, Point> = {
                 ArrowLeft: { x: 6, y: 0 }, ArrowRight: { x: -6, y: 0 },
@@ -3621,10 +3660,12 @@ export function CompoundGraphHome({
                 event.preventDefault()
                 cameraRef.current = { x: cameraRef.current.x + delta.x, y: cameraRef.current.y + delta.y }
                 setCamera(cameraRef.current)
-              } else if (['+', '=', '-'].includes(event.key)) {
-                adjustZoom(zoomScaleRef.current + (event.key === '-' ? -0.1 : 0.1))
+              } else if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                focusMapDot()
               }
             }}
+            aria-description={zh ? '方向键平移，加减键缩放。按回车进入选点，再用方向键切换光点。' : 'Pan with arrows and zoom with plus or minus. Press Enter to focus a dot, then use arrows to move between dots.'}
             aria-label={t("Draggable compound graph")}
             onPointerDown={handleMapPointerDown}
             onPointerMove={handleMapPointerMove}
@@ -3816,8 +3857,23 @@ export function CompoundGraphHome({
                       )}
                       <circle
                         className="home-map-node-dot"
-                        role="button" tabIndex={0} aria-label={node.name}
+                        role="button" tabIndex={-1} aria-label={node.name}
+                        aria-pressed={selected}
                         onKeyDown={(event) => {
+                          if (event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return
+                          const directions: Record<string, Point> = {
+                            ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+                            ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+                          }
+                          if (directions[event.key]) {
+                            event.preventDefault()
+                            focusMapDot(node.compoundId, directions[event.key])
+                          }
+                          if (event.key === 'Escape') {
+                            event.preventDefault()
+                            svgRef.current?.focus({ preventScroll: true })
+                            clearPairSelection()
+                          }
                           if (event.key === 'Enter' || event.key === ' ') {
                             event.preventDefault()
                             handleNodeSelect(node.compoundId)
@@ -4220,7 +4276,6 @@ export function CompoundGraphHome({
             onAdd={(entity) => {
               onToggleQueue(entity)
               closePicker()
-              setSearchFeedback(t('Added to the downloading table: {name}', { name: entity.name }))
             }}
           />
         )}
@@ -6225,7 +6280,6 @@ function SelectedEnzymeDownload({
   zh: boolean
   onQueueMany: (entries: Entity[]) => void
 }) {
-  const [addedKey, setAddedKey] = useState<string | null>(null)
   const entities = new Map<string, Entity>()
   for (const unit of units) {
     for (const member of unit.members ?? [unit]) {
@@ -6239,13 +6293,9 @@ function SelectedEnzymeDownload({
       }
     }
   }
-  const selectionKey = [...entities.keys()].join('|')
-  const added = entities.size > 0 && addedKey === selectionKey
-
   const addToQueue = () => {
     if (!entities.size) return
     onQueueMany([...entities.values()])
-    setAddedKey(selectionKey)
   }
 
   return (
@@ -6260,7 +6310,6 @@ function SelectedEnzymeDownload({
         <ListPlus size={16} />
         {zh ? '批量加入清单' : 'Queue selected'} ({entities.size})
       </button>
-      {added && <span role="status">{zh ? '已加入待下载清单' : 'Added to the download list'}</span>}
     </>
   )
 }

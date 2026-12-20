@@ -1,0 +1,53 @@
+.atlas-tour {
+  position: fixed;
+  z-index: 1000;
+  bottom: max(64px, 8vh);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(374px, 94vw);
+  max-height: 72dvh;
+  overflow: auto;
+  padding: 18px 20px 16px;
+  border: 1px solid #ebd48f66;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #172c47fa, #091628fa);
+  color: #f5f8ff;
+  box-shadow: 0 12px 45px #0007;
+}
+
+.app-shell:has(.atlas-tour) + div .operation-feedback {
+  bottom: 8px;
+}
+
+.atlas-tour-label, .atlas-tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f3d691;
+  font-size: 13px;
+}
+
+.atlas-tour-label span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.atlas-tour h2 { margin: 10px 0 6px; font-size: 19px; }
+.atlas-tour p { margin: 0 0 16px; font-size: 14px; line-height: 1.65; color: #cfdaea; }
+.atlas-tour-actions { justify-content: flex-end; }
+.atlas-tour-actions button {
+  padding: 8px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: #e5edfa;
+}
+.atlas-tour-actions button:first-child { margin-right: auto; }
+.atlas-tour-actions button:hover { background: #ffffff1c; }
+.atlas-tour-actions button:last-child { background: #efd692; color: #10213a; font-weight: 700; }
+.atlas-tour-actions button:last-child:hover { background: #ffe6a0; }
+
+.app-shell:has(.atlas-tour[data-target="overview"]) .atlas-overview,
+.app-shell:has(.atlas-tour[data-target="search"]) .home-search-band,
+.app-shell:has(.atlas-tour[data-target="filters"]) :is(.graph-filter-sidebar:not(.is-collapsed), .home-sidebar-reopen:not(.is-hidden)),
+.app-shell:has(.atlas-tour[data-target="downloads"]) .global-nav-downloads {
+  outline: 2px solid #ffda80;
+  outline-offset: 3px;
+  box-shadow: 0 0 22px #ffd16a55;
+}

@@ -15,6 +15,8 @@ import { entities, filterOptions, graphEdges, graphNodes } from './data'
 import type { BlastPayload, BlastSession } from './api'
 import { BlastDrawer } from './components/BlastDrawer'
 import { GlobalNav } from './components/GlobalNav'
+import { AtlasTour } from './components/AtlasTour'
+import { useFeedback, type FeedbackNotice } from './components/OperationFeedback'
 import { StructureSearchDrawer } from './components/StructureSearchDrawer'
 import { DatabaseAssistant } from './components/DatabaseAssistant'
 import { useT } from './lib/i18n'
@@ -33,6 +35,7 @@ const EnzymeDetailView = lazy(() => import('./graphExperience').then(({ EnzymeDe
 const fallbackEntities = new Map(entities.map(entry => [entry.id, entry]))
 const getEntity = (id: string) => fallbackEntities.get(id)
 type QueueEntry = string | Entity
+type QueueSnapshot = { ids: string[]; entities: Record<string, Entity> }
 
 const navigation = [
   { view: 'home', label: 'Overview', icon: Sparkles },
@@ -42,6 +45,30 @@ const navigation = [
 
 function App() {
   const t = useT()
+  const notify = useFeedback()
+  const [queueAction, setQueueAction] = useState<FeedbackNotice['action']>()
+  useEffect(() => {
+    const handleQueueHistoryShortcut = (event: KeyboardEvent) => {
+      if (!queueAction || event.defaultPrevented || event.isComposing || event.repeat || event.altKey) return
+      if (!event.ctrlKey && !event.metaKey) return
+      const key = event.key.toLowerCase()
+      const undo = key === 'z' && !event.shiftKey
+      const redo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey && !event.shiftKey)
+      if (queueAction.label === 'Undo' ? !undo : !redo) return
+      const target = event.target
+      if (
+        (target instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(target.type))
+        || target instanceof HTMLTextAreaElement
+        || target instanceof HTMLSelectElement
+        || (target instanceof HTMLElement && target.isContentEditable)
+        || (target instanceof Element && target.closest('[role="textbox"], .ketcher-root'))
+      ) return
+      event.preventDefault()
+      queueAction.onClick()
+    }
+    document.addEventListener('keydown', handleQueueHistoryShortcut)
+    return () => document.removeEventListener('keydown', handleQueueHistoryShortcut)
+  }, [queueAction])
   const { route, navigate, goBack } = useAppRoute()
   const view = route.view
   // Skip the graph on direct table/detail visits. After first use keep it mounted
@@ -85,7 +112,12 @@ function App() {
    * 全局导航栏只有一个「结构检索」入口，所以只能有一个抽屉。
    */
   const [structureOpen, setStructureOpen] = useState(false)
+  const [structureVisited, setStructureVisited] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [tourRequest, setTourRequest] = useState(0)
+  useEffect(() => {
+    if (view !== 'home' || blastOpen || structureOpen || assistantOpen) setTourRequest(0)
+  }, [view, blastOpen, structureOpen, assistantOpen])
   /** Last completed BLAST run, shown through the keyword-search table/map result views. */
   const [blastSession, setBlastSession] = useCachedState<BlastSession | null>('blastSession', null, isBlastSession)
   /** One-shot hand-off telling the home map to scope itself to the active BLAST session. */
@@ -144,6 +176,35 @@ function App() {
   )
   const queuedIds = useMemo(() => new Set(downloadedIds), [downloadedIds])
 
+  // Keep just the last change. Both snapshots share unchanged entity objects.
+  const changeQueue = (after: QueueSnapshot, notice: FeedbackNotice, inverseNotice: FeedbackNotice, inline = false) => {
+    const before = { ids: downloadedIds, entities: queuedEntitiesById }
+    const apply = (snapshot: QueueSnapshot) => {
+      setDownloadedIds(snapshot.ids)
+      setQueuedEntitiesById(snapshot.entities)
+    }
+    const undo = {
+      label: 'Undo',
+      onClick: () => {
+        apply(before)
+        setQueueAction(redo)
+        notify({ ...inverseNotice, action: redo })
+      },
+    }
+    const redo = {
+      label: 'Redo',
+      onClick: () => {
+        apply(after)
+        setQueueAction(undo)
+        notify({ ...notice, action: undo })
+      },
+    }
+    apply(after)
+    setQueueAction(undo)
+    notify(inline ? null : { ...notice, action: undo })
+    return undo
+  }
+
   const visibleNodeIds = useMemo(
     () =>
       new Set(
@@ -159,58 +220,44 @@ function App() {
   const visibleNodeCount = visibleNodeIds.size
   const visibleEdgeCount = graphEdges.filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)).length
 
-  const rememberQueuedEntity = (entry: QueueEntry) => {
-    const entity = typeof entry === 'string' ? getEntity(entry) : entry
-    if (!entity) return
-    setQueuedEntitiesById((current) => ({ ...current, [entity.id]: entity }))
-  }
-
-  const forgetQueuedEntity = (id: string) => {
-    setQueuedEntitiesById((current) => {
-      if (!current[id]) return current
-      const { [id]: _removed, ...rest } = current
-      return rest
-    })
-  }
-
-  const removeFromQueue = (id: string) => {
-    setDownloadedIds((current) => current.filter((item) => item !== id))
-    forgetQueuedEntity(id)
+  const removeFromQueue = (target: string | string[], category?: 'enzyme' | 'pathway') => {
+    const ids = new Set((typeof target === 'string' ? [target] : target).filter(id => queuedIds.has(id)))
+    if (!ids.size) return
+    const entities = { ...queuedEntitiesById }
+    ids.forEach(id => { delete entities[id] })
+    const next = { ids: downloadedIds.filter(id => !ids.has(id)), entities }
+    if (category) {
+      const cleared = { message: category === 'enzyme' ? 'Cleared enzyme list ({count})' : 'Cleared pathway list ({count})', params: { count: ids.size } }
+      changeQueue(next, cleared, { message: 'Added {count} to the download list', params: { count: ids.size } })
+    } else if (typeof target === 'string') {
+      const name = queuedEntitiesById[target]?.name || getEntity(target)?.name || target
+      changeQueue(next, { message: 'Removed from download list: {name}', params: { name } }, { message: 'Added to download list: {name}', params: { name } })
+    } else {
+      changeQueue(next, { message: 'Removed {count} from the download list', params: { count: ids.size } }, { message: 'Added {count} to the download list', params: { count: ids.size } })
+    }
   }
 
   const toggleQueue = (entry: QueueEntry) => {
     const id = typeof entry === 'string' ? entry : entry.id
-    const alreadyQueued = downloadedIds.includes(id)
+    if (queuedIds.has(id)) return removeFromQueue(id)
 
     // Guard at the queue itself: a compound or bare reaction has no exportable
     // payload, so nothing may put one in front of the download pages. Removal is
     // never gated — an id the dataset cannot resolve any more must still leave.
-    if (!alreadyQueued) {
-      const kind = typeof entry === 'string' ? getEntity(entry)?.kind : entry.kind
-      if (!kind || !isExportableKind(kind)) return
+    const entity = typeof entry === 'string' ? getEntity(entry) : entry
+    if (!entity || !isExportableKind(entity.kind)) {
+      notify({ message: 'This record cannot be downloaded', info: true })
+      return
     }
-
-    if (alreadyQueued) {
-      forgetQueuedEntity(id)
-    } else {
-      rememberQueuedEntity(entry)
-    }
-    setDownloadedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
+    changeQueue(
+      { ids: [...downloadedIds, id], entities: { ...queuedEntitiesById, [id]: entity } },
+      { message: 'Added to download list: {name}', params: { name: entity.name || id } },
+      { message: 'Removed from download list: {name}', params: { name: entity.name || id } },
+    )
   }
 
-  /**
-   * 批量入队 —— 合并抽屉的「Queue all N entries」用。
-   *
-   * 不能循环调 `toggleQueue`：那里每次都要 `downloadedIds.includes(id)`（O(n)）
-   * 并展开整个 `queuedEntitiesById`（O(n)），3,595 条串行就是 O(n²) ≈ 1,300 万次
-   * 操作 —— 本身就成了新的卡顿源。这里一次 `setDownloadedIds` + 一次
-   * `setQueuedEntitiesById`。
-   *
-   * `isExportableKind` 那道闸门照旧（与 `toggleQueue` 同一判据）：
-   * 队列不许出现没有导出载荷的条目。
-   * 已经在队列里的条目保持原样（不重复、也不被移除）—— 「Queue all」是补充动作。
-   */
-  const queueEntities = (entries: Entity[]) => {
+  // A batch is a single undo step, even when some entries were already queued.
+  const queueEntities = (entries: Entity[], inlineFeedback = false) => {
     if (entries.length === 0) return
     const incoming = new Map<string, Entity>()
     entries.forEach((entry) => {
@@ -219,27 +266,29 @@ function App() {
     })
     if (incoming.size === 0) return
 
-    setDownloadedIds(current => [...new Set([...current, ...incoming.keys()])])
-    setQueuedEntitiesById((current) => {
-      const next = { ...current }
-      incoming.forEach((entry, id) => {
-        if (!next[id]) next[id] = entry
-      })
-      return next
+    const existing = [...incoming.keys()].filter(id => queuedIds.has(id)).length
+    const count = incoming.size - existing
+    if (!count) {
+      if (!inlineFeedback) notify({ message: 'All {count} selected items are already in the download list', params: { count: existing }, info: true })
+      return
+    }
+    const entities = { ...queuedEntitiesById }
+    incoming.forEach((entry, id) => {
+      if (!entities[id]) entities[id] = entry
     })
+    return changeQueue(
+      { ids: [...new Set([...downloadedIds, ...incoming.keys()])], entities },
+      {
+        message: existing ? 'Added {count} to the download list ({existing} already in the list)' : 'Added {count} to the download list',
+        params: { count, existing },
+      },
+      { message: 'Removed {count} from the download list', params: { count } },
+      inlineFeedback,
+    )
   }
 
   const clearCategory = (kind: 'enzyme' | 'pathway') => {
-    const ids = new Set(downloadedItems.filter((item) => item.kind === kind).map((item) => item.id))
-    if (ids.size === 0) return
-    setDownloadedIds((current) => current.filter((id) => !ids.has(id)))
-    setQueuedEntitiesById((current) => {
-      const next = { ...current }
-      ids.forEach((id) => {
-        delete next[id]
-      })
-      return next
-    })
+    removeFromQueue(downloadedItems.filter(item => item.kind === kind).map(item => item.id), kind)
   }
 
   const openRecord = (entity: Entity) => {
@@ -426,8 +475,16 @@ function App() {
         onSearchSetChange={handleSearchSetChange}
         queueCount={queueCount}
         onOpenBlast={openBlast}
-        onOpenStructure={() => setStructureOpen(true)}
+        onOpenStructure={() => {
+          setStructureVisited(true)
+          setStructureOpen(true)
+        }}
+        onOpenTour={view === 'home' ? () => setTourRequest(n => n + 1) : undefined}
       />
+      {view === 'home' && !blastOpen && !structureOpen && !assistantOpen && (
+        <AtlasTour key={tourRequest} replay={tourRequest > 0} onExit={() => setTourRequest(0)}
+          auto={!mapSearch && !autoBlastScope} />
+      )}
 
       {/* The enzyme detail and downloads pages bring their own chrome (a
           home-style top nav, plus a module rail on the detail page), so the
@@ -570,7 +627,8 @@ function App() {
             onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
             onOpenEnzyme={(enzymeId, references) => navigate({ view: 'enzyme', enzymeId, references })}
             onToggleQueue={toggleQueue}
-            onQueueMany={queueEntities}
+            onQueueMany={entries => queueEntities(entries, true)}
+            queueAction={queueAction}
             isQueued={(id) => queuedIds.has(id)}
             blastSession={library.blast ? blastSession : null}
             onExitBlast={() => {
@@ -589,6 +647,7 @@ function App() {
             downloadedItems={downloadedItems}
             removeFromQueue={removeFromQueue}
             clearCategory={clearCategory}
+            queueAction={queueAction}
             onOpenEntity={(entity) => goTo('enzyme', entity.id)}
             queueCount={queueCount}
             onResetHome={resetHome}
@@ -614,14 +673,14 @@ function App() {
       />
 
       {/* 结构检索抽屉：原来四个页面各开一份，现在全局一份。 */}
-      <StructureSearchDrawer
+      {structureVisited && <StructureSearchDrawer
         open={structureOpen}
         onClose={() => setStructureOpen(false)}
         onTransferChebi={(chebiId) => {
           setStructureOpen(false)
           openLibrarySearch(chebiId)
         }}
-      />
+      />}
       <DatabaseAssistant
         enzymeId={view === 'enzyme' ? selectedId ?? undefined : undefined}
         hidden={view === 'downloads' || blastOpen || structureOpen}

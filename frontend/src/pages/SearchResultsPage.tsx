@@ -1,3 +1,4 @@
+import type { FeedbackNotice } from '../components/OperationFeedback'
 import { ResultPagination } from '../components/ResultPagination'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { isString, isStringArray, useCachedState } from '../lib/browserCache'
@@ -9,8 +10,10 @@ import type { Entity } from '../types'
 import { useLang, useT } from '../lib/i18n'
 import { organismLabel, organismMatches } from '../lib/chineseNames'
 import { BatchSelectionBar } from '../components/BatchSelectionBar'
+import { RecordComparison } from '../components/RecordComparison'
 import { AssistantTrigger } from '../components/DatabaseAssistant'
 import { ResultViewSwitch, type ResultView } from '../components/ResultViewSwitch'
+import { useWorkspace } from '../lib/workspace'
 import { SearchResultsTable } from '../components/SearchResultsTable'
 import { displayRowKey, formatEValue, isEcPlaceholder, presentEcNumbers, type DisplayRow } from '../lib/searchRows'
 
@@ -207,6 +210,7 @@ export function SearchResultsPage({
   onOpenEnzyme,
   onToggleQueue,
   onQueueMany,
+  queueAction,
   isQueued,
   blastSession,
   onExitBlast,
@@ -223,7 +227,8 @@ export function SearchResultsPage({
   onOpenPathwaySearch: () => void
   onOpenEnzyme: (enzymeId: string, references?: boolean) => void
   onToggleQueue: (entry: string | Entity) => void
-  onQueueMany: (entries: Entity[]) => void
+  queueAction?: FeedbackNotice['action']
+  onQueueMany: (entries: Entity[]) => FeedbackNotice['action']
   isQueued: (id: string) => boolean
   /** When set, this page shows the BLAST run through the keyword result views
    *  instead of the text-query table: rows arrive in E-value order and each
@@ -263,17 +268,22 @@ export function SearchResultsPage({
   const [ecText, setEcText] = useCachedState('table.ec', '', isString)
   /** `ecText` after its own (longer) debounce — only this drives the fetch. */
   const [ecCommitted, setEcCommitted] = useState(ecText)
-  const [pageSize, setPageSize] = useCachedState('table.pageSize', 100, (value): value is number =>
-    typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 500)
+  const { settings: { pageSize, resultView }, update } = useWorkspace()
+  const setPageSize = (value: number) => update({ pageSize: value })
   const [page, setPage] = useState(1)
   const lastSearch = useRef<string | null>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const searchBandRef = useRef<HTMLDivElement | null>(null)
   const [searchBandHeight, setSearchBandHeight] = useState(84)
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null)
-  const [resultView, setResultView] = useState<ResultView>('cards')
+  const setResultView = (value: ResultView) => update({ resultView: value })
   const [batchSelection, setBatchSelection] = useState<Map<string, DisplayRow>>(() => new Map())
+  const [comparing, setComparing] = useState(false)
+  useEffect(() => {
+    if (hidden || batchSelection.size < 2) setComparing(false)
+  }, [hidden, batchSelection])
   const [batchFeedback, setBatchFeedback] = useState<string | null>(null)
+  const [batchUndo, setBatchUndo] = useState<FeedbackNotice['action']>()
   const batchFeedbackTimer = useRef<number | null>(null)
 
   const blastMode = Boolean(blastSession)
@@ -725,7 +735,7 @@ export function SearchResultsPage({
       added += 1
       entries.push(displayRowToEntity(row))
     })
-    if (entries.length > 0) onQueueMany(entries)
+    setBatchUndo(entries.length > 0 ? onQueueMany(entries) : undefined)
     if (added === 0) showBatchFeedback(t('All {count} selected items are already in the download list', { count: existing }))
     else if (existing > 0) showBatchFeedback(t('Added {count} to the download list ({existing} already in the list)', { count: added, existing }))
     else showBatchFeedback(t('Added {count} to the download list', { count: added }))
@@ -883,6 +893,11 @@ export function SearchResultsPage({
             )}
           </span>
           <div className="search-table-card-actions">
+            <button type="button" className="record-compare-toggle"
+              aria-pressed={batchSelection.has(resultKey)}
+              onClick={() => toggleBatchRow(row)}>
+              {batchSelection.has(resultKey) ? t('Selected for comparison') : t('Add to comparison')}
+            </button>
             {row.evidenceCount != null && (row.evidenceCount > 0
               ? <button type="button" className="search-table-open-link" onClick={() => onOpenEnzyme(row.enzymeId, true)}>{t('References')} ({row.evidenceCount})</button>
               : <span>{t('References')} (0)</span>)}
@@ -1129,8 +1144,20 @@ export function SearchResultsPage({
                 )}
               </div>
             )}
+            {comparing && !hidden && batchSelection.size >= 2 && (
+              <RecordComparison rows={[...batchSelection.values()]} onClose={() => setComparing(false)} />
+            )}
+            {resultView === 'cards' && batchSelection.size > 0 && (
+              <div className="record-compare-bar search-table-batch-actions">
+                <span>{t('Selected {count}', { count: batchSelection.size })}</span>
+                <button type="button" onClick={clearBatchSelection}>{t('Clear selection')}</button>
+                <button type="button" className="search-table-batch-add" disabled={batchSelection.size < 2}
+                  onClick={() => setComparing(true)}>{t('Compare records')}</button>
+              </div>
+            )}
             {resultView === 'table' && batchSelection.size > 0 && (
               <BatchSelectionBar
+                onCompare={() => setComparing(true)}
                 count={batchSelection.size}
                 allPageSelected={allPageSelected}
                 pageEmpty={renderedRows.length === 0}
@@ -1138,6 +1165,10 @@ export function SearchResultsPage({
                 onClear={clearBatchSelection}
                 onAdd={handleBatchAdd}
                 feedback={batchFeedback}
+                onUndo={batchFeedback && queueAction && queueAction === batchUndo ? () => {
+                  setBatchFeedback(null)
+                  queueAction.onClick()
+                } : undefined}
               />
             )}
 

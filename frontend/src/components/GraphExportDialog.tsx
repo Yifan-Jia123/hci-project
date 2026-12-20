@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, Loader2, X } from 'lucide-react'
 import { useLang, useT } from '../lib/i18n'
+import { useFeedback } from './OperationFeedback'
 import {
   buildGraphExport,
   loadStageBackgroundDataUrl,
@@ -25,6 +26,7 @@ const SCALES: GraphExportScale[] = [1, 2, 4]
 
 export function GraphExportDialog({ open, onClose, svgRef, label }: GraphExportDialogProps) {
   const t = useT()
+  const notify = useFeedback()
   const { lang } = useLang()
   const zh = lang === 'zh'
 
@@ -152,6 +154,7 @@ export function GraphExportDialog({ open, onClose, svgRef, label }: GraphExportD
         { format, scope, background, scale, showNames, keepHighlight, addLegend },
       )
       setExporting(false)
+      notify({ message: '{format} graph download started', params: { format: format.toUpperCase() } })
       onClose()
     } catch (error) {
       setExportError(error instanceof Error ? error.message : t('Export failed'))

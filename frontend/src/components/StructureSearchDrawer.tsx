@@ -173,7 +173,7 @@ export function StructureSearchDrawer({
   }
 
   return createPortal(
-    <div className={`structure-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open}>
+    <div className={`structure-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open} inert={!open}>
       <div className="structure-drawer-backdrop" onClick={onClose} />
       <aside className="structure-drawer" role="dialog" aria-modal="true" aria-label={t('Structure search')}>
         <div className="structure-drawer-head">

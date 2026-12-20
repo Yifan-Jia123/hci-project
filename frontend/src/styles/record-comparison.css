@@ -1,0 +1,89 @@
+.search-table-card-actions .record-compare-toggle {
+  border: 1px solid #61779477;
+  border-radius: 6px;
+  padding: 4px 9px;
+  color: #183759;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.record-compare-toggle:hover, .record-compare-toggle[aria-pressed="true"] {
+  background: #f7e9bb;
+  border-color: #937335;
+}
+.record-compare-bar {
+  padding: 8px 16px;
+  color: #12294a;
+  background: #f7edd0;
+  font-size: 14px;
+}
+.record-compare-bar span { margin-right: auto; }
+.record-comparison {
+  padding: 0;
+  width: min(1080px, 95vw);
+  max-height: 92dvh;
+  border: 1px solid #7185a2;
+  border-radius: 16px;
+  background: #fff;
+  color: #132947;
+  box-shadow: 0 22px 60px #02091c55;
+}
+.record-comparison::backdrop { background: #041024a8; }
+.record-comparison header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #102441;
+  color: #fff;
+}
+.record-comparison h2 { margin: 0 auto 0 0; font-size: 17px; }
+.record-comparison label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #f6e1a6;
+  font-size: 14px;
+  cursor: pointer;
+}
+.record-comparison input { accent-color: #e7c578; }
+.record-comparison button {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #ffffff14;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px;
+}
+.record-comparison button:hover { background: #ffffff32; }
+.comparison-scroll { overflow: auto; max-height: 74dvh; }
+.comparison-scroll table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+.comparison-scroll :is(th, td) {
+  min-width: clamp(132px, 19vw, 220px);
+  max-width: 360px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+  border-right: 1px solid #dfe6ef;
+  border-bottom: 1px solid #dfe6ef;
+}
+.comparison-scroll th { position: sticky; background: #eef3fa; z-index: 1; }
+.comparison-scroll th:first-child { left: 0; min-width: 104px; width: clamp(104px, 16vw, 180px); }
+.comparison-scroll thead th { top: 0; background: #dbe6f5; }
+.comparison-scroll thead th:first-child { z-index: 2; }
+.comparison-scroll .is-different { background: #fffbef; }
+.comparison-scroll .is-different th { background: #f8edcd; }
+.comparison-scroll small { display: block; color: #695321; }
+.comparison-scroll p { text-align: center; }
+@media (max-width: 600px) {
+  .comparison-scroll :is(th, td) { padding: 9px; font-size: 13px; }
+  .record-comparison header { padding: 9px; gap: 6px; }
+  .record-comparison h2 { font-size: 15px; }
+  .search-table-card-actions { flex-wrap: wrap; }
+}

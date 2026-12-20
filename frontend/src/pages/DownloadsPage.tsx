@@ -1,3 +1,4 @@
+import type { FeedbackNotice } from '../components/OperationFeedback'
 import { ResultPagination, useLocalPagination } from '../components/ResultPagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -119,6 +120,7 @@ export function DownloadsPage({
   downloadedItems,
   removeFromQueue,
   clearCategory,
+  queueAction,
   onOpenEntity,
   queueCount,
   onResetHome,
@@ -128,7 +130,8 @@ export function DownloadsPage({
   onOpenPathwaySearch,
 }: {
   downloadedItems: Entity[]
-  removeFromQueue: (id: string) => void
+  removeFromQueue: (target: string | string[]) => void
+  queueAction?: FeedbackNotice['action']
   clearCategory: (kind: 'enzyme' | 'pathway') => void
   /** The entity itself, not its id: see the call site for why. */
   onOpenEntity: (entity: Entity) => void
@@ -461,7 +464,7 @@ export function DownloadsPage({
 
           <div className="downloads-submit-dock">
             {result && (
-              <p className={`downloads-export-status is-${result.kind}`}>
+              <p className={`downloads-export-status is-${result.kind}`} role={result.kind === 'error' ? 'alert' : 'status'}>
                 {result.kind === 'error' ? <AlertTriangle size={14} /> : <Check size={14} />}
                 <span>
                   {result.kind === 'error' ? t(result.text) : result.text}
@@ -513,6 +516,17 @@ export function DownloadsPage({
             >
               {t("Pathways")} <span>{pathwayItems.length}</span>
             </button>
+            <div className="downloads-list-actions">
+              {queueAction && (
+                <button
+                  type="button"
+                  className="downloads-history"
+                  title={t(queueAction.label === 'Undo' ? 'Undo last download list change' : 'Redo last download list change')}
+                  onClick={() => { setResult(null); queueAction.onClick() }}
+                >
+                  {t(queueAction.label)}
+                </button>
+              )}
             <button
               type="button"
               className="downloads-clear-tab"
@@ -522,6 +536,7 @@ export function DownloadsPage({
               <X size={14} />
               {t('Clear current category')}
             </button>
+            </div>
           </div>
 
           {unexportable > 0 && (
@@ -629,7 +644,7 @@ export function DownloadsPage({
                     <button
                       className="icon-button"
                       title={t("Remove every route in this group")}
-                      onClick={() => group.routes.forEach((route) => removeFromQueue(route.id))}
+                      onClick={() => removeFromQueue(group.routes.map(route => route.id))}
                     >
                       <X size={15} />
                     </button>

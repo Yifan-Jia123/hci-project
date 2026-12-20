@@ -17,6 +17,9 @@ import { ChevronDown, Languages, ListChecks, Menu, Network, Search } from 'lucid
 import type { View } from '../lib/entities'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { SearchSetControl } from './SearchSetControl'
+import { WorkspaceDialog } from './WorkspaceDialog'
+import { useEffect, useRef } from 'react'
+import '../styles/keyboard.css'
 
 export type NavView = View
 
@@ -34,6 +37,7 @@ export function GlobalNav({
   queueCount,
   onOpenBlast,
   onOpenStructure,
+  onOpenTour,
 }: {
   view: NavView
   onNavigate: (next: NavView) => void
@@ -42,9 +46,44 @@ export function GlobalNav({
   queueCount: number
   onOpenBlast: () => void
   onOpenStructure: () => void
+  onOpenTour?: () => void
 }) {
   const t = useT()
   const { lang, setLang } = useLang()
+  const help = useRef<HTMLDialogElement>(null)
+  const workspace = useRef<HTMLDialogElement>(null)
+  const zh = lang === 'zh'
+  const shortcuts = [
+    ['/', zh ? '聚焦首页或检索库的搜索框' : 'Focus map or library search'],
+    ['?', zh ? '查看快捷键' : 'Show shortcuts'],
+    ['Tab', zh ? '切换控件，按住 Shift 反向切换' : 'Next control, Shift for previous'],
+    ['↑ ↓ ← →', zh ? '星图平移，聚焦光点后切换光点' : 'Pan the map or move between focused dots'],
+    ['+ / −', zh ? '缩放星图' : 'Zoom the map'],
+    ['Enter', zh ? '进入星图选点，再按一次查看化合物' : 'Focus a dot, then open its details'],
+    ['Esc', zh ? '退出选点或关闭当前窗口' : 'Leave dot navigation or close a dialog'],
+    ['Ctrl / ⌘ + Z', zh ? '撤销清单操作' : 'Undo a list change'],
+    ['Ctrl / ⌘ + Shift + Z', zh ? '重做清单操作' : 'Redo a list change'],
+  ]
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key !== '/' && event.key !== '?') return
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return
+      if (document.querySelector('dialog[open], :popover-open, [aria-modal="true"]:not([aria-hidden="true"] *)')) return
+      if (event.key === '?') {
+        event.preventDefault()
+        help.current?.showModal()
+      } else if (view === 'home' || view === 'search') {
+        const page = document.querySelector(view === 'home' ? '.home-map-page:not(.map-hidden):has(.atlas-live-stage)' : '.search-table-page:not(.map-hidden)')
+        if (!page) return
+        event.preventDefault()
+        page.querySelector<HTMLButtonElement>('.home-search-band.is-collapsed button')?.click()
+        requestAnimationFrame(() => page.querySelector<HTMLInputElement>('.home-search-input, .pw-slot-input')?.focus())
+      }
+    }
+    document.addEventListener('keydown', handleShortcut)
+    return () => document.removeEventListener('keydown', handleShortcut)
+  }, [view])
 
   return (
     <header className="global-nav" role="banner">
@@ -82,13 +121,38 @@ export function GlobalNav({
         <details className="global-nav-menu">
           <summary className="global-nav-tab" aria-label={t('Tools')} title={t('Tools')}><Menu size={16} aria-hidden="true" /><span>{t('Tools')}</span><ChevronDown className="global-nav-chevron" size={15} aria-hidden="true" /></summary>
           <div className="global-nav-menu-popover">
+            <button type="button" aria-haspopup="dialog" onClick={event => {
+              const menu = event.currentTarget.closest('details')
+              menu?.removeAttribute('open')
+              menu?.querySelector('summary')?.focus()
+              workspace.current?.showModal()
+            }}>{zh ? '个性化工作区' : 'Personal workspace'}</button>
+            <button type="button" aria-haspopup="dialog" onClick={event => {
+              const menu = event.currentTarget.closest('details')
+              menu?.removeAttribute('open')
+              menu?.querySelector('summary')?.focus()
+              help.current?.showModal()
+            }}>{zh ? '快捷键' : 'Keyboard shortcuts · ?'}</button>
             <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenBlast() }}>{t('BLAST homolog search')}</button>
             <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenStructure() }}>{t('Structure search')}</button>
+            {onOpenTour && <button type="button" onClick={event => {
+              event.currentTarget.closest('details')?.removeAttribute('open')
+              onOpenTour()
+            }}>{lang === 'zh' ? '新手引导' : 'Guided tour'}</button>}
             <div className="global-nav-menu-set"><SearchSetControl value={searchSet} onChange={onSearchSetChange} /></div>
           </div>
         </details>
       </nav>
 
+      <WorkspaceDialog dialog={workspace} />
+      <dialog className="keyboard-help" ref={help} aria-labelledby="keyboard-title"
+        onKeyDown={event => event.stopPropagation()}>
+        <h2 id="keyboard-title">{zh ? '键盘快捷键' : 'Keyboard shortcuts'}</h2>
+        <dl>{shortcuts.map(([key, label]) => (
+          <div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>
+        ))}</dl>
+        <button type="button" onClick={() => help.current?.close()}>{t('Close')}</button>
+      </dialog>
       <div className="global-nav-tools">
         <div className="global-nav-lang" role="group" aria-label="Language / 语言">
           <Languages size={13} aria-hidden="true" />

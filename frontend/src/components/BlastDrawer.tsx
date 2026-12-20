@@ -205,7 +205,7 @@ export function BlastDrawer({
   const hitCount = hits.length
 
   return createPortal(
-    <div className={`blast-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open}>
+    <div className={`blast-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open} inert={!open}>
       <div className="blast-drawer-backdrop" onClick={onClose} />
       <aside className="blast-drawer" role="dialog" aria-modal="true" aria-label={t("BLAST homolog search")}>
         <div className="blast-drawer-head">

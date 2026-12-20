@@ -461,6 +461,7 @@
   color: var(--celestial-navy);
 }
 
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-history,
 .app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab {
   display: inline-flex;
   align-items: center;
@@ -477,6 +478,7 @@
   white-space: nowrap;
 }
 
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-history:hover,
 .app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab:hover:not(:disabled) {
   border-color: rgba(237, 227, 175, 0.74);
   background: rgba(237, 227, 175, 0.16);

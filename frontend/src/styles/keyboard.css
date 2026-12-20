@@ -1,0 +1,39 @@
+.keyboard-help {
+  box-sizing: border-box;
+  width: min(490px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 22px;
+  color: #eef6ff;
+  background: #10223b;
+  border: 1px solid #76859a;
+  border-radius: 16px;
+  box-shadow: 0 22px 60px #02091c55;
+  white-space: normal;
+}
+.keyboard-help::backdrop { background: #041024ab; }
+.keyboard-help h2 { margin: 0; font-size: 20px; }
+.keyboard-help dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff24;
+  font-size: 14px;
+}
+.keyboard-help dd { margin: 0; }
+.keyboard-help kbd { color: #f8db91; font: 600 13px system-ui; }
+.keyboard-help button {
+  float: right;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #efd692;
+  color: #10213a;
+}
+.app-shell :is(button, input, select, textarea, summary, a[href], [tabindex]):focus-visible {
+  outline: 3px solid #62d6ff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #122846;
+}
