@@ -111,6 +111,7 @@ export const ZH: Record<string, string> = {
   'Hide pathway search bar': '隐藏通路检索栏',
   'Search compounds and enzymes by keyword / BLAST': '按关键词或 BLAST 检索化合物与酶',
   'Search the enzyme library': '检索酶库',
+  'Updating map…': '正在更新图谱…',
   'Filter by accession, name or organism…': '按编号、名称或生物筛选…',
   'Current compound': '当前化合物',
   'Close compound card': '关闭化合物卡片',

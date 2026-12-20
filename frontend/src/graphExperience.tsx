@@ -889,6 +889,7 @@ export function CompoundGraphHome({
   const traceHintTimerRef = useRef<number | null>(null)
   /** 上一次真正执行过的 URL 检索 (规格键 + nonce), 用来判断这次要不要动。 */
   const appliedMapSearchRef = useRef<{ key: string; nonce: number } | null>(null)
+  const [mapSearchTransitioning, setMapSearchTransitioning] = useState(false)
   const autoBlastHandledRef = useRef<number | null>(null)
 
   // 搜索集变了要重新取图 —— 首页这张「全局浏览图」本身就是一次检索,
@@ -2606,6 +2607,7 @@ export function CompoundGraphHome({
     // 图还没就绪就先不消费 —— 但**不要**记已处理, 等图谱到位后这次仍要跑。
     if (loading || mapExpanding || !graph || graph.nodes.length === 0) return
     appliedMapSearchRef.current = { key, nonce }
+    setMapSearchTransitioning(false)
     setResultMode('map')
     if (mapSearch === null) {
       clearSearchScope()
@@ -2649,6 +2651,16 @@ export function CompoundGraphHome({
     setSearchValue(mapSearch.query)
     void runMapEnzymeSearch(mapSearch.query)
   }, [mapSearch, mapSearchNonce, loading, mapExpanding, graph])
+
+  useLayoutEffect(() => {
+    if (mapSearch === undefined) {
+      setMapSearchTransitioning(false)
+      return
+    }
+    const pending = appliedMapSearchRef.current?.key !== mapSearchKey(mapSearch)
+      || appliedMapSearchRef.current?.nonce !== (mapSearchNonce ?? 0)
+    setMapSearchTransitioning(pending)
+  }, [mapSearch, mapSearchNonce])
 
   // Same hand-off for a completed BLAST run: scope the map to the hit enzymes.
   //
@@ -3062,9 +3074,16 @@ export function CompoundGraphHome({
   const searchSummary = searchMode === 'enzyme'
     ? enzymeQuerySummary
     : pathwayChainSummary || pathwaySession?.query || ''
+  const pendingMapSearch = mapSearchTransitioning
+    || enzymeSearchLoading
+    || mapExpanding
+    || (mapSearch !== undefined && (
+    appliedMapSearchRef.current?.key !== mapSearchKey(mapSearch) ||
+    appliedMapSearchRef.current?.nonce !== (mapSearchNonce ?? 0)
+  ))
 
   return (
-    <div className={`home-map-page${hidden ? ' map-hidden' : ''}`} style={homeMapStyle}>
+    <div className={`home-map-page${hidden ? ' map-hidden' : ''}${pendingMapSearch ? ' map-search-pending' : ''}`} style={homeMapStyle}>
       <section className="atlas-map-stage atlas-live-stage" aria-label={t("Interactive compound graph homepage")}>
         <header className="graph-top-nav page-toolbar home-search-header">
           <div ref={searchBandRef} className={`home-search-band${composerOpen ? '' : ' is-collapsed'}`}>
@@ -3095,7 +3114,16 @@ export function CompoundGraphHome({
                   <div className="home-search-toolbar-right">
                     <div className="home-result-modes" role="group" aria-label={t("Search result view")} aria-hidden={searchMode === 'pathway'}>
                       <button type="button" className={resultMode === 'map' ? 'is-active' : ''} onClick={() => setResultMode('map')}>{t("Map")}</button>
-                      <button type="button" className={resultMode === 'table' ? 'is-active' : ''} onClick={() => setResultMode('table')}>{t("List")}</button>
+                      <button
+                        type="button"
+                        className={resultMode === 'table' ? 'is-active' : ''}
+                        onClick={() => {
+                          setResultMode('table')
+                          if (searchSummary.trim()) onOpenSearch(searchSummary.trim())
+                        }}
+                      >
+                        {t("List")}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -3528,6 +3556,7 @@ export function CompoundGraphHome({
           </div>
         )}
         {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><Loader2 size={18} className="spin" /> {zh ? '正在扩展图谱…' : 'Expanding map…'}</div>}
+        {pendingMapSearch && !loading && <div className="home-map-feedback map-search-transition" role="status"><Loader2 size={18} className="spin" /> {t('Updating map…')}</div>}
         {searchFeedback && !loading && !error && <div className="home-search-feedback">{searchFeedback}</div>}
         {enzymeSearchLoading && !loading && (
           <div className="home-scope-feedback scope-loading">

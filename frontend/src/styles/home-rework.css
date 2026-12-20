@@ -611,6 +611,16 @@
   box-shadow: none;
 }
 
+.home-map-page.map-search-pending .home-live-map {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.home-map-page .map-search-transition {
+  z-index: 20;
+  opacity: 0.92;
+}
+
 .home-map-page .home-live-map:focus {
   outline: none;
 }
