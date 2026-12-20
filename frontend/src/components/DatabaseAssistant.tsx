@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRight, Bot, Loader2, Send, X } from 'lucide-react'
+import { ArrowRight, Bot, ChevronRight, Dna, FlaskConical, Loader2, Route, Send, X } from 'lucide-react'
 import { askDatabaseAssistant } from '../api'
 import type { AssistantReply } from '../api'
 import { useLang, translate } from '../lib/i18n'
@@ -58,8 +58,10 @@ export function DatabaseAssistant({
   }, [open])
 
   useEffect(() => {
-    if (messagesRef.current) messagesRef.current.scrollTop = messagesRef.current.scrollHeight
-  }, [messages, busy])
+    const list = messagesRef.current
+    const latest = list?.querySelectorAll<HTMLElement>('.database-assistant-exchange')[messages.length - 1]
+    if (list && latest) list.scrollTop = latest.offsetTop - 16
+  }, [messages, open])
 
   useEffect(() => {
     if (hidden) setOpen(false)
@@ -104,11 +106,17 @@ export function DatabaseAssistant({
           <div className="database-assistant-messages" ref={messagesRef} aria-live="polite">
             {messages.length === 0 && (
               <div className="database-assistant-welcome">
+                <h2>{lang === 'zh' ? '想查什么？' : 'What would you like to find?'}</h2>
                 <p>{enzymeId
                   ? (lang === 'zh' ? '可以问我当前酶的信息，或查找数据库中的酶和化合物。' : 'Ask about this enzyme or find enzymes and compounds in the database.')
                   : (lang === 'zh' ? '可以问我数据库中的酶、反应和化合物。' : 'Ask about enzymes, reactions and compounds in the database.')}</p>
                 <div className="database-assistant-examples">
-                  {examples.map((example) => <button type="button" key={example} onClick={() => void ask(example)}>{example}</button>)}
+                  {examples.map((example, index) => {
+                    const Icon = enzymeId || index === 0 ? Dna : index === 1 ? FlaskConical : Route
+                    return <button type="button" key={example} onClick={() => void ask(example)}>
+                      <Icon size={18} /><span>{example}</span><ArrowRight size={15} />
+                    </button>
+                  })}
                 </div>
               </div>
             )}
@@ -127,7 +135,10 @@ export function DatabaseAssistant({
                             key={reference.kind + reference.id}
                             onClick={() => reference.kind === 'enzyme' ? onOpenEnzyme(reference.id) : onOpenCompound(reference.id)}
                           >
-                            <span>{reference.label}<small>{reference.id}</small></span><ArrowRight size={14} />
+                            <span>{reference.label}<small>
+                              {reference.kind === 'enzyme' ? (lang === 'zh' ? '酶' : 'Enzyme') : (lang === 'zh' ? '化合物' : 'Compound')} · {reference.id}
+                            </small></span>
+                            <ChevronRight size={16} />
                           </button>
                         ))}
                       </div>
@@ -164,6 +175,7 @@ export function DatabaseAssistant({
               rows={2}
               maxLength={500}
             />
+            <small>Ctrl + Enter</small>
             <button type="submit" disabled={busy || draft.trim().length < 2} title="Ctrl+Enter" aria-keyshortcuts="Control+Enter">
               <Send size={16} aria-hidden="true" />{lang === 'zh' ? '发送' : 'Send'}
             </button>

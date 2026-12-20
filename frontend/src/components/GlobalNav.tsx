@@ -121,6 +121,8 @@ export function GlobalNav({
         <details className="global-nav-menu">
           <summary className="global-nav-tab" aria-label={t('Tools')} title={t('Tools')}><Menu size={16} aria-hidden="true" /><span>{t('Tools')}</span><ChevronDown className="global-nav-chevron" size={15} aria-hidden="true" /></summary>
           <div className="global-nav-menu-popover">
+            <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenBlast() }}>{t('BLAST homolog search')}</button>
+            <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenStructure() }}>{t('Structure search')}</button>
             <button type="button" aria-haspopup="dialog" onClick={event => {
               const menu = event.currentTarget.closest('details')
               menu?.removeAttribute('open')
@@ -133,8 +135,6 @@ export function GlobalNav({
               menu?.querySelector('summary')?.focus()
               help.current?.showModal()
             }}>{zh ? '快捷键' : 'Keyboard shortcuts · ?'}</button>
-            <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenBlast() }}>{t('BLAST homolog search')}</button>
-            <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenStructure() }}>{t('Structure search')}</button>
             {onOpenTour && <button type="button" onClick={event => {
               event.currentTarget.closest('details')?.removeAttribute('open')
               onOpenTour()

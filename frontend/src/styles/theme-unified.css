@@ -44,7 +44,6 @@ body { font-size: 16px; }
 
 .graph-home-summary p,
 .home-map-page .graph-filter-sidebar,
-.home-map-page .home-map-stats,
 .search-table-page .search-table-filter,
 .search-table-page .search-table-main,
 .downloads-atlas-page .downloads-page { font-size: 16px; }
@@ -75,14 +74,6 @@ body { font-size: 16px; }
   font-size: 12px;
 }
 
-/* Reserve the assistant's corner only where a scope footer is present. */
-.home-map-page .map-footer-stats.home-map-stats {
-  left: 0;
-  padding: 0 168px 0 22px;
-  gap: 16px;
-  font: 15px/1.4 system-ui, sans-serif;
-}
-
 .home-sidebar-label { display: none; }
 .home-search-scope {
   margin: 4px 10px;
@@ -100,32 +91,15 @@ body { font-size: 16px; }
   border-radius: 8px;
 }
 
-@media (max-width: 960px) {
-  .home-map-page .map-footer-stats.home-map-stats {
-    grid-template-columns: auto 1fr;
-    gap: 2px 14px;
-    font-size: 14px;
-  }
-  .home-map-page .home-stats-scope { grid-column: 1 / -1; }
-}
-
 @media (max-width: 760px) {
   .app-shell.home-shell { height: 100dvh; }
   .app-shell.home-shell :is(.main-area, .home-map-page, .atlas-map-stage) {
     height: calc(100dvh - var(--global-nav-h));
     min-height: 0;
   }
-  .home-map-page .map-footer-stats.home-map-stats {
-    padding: 6px 72px 6px 12px;
-    height: 84px;
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    font-size: 13px;
-  }
   .database-assistant-trigger { padding: 0 12px; }
   .database-assistant-trigger span { display: none; }
-  .home-map-page .atlas-tools { bottom: 92px; right: 12px; }
+  .home-map-page .atlas-tools { bottom: 12px; right: 12px; }
   .home-map-page .home-scope-feedback {
     width: max-content;
     max-width: calc(100% - 24px);
@@ -134,9 +108,6 @@ body { font-size: 16px; }
   }
   .atlas-live-stage {
     --filter-top: calc(var(--graph-band-bottom) + 6px);
-  }
-  .atlas-live-stage:has(.home-map-stats) {
-    --filter-bottom: 86px;
   }
   .home-map-page .graph-filter-sidebar {
     top: var(--filter-top);

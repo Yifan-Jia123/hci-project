@@ -2726,8 +2726,7 @@ body:has(.graph-home-page) {
 .floating-pill,
 .home-search-bar,
 .compound-popover,
-.enzyme-card-stack,
-.map-footer-stats {
+.enzyme-card-stack {
   position: absolute;
   z-index: 2;
 }
@@ -3365,19 +3364,6 @@ body:has(.graph-home-page) {
   font-size: 22px;
 }
 
-.map-footer-stats {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 64px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  align-items: center;
-  padding: 0 34px;
-  background: rgba(255, 255, 255, 0.03);
-  color: rgba(255, 255, 255, 0.56);
-  font-size: 28px;
-}
 
 @media (max-width: 1100px) {
   body:has(.home-map-page) {
@@ -3416,14 +3402,6 @@ body:has(.graph-home-page) {
     width: min(560px, 92vw);
   }
 
-  .map-footer-stats {
-    grid-template-columns: repeat(2, 1fr);
-    height: auto;
-    min-height: 84px;
-    gap: 8px;
-    font-size: 22px;
-    padding: 12px 20px;
-  }
 }
 
 @media (max-width: 680px) {
@@ -3507,12 +3485,6 @@ body:has(.graph-home-page) {
     text-align: left;
   }
 
-  .map-footer-stats {
-    position: relative;
-    top: 470px;
-    grid-template-columns: 1fr;
-    font-size: 20px;
-  }
 }
 
 
@@ -3761,10 +3733,6 @@ body:has(.graph-home-page) {
   justify-content: center;
 }
 
-.home-map-stats {
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 245, 240, 0.78);
-}
 
 @media (max-width: 1400px) {
   .atlas-live-stage {
@@ -3806,13 +3774,6 @@ body:has(.graph-home-page) {
     width: auto;
   }
 
-  .home-map-stats {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-    height: auto;
-    min-height: 96px;
-    padding: 14px 20px;
-  }
 }
 
 /* Atlas refinement pass - 2026-07-28 */
@@ -4124,11 +4085,6 @@ body:has(.home-map-page) {
   font-size: 13px;
 }
 
-.map-footer-stats {
-  height: 52px;
-  padding: 0 24px;
-  font-size: 15px;
-}
 
 .app-shell:not(.home-shell) {
   background:
@@ -4423,13 +4379,6 @@ body:has(.home-map-page) {
     right: 12px;
   }
 
-  .map-footer-stats {
-    height: auto;
-    min-height: 74px;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    padding: 12px 18px;
-  }
 }
 
 @media (max-width: 900px) {
@@ -4499,10 +4448,6 @@ body:has(.home-map-page) {
     text-align: left;
   }
 
-  .map-footer-stats {
-    top: 420px;
-    grid-template-columns: 1fr;
-  }
 }
 
 /* 2026-07-28 atlas interaction + enzyme detail refinement */
@@ -4595,14 +4540,6 @@ body:has(.home-map-page) {
 
 .control-menu-actions button {
   justify-content: center;
-}
-
-.selected-ring {
-  fill: rgba(255, 49, 49, 0.18);
-  stroke: rgba(255, 49, 49, 0.98);
-  stroke-width: 0.42;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
 }
 
 .selected-pulse,
@@ -5407,25 +5344,9 @@ body:has(.home-map-page) {
   stroke-width: 0.58;
 }
 
-.home-map-node.selected circle:not(.selected-ring),
-.home-map-node.highlighted circle:not(.selected-ring),
-.home-map-node.pathway circle:not(.selected-ring) {
-  fill: #fff2c6;
-  stroke: #ffd7ea;
-  stroke-width: 0.2;
-}
-
 .home-map-node.neighbor circle {
   stroke: rgba(255, 215, 234, 0.7);
   stroke-width: 0.12;
-}
-
-.selected-ring {
-  fill: rgba(255, 49, 49, 0.18);
-  stroke: #ff3131;
-  stroke-width: 0.42;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
 }
 
 .home-map-node-name {
@@ -5532,20 +5453,6 @@ body:has(.home-map-page) {
   overflow-wrap: anywhere;
 }
 
-.home-map-stats {
-  left: 24px;
-  right: 24px;
-  bottom: 16px;
-  top: auto;
-  z-index: 4;
-  height: auto;
-  min-height: 44px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-}
 
 @media (max-width: 1100px) {
   .home-search-bar {
@@ -5598,13 +5505,6 @@ body:has(.home-map-page) {
     max-width: none;
   }
 
-  .home-map-stats {
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
 }
 
 /* Home graph search, node drag, draggable cards */
@@ -6687,8 +6587,7 @@ body:has(.home-map-page) {
 .home-map-page .home-live-map,
 .home-map-page .home-map-feedback,
 .home-map-page .home-search-feedback,
-.home-map-page .map-draggable-panel,
-.home-map-page .home-map-stats {
+.home-map-page .map-draggable-panel {
   position: absolute;
 }
 
@@ -7357,25 +7256,9 @@ body:has(.home-map-page) {
   filter: brightness(1.18) drop-shadow(0 0 0.48px #ffc567);
 }
 
-.home-map-page .home-map-node.selected circle:not(.selected-ring),
-.home-map-page .home-map-node.highlighted circle:not(.selected-ring),
-.home-map-page .home-map-node.pathway circle:not(.selected-ring) {
-  fill: #fff4cc;
-  stroke: #ffbc55;
-  stroke-width: 0.3;
-}
-
-.home-map-page .home-map-node.neighbor circle:not(.selected-ring) {
+.home-map-page .home-map-node.neighbor .home-map-node-dot {
   stroke: #ffc267;
   stroke-width: 0.18;
-}
-
-.home-map-page .selected-ring {
-  fill: rgba(237, 227, 175, 0.22);
-  stroke: rgba(166, 104, 125, 0.72);
-  stroke-width: 0.5;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
 }
 
 .home-map-page .home-map-node text.is-visible,
@@ -7456,7 +7339,36 @@ body:has(.home-map-page) {
   color: #0e1726;
 }
 
-.home-map-page .popover-heading strong,
+.home-map-page .live-enzyme-stack > .stack-heading,
+.home-map-page .popover-heading {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+}
+
+.home-map-page .enzyme-count {
+  flex: 1 1 100px;
+}
+
+.home-map-page .stack-heading .enzyme-count span {
+  margin: 0;
+  font-size: 13px;
+  color: #46566e;
+}
+
+.home-map-page .live-enzyme-stack > .stack-heading > strong,
+.home-map-page .popover-heading > strong {
+  display: block;
+  overflow-wrap: anywhere;
+  flex: 0 0 100%;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+  word-break: normal;
+  text-wrap: balance;
+}
+
 .home-map-page .stack-heading strong {
   min-width: 0;
   font-size: 24px;
@@ -7525,10 +7437,11 @@ body:has(.home-map-page) {
 }
 
 .home-map-page .popover-id {
-  margin-top: 14px;
-  color: #0e1726;
-  font-family: "Times New Roman", Georgia, serif;
-  font-size: 22px;
+  margin-top: 0;
+  color: #46566e;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
   line-height: 1.2;
 }
 
@@ -7808,13 +7721,10 @@ body:has(.home-map-page) {
 
 .home-map-page .enzyme-card h3 {
   margin: 0 0 4px;
-  font-size: 16px;
-  line-height: 1.18;
-  font-weight: 700;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 600;
+  text-wrap: balance;
 }
 
 .home-map-page .enzyme-card-copy p {
@@ -7829,7 +7739,7 @@ body:has(.home-map-page) {
 .home-map-page .enzyme-card-meta strong,
 .home-map-page .enzyme-card-meta small,
 .home-map-page .enzyme-card-meta button {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .home-map-page .library-result-card p,
@@ -7843,32 +7753,7 @@ body:has(.home-map-page) {
   background: rgba(237, 227, 175, 0.22);
 }
 
-.home-map-page .map-footer-stats.home-map-stats {
-  left: 156px;
-  right: 0;
-  bottom: 0;
-  z-index: 4;
-  height: 64px;
-  min-height: 64px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
-  gap: 18px;
-  padding: 0 30px;
-  border-top: 1px solid rgba(184, 199, 210, 0.44);
-  background: rgba(234, 245, 250, 0.74);
-  color: #111827;
-  font-family: "Times New Roman", Georgia, serif;
-  font-size: clamp(16px, 1.4vw, 20px);
-  backdrop-filter: blur(10px);
-}
 
-.home-map-page .home-map-stats span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 @media (max-width: 1120px) {
   .graph-top-nav {
@@ -7994,14 +7879,4 @@ body:has(.home-map-page) {
     justify-self: start;
   }
 
-  .home-map-page .map-footer-stats.home-map-stats {
-    left: 0;
-    right: 0;
-    height: auto;
-    min-height: 86px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    padding: 10px 12px;
-    font-size: 17px;
-  }
 }

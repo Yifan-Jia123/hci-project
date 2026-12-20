@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Globe,
   Layers,
+  List,
   ListPlus,
   Link2,
   Loader2,
@@ -758,7 +759,6 @@ export function CompoundGraphHome({
   /** One-line guidance shown in the trace bar (illegal pick, current hint...). */
   const [traceHint, setTraceHint] = useState<string | null>(null)
   const [searchFeedback, setSearchFeedback] = useState<string | null>(null)
-  const [resultMode, setResultMode] = useState<'map' | 'table'>('map')
   const [scopeSearch, setScopeSearch] = useState<{
     query: string
     total: number
@@ -1114,16 +1114,6 @@ export function CompoundGraphHome({
   // A pathway session pins the map to its union graph: browsing must not expand
   // neighbourhoods into it (drag-to-edge is gated on scopeActive at :522).
   const scopeActive = Boolean(scopeSearch || blastScope || pathwaySession)
-  const enzymeReactionRecordCount = useMemo(() => {
-    if (!graph || (!scopeSearch && !blastScope)) return 0
-    // A reversible reaction can occur in multiple pairs. Each edge ID counts once.
-    const ids = new Set(graph.edges.map((edge) => edge.edgeId))
-    graph.edgeGroups.forEach((group) => {
-      group.edgeIds.forEach((id) => ids.add(id))
-      group.items?.forEach((item) => ids.add(item.edgeId))
-    })
-    return ids.size
-  }, [graph, scopeSearch, blastScope])
   /** True while the in-map single-route detail sub-view is open. Gates every
    *  pathway-mode floating panel (composer/launcher/连星/results list) off. */
   const detailOpen = pathwayDetail !== null
@@ -1314,7 +1304,7 @@ export function CompoundGraphHome({
     return () => observer.disconnect()
   }, [traceCurrentId, traceNextIds, filtersOpen, hidden])
   // Fit the horizontal pathway chain or union graph into the visible part of the
-  // stage, keeping it clear of the sidebar, footer, results panel and floating
+  // stage, keeping it clear of the sidebar, results panel and floating
   // detail card. Skipped while 连星 owns the camera so its own hop-fit stays exact.
   const pathwayFitActive = Boolean(pathwaySession) && traceChain === null
   useLayoutEffect(() => {
@@ -1344,11 +1334,6 @@ export function CompoundGraphHome({
         if (rect.width > 0 && rect.right > left && rect.right < box.left + box.width * 0.55) {
           left = Math.max(left, rect.right + 14)
         }
-      }
-      const footer = page?.querySelector<HTMLElement>('.map-footer-stats')
-      if (footer) {
-        const rect = footer.getBoundingClientRect()
-        if (rect.height > 0 && rect.top > box.top + box.height * 0.55) bottom = Math.min(bottom, rect.top - 12)
       }
       if (detailOpen) {
         const card = page?.querySelector<HTMLElement>('.pw-detail-bar')
@@ -1414,7 +1399,6 @@ export function CompoundGraphHome({
     const targets = [
       page?.querySelector<HTMLElement>('.pw-detail-bar'),
       page?.querySelector<HTMLElement>('.live-pathway-card'),
-      page?.querySelector<HTMLElement>('.map-footer-stats'),
       page?.querySelector<HTMLElement>('.graph-filter-sidebar'),
     ].filter((element): element is HTMLElement => Boolean(element))
     targets.forEach((element) => observer.observe(element))
@@ -2245,7 +2229,7 @@ export function CompoundGraphHome({
       : suggestion.nodeId ?? suggestion.enzymeId ?? suggestion.title
     remember(suggestion.title)
     setSearchValue(suggestion.title)
-    if (resultMode === 'table' || (suggestion.nodeId && !positions[suggestion.nodeId]) || (suggestion.kind === 'reaction' && !suggestion.pairKey)) {
+    if ((suggestion.nodeId && !positions[suggestion.nodeId]) || (suggestion.kind === 'reaction' && !suggestion.pairKey)) {
       await handleSearchSubmit(query)
       return
     }
@@ -2575,11 +2559,6 @@ export function CompoundGraphHome({
       if (scopeActive) clearSearchEverywhere()
       return
     }
-    if (resultMode === 'table') {
-      clearSearchScope()
-      onOpenSearch(trimmed)
-      return
-    }
     // 检索必须成为一条历史记录: 交给 App 写进 URL, 结果由 `mapSearch` 回流。
     if (onMapSearch) {
       onMapSearch({ mode: 'enzyme', query: trimmed, start: '', end: '', via: [] })
@@ -2608,7 +2587,6 @@ export function CompoundGraphHome({
     if (loading || mapExpanding || !graph || graph.nodes.length === 0) return
     appliedMapSearchRef.current = { key, nonce }
     setMapSearchTransitioning(false)
-    setResultMode('map')
     if (mapSearch === null) {
       clearSearchScope()
       return
@@ -2676,7 +2654,6 @@ export function CompoundGraphHome({
     if (autoBlastHandledRef.current === autoBlastScope.nonce) return
     if (loading || mapExpanding || !graph || graph.nodes.length === 0) return
     autoBlastHandledRef.current = autoBlastScope.nonce
-    setResultMode('map')
     setSearchMode('enzyme')
     void runBlastScopeSearch(blastSession)
     onAutoBlastScopeConsumed?.()
@@ -3112,17 +3089,17 @@ export function CompoundGraphHome({
                     </button>
                   </div>
                   <div className="home-search-toolbar-right">
-                    <div className="home-result-modes" role="group" aria-label={t("Search result view")} aria-hidden={searchMode === 'pathway'}>
-                      <button type="button" className={resultMode === 'map' ? 'is-active' : ''} onClick={() => setResultMode('map')}>{t("Map")}</button>
+                    {/* 跨页跳转做成单个幽灵按钮；页内布局切换只留在检索库页的结果条里。 */}
+                    <div className="home-result-modes" aria-hidden={searchMode === 'pathway'}>
                       <button
                         type="button"
-                        className={resultMode === 'table' ? 'is-active' : ''}
-                        onClick={() => {
-                          setResultMode('table')
-                          if (searchSummary.trim()) onOpenSearch(searchSummary.trim())
-                        }}
+                        className="home-result-jump"
+                        aria-label={t("View result list")}
+                        title={t("View result list")}
+                        onClick={() => onOpenSearch(searchSummary.trim() || undefined)}
                       >
-                        {t("List")}
+                        <List size={14} aria-hidden="true" />
+                        <span>{t("View result list")}</span>
                       </button>
                     </div>
                   </div>
@@ -3876,14 +3853,6 @@ export function CompoundGraphHome({
                   const showNodeLabel = !traceMuted && (traceCurrent || traceReachable || visibleLabelIds.has(node.compoundId))
                   return (
                     <g key={node.compoundId} style={starStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${traceMuted ? 'trace-muted' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
-                      {emphasized && !selected && (
-                        <circle
-                          className="selected-ring"
-                          cx={0}
-                          cy={0}
-                          r={displayNodeSize + 0.82}
-                        />
-                      )}
                       <circle
                         className="home-map-node-dot"
                         role="button" tabIndex={-1} aria-label={node.name}
@@ -3980,7 +3949,7 @@ export function CompoundGraphHome({
         {!panelCollapsed && !selectedPair && selectedNode && (
           <div ref={compoundPanelRef} className="compound-popover live-compound-popover map-draggable-panel" style={detailPanelStyle}>
             <div className="popover-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
-              <strong title={selectedNode.name}>{displayName(selectedNode.name, displayOrder)}</strong>
+              <div className="popover-id">{selectedNode.chebiId || selectedNode.compoundId} <TermHelp term="ChEBI" /></div>
               <div className="popover-heading-actions">
                 {panelToggle}
                 {selectedNode.chebiUrl ? (
@@ -3992,8 +3961,8 @@ export function CompoundGraphHome({
                   <X size={18} />
                 </button>
               </div>
+              <strong title={selectedNode.name}>{displayName(selectedNode.name, displayOrder)}</strong>
             </div>
-            <div className="popover-id">{selectedNode.chebiId || selectedNode.compoundId} <TermHelp term="ChEBI" /></div>
             <div className="compound-structure">
               {compoundImageUrl(selectedNode) && !failedStructureIds.has(selectedNode.compoundId)
                 ? <img src={compoundImageUrl(selectedNode) || undefined} alt={`${selectedNode.name} structure`} onError={() => setFailedStructureIds((current) => new Set(current).add(selectedNode.compoundId))} />
@@ -4030,8 +3999,7 @@ export function CompoundGraphHome({
         {!panelCollapsed && selectedPair && !pickerOpen && (
           <div ref={enzymeStackRef} className="enzyme-card-stack live-enzyme-stack map-draggable-panel" style={detailPanelStyle}>
             <div className="stack-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
-              <div>
-                <strong>{flowTitle(pairMode(selectedPair), selectedPair)}</strong>
+              <div className="enzyme-count">
                 {/* 折叠后仍报**真实酶数**，后面补一段渲染数 —— 否则 3,595 变成 61，
                     看起来像酶丢了。没有折叠时后半段不显示。 */}
                 <span>{expandedLoading ? (zh ? '正在加载酶…' : 'Loading enzymes…') : zh ? `${expandedEdgeGroups.length} 种酶 · ${pairEdges.length || selectedPairTotal} 条边` : `${expandedEdgeGroups.length} enzymes${expandedRenderUnits.length < expandedEdgeGroups.length ? ` · ${expandedRenderUnits.length} shown` : ''} · ${pairEdges.length || selectedPairTotal} edge${(pairEdges.length || selectedPairTotal) === 1 ? '' : 's'}`}</span>
@@ -4041,6 +4009,7 @@ export function CompoundGraphHome({
               <button className="stack-close-button" type="button" onClick={clearPairSelection} title={t("Close enzyme list")}>
                 <X size={18} />
               </button>
+              <strong>{flowTitle(pairMode(selectedPair), selectedPair)}</strong>
             </div>
             {edgeLoadFailed && <button className="atlas-tool" onClick={() => void selectPair(selectedPair)}>
               {zh ? '加载失败，点击重试' : 'Loading failed. Retry'}
@@ -4256,41 +4225,6 @@ export function CompoundGraphHome({
             </button>
           </div>
         )}
-
-        {/*
-          底部统计条：默认浏览态不再显示（原先那四个「化合物总数 / 酶边总数 /
-          可见化合物对 / 可见图谱边」）。只有真的在某个范围里看东西时才有意义 ——
-          通路结果、检索范围才渲染；BLAST 命中不显示这条。
-        */}
-        {(detailOpen && pathwayDetail) || pathwaySession || scopeSearch ? (
-          <div className="map-footer-stats home-map-stats" role="status">
-            {detailOpen && pathwayDetail ? (
-              <>
-                <span className="home-stats-scope">{t('Route detail')} · “{pathwaySession?.query}”</span>
-                <span>{t('Compounds in chain')}: {pathwayDetail.chain.length}</span>
-                <span>{t('steps')}: {pathwayDetail.card.stepCount}</span>
-              </>
-            ) : pathwaySession ? (
-              <>
-                <span className="home-stats-scope">{t('Pathway results')} · “{pathwaySession.query}”</span>
-                <span>{t('Compounds in union')}: {pathwaySession.graph.nodes.length}</span>
-                <span>{t('Pathways returned')}: {pathwaySession.cards.length} / {pathwaySession.total}</span>
-              </>
-            ) : (
-              <>
-                <span className="home-stats-scope">
-                  {t('Scope')} · “{scopeSearch?.query}”
-                  {scopeSearch?.kind === 'compound'
-                    ? ` · ${t('Compound scope')}${scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}`
-                    : ` · ${t('Map candidates')}: ${scopeSearch?.total} · ${t('Representative enzymes')}: ${scopeSearch?.shown}`}
-                </span>
-                <span>{t('Compounds in scope')}: {graph?.nodes.length ?? 0}</span>
-                <span title={t('Each enzyme-reaction ID is counted once, including grouped edges.')}>{t('Enzyme-reaction records in scope')}: {enzymeReactionRecordCount}</span>
-              </>
-            )}
-          </div>
-        ) : null}
-
 
         {pickerOpen && pathwayDetail && detailSteps.length > 0 && (
           <PathwayEnzymePickerDrawer

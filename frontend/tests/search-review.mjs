@@ -12,6 +12,30 @@ const query = '柠檬烯'
 const species = 'Arabidopsis thaliana'
 let browser
 
+test('graph search and selection retain the star gradient without a heavy ring', async t => {
+  const page = await newPage(t, 1440)
+  const graph = {
+    nodes: [{ compoundId: 'CHEBI:15384', name: 'limonene' }],
+    edges: [], edgeGroups: [],
+  }
+  await page.route('**/api/v1/**', route => route.fulfill({
+    json: { success: true, data: route.request().url().includes('/graph') ? graph : {} },
+  }))
+  await page.goto('/')
+  const dot = page.locator('.home-map-node-dot').first()
+  await dot.waitFor()
+  for (const state of ['highlighted', 'selected', 'pathway', 'highlighted selected']) {
+    const style = await dot.evaluate((element, state) => {
+      const node = element.parentElement
+      node.setAttribute('class', 'home-map-node ' + state)
+      const computed = getComputedStyle(element)
+      return { fill: computed.fill, width: parseFloat(computed.strokeWidth) }
+    }, state)
+    assert.match(style.fill, /#home-star/, state)
+    assert.ok(style.width < 1, state)
+  }
+})
+
 test('trace keeps the next hop clickable and restores the previous view on cancel', async t => {
   const page = await newPage(t, 1366)
   await page.goto('/?mode=pathway&start=CHEBI:57907&end=variecolin')
@@ -232,7 +256,7 @@ test('search library reuses the graph search console', async t => {
   const input = page.locator('.search-table-search-bar input.home-search-input')
   await input.waitFor()
   assert.deepEqual(await page.locator('.home-search-modes button').allInnerTexts(), ['酶检索', '通路检索'])
-  assert.deepEqual(await page.locator('.home-result-modes button').allInnerTexts(), ['图谱', '列表'])
+  assert.equal(await page.locator('.home-result-modes').count(), 0)
   assert.equal(await input.getAttribute('placeholder'), '输入酶名、化合物、物种或编号，例如 柠檬烯')
   await settleSearchConsole(page)
   const consoleBox = await page.locator('.home-search-console').boundingBox()
@@ -287,7 +311,8 @@ test('list views switch without refetching and batch selection survives paging',
   await page.locator('.search-table-card').nth(6).waitFor()
   const scroller = page.locator('.search-table-scroll')
   const viewSwitch = page.locator('.search-table-summary .search-result-view-switch')
-  assert.match(await viewSwitch.innerText(), /列表布局/)
+  assert.deepEqual(await viewSwitch.locator('button').allInnerTexts(), ['卡片', '表格'])
+  assert.equal(await page.locator('.search-result-view-label').count(), 0)
   const cardsButton = viewSwitch.getByRole('button', { name: '卡片视图' })
   const tableButton = viewSwitch.getByRole('button', { name: '表格视图' })
   assert.equal(await cardsButton.getAttribute('aria-pressed'), 'true')
@@ -1056,15 +1081,11 @@ test('organism totals include all pages and honor source, EC and multi-term rest
   }
 })
 
-test('scoped graph counts unique records, fits narrow screens and survives navigation', async t => {
+test('scoped graph fills narrow screens and survives navigation without a footer', async t => {
   const page = await newPage(t)
-  const response = page.waitForResponse(r => r.url().endsWith('/graph/map-scope') && r.ok())
   await page.goto('/?q=' + encodeURIComponent(query))
-  const { data: { graph } } = await (await response).json()
-  const ids = new Set([...graph.edges.map(e => e.edgeId), ...graph.edgeGroups.flatMap(g => g.edgeIds)])
-  assert.ok(ids.size > graph.edges.length)
-  const stat = page.locator('.home-map-stats span:last-child')
-  await stat.waitFor()
+  const scope = page.locator('.home-scope-feedback')
+  await scope.waitFor()
   const input = page.locator('.home-search-input')
   assert.equal(await input.inputValue(), query)
   await composingEnter(page, input)
@@ -1083,20 +1104,15 @@ test('scoped graph counts unique records, fits narrow screens and survives navig
       assert.equal(bounds.width, width)
       assert.equal(bounds.y, nav.y + nav.height)
       assert.equal(bounds.y + bounds.height, 844)
-      const stats = await stat.boundingBox()
-      const assistant = await page.locator('.database-assistant-trigger').boundingBox()
-      assert.ok(stats.x + stats.width <= assistant.x, 'Assistant overlaps footer')
-      assert.ok(await stat.evaluate(e => e.scrollWidth <= e.clientWidth), 'Record count is clipped at ' + width)
-      assert.equal(Number((await stat.innerText()).match(/\d+$/)[0]), ids.size)
+      assert.equal(await page.locator('.map-footer-stats').count(), 0)
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
     }
   }
   await page.locator('.global-nav-downloads').click()
   await page.waitForURL('**/downloads')
   await page.goBack()
-  await stat.waitFor()
+  await scope.waitFor()
   assert.equal(await input.inputValue(), query)
-  assert.equal(Number((await stat.innerText()).match(/\d+$/)[0]), ids.size)
 })
 
 test('a one-way reaction survives expansion and reverse search swaps the endpoints', async t => {

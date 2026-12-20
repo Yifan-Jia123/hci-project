@@ -623,7 +623,6 @@ function App() {
             onOpenAssistant={() => setAssistantOpen(true)}
             query={library.query ?? ''}
             setQuery={openLibrarySearch}
-            onOpenMap={(nextQuery) => openMapSearch(nextQuery)}
             onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
             onOpenEnzyme={(enzymeId, references) => navigate({ view: 'enzyme', enzymeId, references })}
             onToggleQueue={toggleQueue}

@@ -56,7 +56,6 @@ export const ZH: Record<string, string> = {
   'Search': '检索',
   'Download': '下载',
   'Table': '表格',
-  'Map': '图谱',
   'Pathway': '通路',
   'Enzyme': '酶',
   'Reactions': '反应',
@@ -94,6 +93,7 @@ export const ZH: Record<string, string> = {
   'Map search mode': '图谱检索模式',
   'Search mode': '检索模式',
   'Search result view': '检索结果视图',
+  'View result list': '查看结果列表',
   'Draggable compound graph': '可拖拽化合物图谱',
   'Interactive compound graph homepage': '交互式化合物图谱首页',
   'Compound Relationship Graph: Enzymes & Pathways': '化合物关系图谱：酶与通路',
@@ -599,7 +599,6 @@ export const ZH: Record<string, string> = {
   'Graph is not ready': '图谱尚未准备好',
 
   // 检索结果：列表视图与批量选择
-  'List': '列表',
   'Cards': '卡片',
   'List layout': '列表布局',
   'Card view': '卡片视图',

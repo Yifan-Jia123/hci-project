@@ -208,13 +208,60 @@
   white-space: nowrap;
 }
 
+/* 筛选面板里展开的下拉区跟展开态标题条同用暖黄，内部控件一并换成深字浅底。 */
 .search-table-filter .search-table-filter-popover {
   position: static;
   width: 100%;
   margin-top: 5px;
-  color: white;
+  border-color: #e6d3a3;
+  background: #fff3d4;
+  color: #102748;
   box-shadow: none;
 }
+
+.search-table-filter .search-table-filter-title { color: #8a6414; }
+.search-table-filter .search-table-filter-label { color: rgba(16, 39, 72, 0.62); }
+
+.search-table-filter .search-table-chip {
+  border-color: rgba(16, 39, 72, 0.22);
+  background: rgba(255, 255, 255, 0.55);
+  color: #102748;
+}
+.search-table-filter .search-table-chip:hover { border-color: #cf9e40; }
+.search-table-filter .search-table-chip.on {
+  border-color: #cf9e40;
+  background: #f2c35d;
+  color: #102748;
+}
+
+.search-table-filter .search-table-org-search {
+  border-color: rgba(16, 39, 72, 0.22);
+  background: rgba(255, 255, 255, 0.6);
+  color: #52627b;
+}
+.search-table-filter .search-table-org-search input { color: #102748; }
+.search-table-filter .search-table-org-search:focus-within { border-color: #cf9e40; }
+.search-table-filter .search-table-org-search input::placeholder { color: rgba(16, 39, 72, 0.4); }
+.search-table-filter .search-table-org-search button { color: rgba(16, 39, 72, 0.55); }
+
+.search-table-filter .search-table-org-item { color: rgba(16, 39, 72, 0.85); }
+.search-table-filter .search-table-org-item:hover { background: rgba(207, 158, 64, 0.16); color: #102748; }
+.search-table-filter .search-table-check { border-color: rgba(16, 39, 72, 0.4); }
+.search-table-filter .search-table-check.checked {
+  border-color: #cf9e40;
+  background: #f2c35d;
+  color: #102748;
+}
+.search-table-filter .search-table-org-count { color: rgba(16, 39, 72, 0.5); }
+
+.search-table-filter .search-table-ec-input {
+  border-color: rgba(16, 39, 72, 0.22);
+  background: rgba(255, 255, 255, 0.6);
+  color: #102748;
+}
+.search-table-filter .search-table-ec-input::placeholder { color: rgba(16, 39, 72, 0.4); }
+.search-table-filter .search-table-ec-input:focus { border-color: #cf9e40; }
+.search-table-filter .search-table-ec-hint { color: rgba(16, 39, 72, 0.55); }
 
 .search-table-filter-popover {
   position: absolute;
@@ -503,9 +550,9 @@
   gap: 16px;
   min-height: 40px;
   padding: 8px 18px;
-  border-bottom: 1px solid rgba(184, 199, 210, 0.5);
-  background: rgba(234, 245, 250, 0.9);
-  backdrop-filter: blur(8px);
+  /* 与顶部导航、搜索行同用奶油色，页面顶部只剩一条发丝线，少一层色带。 */
+  border-bottom: 1px solid #e1d5bc;
+  background: #f8f1e2;
 }
 
 .search-table-summary-query {

@@ -382,9 +382,6 @@
   --filter-bottom: 16px;
 }
 
-.atlas-live-stage:has(.home-map-stats) {
-  --filter-bottom: 72px;
-}
 
 .home-map-page .graph-filter-sidebar {
   width: 264px;
@@ -1204,49 +1201,6 @@
 }
 
 
-/* Scope-aware footer note: highlight the active enzyme-search scope */
-.home-map-page .home-map-stats .home-stats-scope {
-  color: var(--graph-navy, #081a3a);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  /* ⚠️ 这一格**不能是 flex**。app.css 给 `.home-map-stats span` 配了
-     `overflow:hidden; text-overflow:ellipsis; white-space:nowrap`, 但
-     `text-overflow` 对 **flex 容器**不生效 —— 一 flex, 文本就成了匿名 flex item,
-     省略号不再作用到它身上, 长 query 被硬切在列边界(没有 `…`), 看起来像被遮挡。
-     实测(2026-10-01): 通路查询那一格内容 606px 塞进 276px 的列, 截断但无省略号。
-     改回文档流后省略号才会出现, 所以这里用 `display:block` + 下面 ::before 的
-     inline-block 对齐, 而不是 flex + align-items。 */
-  display: block;
-}
-
-.home-map-page .home-map-stats .home-stats-scope::before {
-  content: '';
-  /* 非 flex 布局下, 这个圆点靠 inline-block + vertical-align 与文字对齐 */
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 6px;
-  vertical-align: middle;
-  border-radius: 50%;
-  background: #a68a49;
-  box-shadow: 0 0 0 3px rgba(166, 138, 73, 0.2);
-}
-
-/* 四个 scope 分支都只渲染 **3 个 span**(查看 graphExperience.tsx:2971/2977/2983/2994),
-   且 `.home-stats-scope` 恒为第一个; 只有不带 scope 的默认分支是 4 个 span, 也没有这个类。
-   所以 `:has(.home-stats-scope)` 精确等价于「这一排是 3 格」, 不会误伤默认分支。
-   而 app.css 的轨道是 `repeat(4, ...)` —— 通路分支那第 4 格**永远是空的**,
-   第 1 格却在截断。实测(2026-10-01, 1366 视口): 4 等分每格 276px, 而真实 query
-   `Pathways · "CHEBI:60374 → CHEBI:15440"` 要 406px, 长 query 要 586px —— 都在硬切。
-   改成「第 1 格吃掉剩余, 两格计数各按内容宽」后, 第 1 格 754px(够装 586px),
-   两格计数仍是各自需要的 181 / 187px, 三格全不截断。
-   `auto` 轨道的尺寸由内容决定, 长 query 只会挤压自己那一格, 不会把计数挤没。 */
-@media (min-width: 761px) {
-  .home-map-page .home-map-stats:has(.home-stats-scope) {
-    grid-template-columns: minmax(0, 2fr) auto auto;
-  }
-}
-
 /* ---------------------------------------------------------------------------
    BLAST scope on the map. The shared home-map scope pill is reused; a gold
    rail + label keep the run on the site's navy/gold theme.
@@ -1345,24 +1299,12 @@
   filter: drop-shadow(0 0 2px rgba(230, 75, 24, 0.45));
 }
 
-.home-map-page .home-map-node.highlighted circle:not(.selected-ring) {
-  fill: #ffce55;
-  stroke: #d84213;
-  stroke-width: 2.4;
-}
-
-.home-map-page .home-map-node.highlighted .selected-ring {
-  fill: rgba(255, 158, 56, 0.18);
-  stroke: #e64b18;
-  stroke-width: 2;
-}
-
 .home-map-page .home-map-node .home-map-node-dot {
   -webkit-tap-highlight-color: transparent;
 }
 
-.home-map-page .home-map-node.selected .home-map-node-dot:not(.selected-ring),
-.home-map-page .home-map-node.dragging .home-map-node-dot:active:not(.selected-ring) {
+.home-map-page .home-map-node:is(.selected, .highlighted, .pathway) .home-map-node-dot,
+.home-map-page .home-map-node.dragging .home-map-node-dot:active {
   fill: url(#home-star) #fff8dc;
   stroke: #ffb747;
   stroke-width: 0.2;
@@ -1609,40 +1551,39 @@
   min-width: 0;
 }
 
+/* 跨页跳转（首页→检索库 / 检索库→图谱）：单个幽灵按钮，不再用分段控件样式，
+   避免和检索库结果条里的「卡片|表格」页内布局切换混淆。 */
 .home-result-modes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   align-items: center;
-  height: 34px;
-  padding: 3px;
-  border: 1px solid rgba(237, 227, 175, 0.22);
-  border-radius: 999px;
-  background: rgba(8, 26, 58, 0.42);
   transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 0s;
 }
 
-.home-result-modes button {
-  min-width: 52px;
-  height: 100%;
-  padding: 0 12px;
-  border: 0;
+.home-result-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(16, 39, 72, 0.38);
   border-radius: 999px;
   background: transparent;
-  color: rgba(236, 246, 255, 0.72);
+  color: #102748;
   font: 600 13px/1 Inter, ui-sans-serif, system-ui, sans-serif;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 150ms ease, background 150ms ease;
+  transition: background 150ms ease, border-color 150ms ease;
 }
 
-.home-result-modes button.is-active {
-  background: linear-gradient(180deg, #f4ebc0, var(--graph-gold, #f0e5b2));
-  color: #081a3a;
-  font-weight: 700;
+.home-result-jump:hover {
+  background: rgba(16, 39, 72, 0.08);
+  border-color: rgba(16, 39, 72, 0.55);
 }
 
-.home-result-modes button:not(.is-active):hover {
-  color: #fdf6dc;
+@media (max-width: 400px) {
+  .home-result-jump { padding: 0 11px; }
+  .home-result-jump span { display: none; }
 }
 
 .home-search-console.is-pathway .home-result-modes {
@@ -3139,7 +3080,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 .atlas-tools, .atlas-restore {
   position: absolute;
   right: 20px;
-  bottom: 86px;
+  bottom: 16px;
   display: flex;
   gap: 6px;
   z-index: 11;

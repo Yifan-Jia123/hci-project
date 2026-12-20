@@ -10,7 +10,6 @@ export function ResultViewSwitch({ view, onChange }: {
   const t = useT()
   return (
     <div className="search-result-view-switch" role="group" aria-label={t('List layout')}>
-      <span className="search-result-view-label">{t('List layout')}</span>
       <div className="search-result-view-buttons">
         <button
           type="button"

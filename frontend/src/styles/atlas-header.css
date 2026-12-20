@@ -17,7 +17,7 @@
 .global-nav :is(.global-nav-tab, .global-nav-brand, .global-nav-lang-option):focus-visible {
   outline: 2px solid #996412;
 }
-.global-nav-menu-popover { color: #f4f8ff; }
+.global-nav-menu-popover { color: #102748; }
 
 @media (min-width: 961px) {
   :root { --global-nav-h: 68px; }
@@ -80,10 +80,9 @@
   box-shadow: none;
 }
 .home-search-console .home-search-mode-thumb { background: var(--ink); box-shadow: none; }
-.home-search-console :is(.home-search-modes, .home-result-modes) button { color: #42516a; }
+.home-search-console .home-search-modes button { color: #42516a; }
 .home-search-console .home-search-modes button.is-active { color: #fff7df; }
-.home-search-console .home-result-modes button.is-active { background: #f2deae; color: var(--ink); }
-.home-search-console :is(.home-search-modes, .home-result-modes) button:not(.is-active):hover { background: #ecdfc4; color: var(--ink); }
+.home-search-console .home-search-modes button:not(.is-active):hover { background: #ecdfc4; color: var(--ink); }
 .home-search-console .home-search-field,
 .home-search-console .pw-slot-chip { background: var(--cream); box-shadow: none; }
 .home-search-console .home-search-field:focus-within,
@@ -131,9 +130,9 @@
     border: 1px solid #ffffff40;
     border-radius: 22px;
   }
-  .home-search-console .home-result-modes button { color: #fff7e5; }
-  .home-search-console .home-result-modes { width: 112px; }
-  .home-search-console .home-result-modes button.is-active { color: var(--ink); }
+  /* 深蓝色工具胶囊里的跨页跳转按钮换成亮色描边。 */
+  .home-search-console .home-result-jump { color: #fff7e5; border-color: rgba(247, 240, 220, 0.45); }
+  .home-search-console .home-result-jump:hover { background: rgba(255, 247, 229, 0.14); border-color: rgba(247, 240, 220, 0.7); }
   .home-search-console.is-pathway .home-search-toolbar-right { display: none; }
   .home-search-console .home-search-field,
   .home-search-console .pw-endpoint {
@@ -164,14 +163,11 @@
 @media (max-width: 1039px) {
   .home-search-console .home-search-modes { flex: 1; max-width: 260px; }
   .home-search-console .home-search-modes button { min-width: 0; }
-  .home-search-console .home-result-modes { width: 112px; }
-  .home-search-console .home-result-modes button { min-width: 0; }
 }
 @media (max-width: 760px) {
   .app-shell.home-shell .home-map-page .home-search-header > .home-search-band:not(.is-collapsed) {
     padding-inline: 6px;
   }
-  .home-search-console .home-result-modes { width: 80px; }
   .home-search-console .home-search-modes button { white-space: normal; line-height: 1.1; }
   .home-search-console .home-search-modes { max-width: 190px; }
   .home-search-console .home-pathway-footer { padding-inline: 2px; }
@@ -199,7 +195,6 @@
   }
   .search-table-summary-tools { width: auto; }
   .search-table-summary-query { flex: 1; }
-  .search-table-page .search-result-view-label { display: none; }
 }
 
 @media (max-height: 560px) and (max-width: 599px) {

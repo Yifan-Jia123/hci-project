@@ -104,9 +104,10 @@
   padding: 8px;
   display: grid;
   gap: 4px;
-  border: 1px solid rgba(237, 227, 175, 0.28);
+  border: 1px solid #e1d5bc;
   border-radius: 10px;
-  background: #102b55;
+  background: #f8f1e2;
+  color: #102748;
   box-shadow: 0 10px 24px rgba(4, 12, 28, 0.22);
 }
 
@@ -116,16 +117,44 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #f4f8ff;
+  color: #102748;
   text-align: left;
   font: inherit;
   font-size: 16px;
   cursor: pointer;
 }
 
-.global-nav-menu-popover button:hover { background: rgba(237, 227, 175, 0.14); }
+.global-nav-menu-popover button:hover { background: #eee2ca; }
 
-.global-nav-menu-set { padding: 4px; border-top: 1px solid rgba(255,255,255,0.12); }
+.global-nav-menu-set { padding: 4px; border-top: 1px solid rgba(16, 39, 72, 0.14); }
+
+/* 工具菜单换成奶油底后，内嵌的检索范围控件同步改成浅底深字。 */
+.global-nav-menu-set .search-set-dropdown > summary {
+  border-color: rgba(16, 39, 72, 0.22);
+  background: rgba(255, 255, 255, 0.55);
+}
+.global-nav-menu-set .search-table-filter-dropdown[open] > summary {
+  border-color: #cf9e40;
+  background: #fff3d4;
+}
+.global-nav-menu-set .search-set-dropdown > summary svg { color: #8a6414; }
+.global-nav-menu-set .search-set-dropdown > summary span { color: rgba(16, 39, 72, 0.62); }
+.global-nav-menu-set .search-set-dropdown > summary .search-set-current { color: #8a6414; }
+.global-nav-menu-set .search-set-popover {
+  border-color: #e6d3a3;
+  background: #fff3d4;
+  color: #102748;
+  box-shadow: none;
+}
+.global-nav-menu-set .search-set-title { color: #8a6414; }
+.global-nav-menu-set .search-set-hint { color: rgba(16, 39, 72, 0.6); }
+.global-nav-menu-set .search-set-option {
+  background: rgba(255, 255, 255, 0.55);
+  color: rgba(16, 39, 72, 0.88);
+}
+.global-nav-menu-set .search-set-option:hover { border-color: #cf9e40; color: #102748; }
+.global-nav-menu-set .search-set-option.on { border-color: #cf9e40; background: #f2c35d; color: #102748; }
+.global-nav-menu-set .search-set-option small { color: rgba(16, 39, 72, 0.55); }
 
 .global-nav-tab {
   display: inline-flex;

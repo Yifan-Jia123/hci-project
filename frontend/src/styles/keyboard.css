@@ -32,8 +32,9 @@
   background: #efd692;
   color: #10213a;
 }
-.app-shell :is(button, input, select, textarea, summary, a[href], [tabindex]):focus-visible {
-  outline: 3px solid #62d6ff;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px #122846;
+/* 搜索与筛选输入框的聚焦提示由字段边框变色承担，不画青色描边。 */
+.app-shell :is(.home-search-input, .pw-slot-input, .home-filter-search input,
+  .search-table-org-search input, .search-table-ec-input):focus-visible {
+  outline: none;
+  box-shadow: none;
 }

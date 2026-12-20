@@ -205,7 +205,6 @@ export function SearchResultsPage({
   onOpenAssistant,
   query,
   setQuery,
-  onOpenMap,
   onOpenPathwaySearch,
   onOpenEnzyme,
   onToggleQueue,
@@ -223,7 +222,6 @@ export function SearchResultsPage({
   onOpenAssistant: () => void
   query: string
   setQuery: (value: string) => void
-  onOpenMap: (query: string) => void
   onOpenPathwaySearch: () => void
   onOpenEnzyme: (enzymeId: string, references?: boolean) => void
   onToggleQueue: (entry: string | Entity) => void
@@ -784,14 +782,6 @@ export function SearchResultsPage({
     setSelectedOrganisms((current) => (current.includes(organism) ? current.filter((item) => item !== organism) : [...current, organism]))
   }
 
-  const goToMap = () => {
-    if (blastSession) {
-      onOpenBlastMap()
-      return
-    }
-    onOpenMap(draft.trim() || activeQuery)
-  }
-
   const hasQuery = activeQuery.length > 0
 
   // One result card, shared by the keyword and BLAST branches. A BLAST row adds
@@ -939,10 +929,6 @@ export function SearchResultsPage({
                   </button>
                 </div>
                 <div className="home-search-toolbar-right">
-                  <div className="home-result-modes" role="group" aria-label={t("Search result view")}>
-                    <button type="button" onClick={goToMap} title={t("Show these results on the map")}>{t("Map")}</button>
-                    <button type="button" className="is-active" aria-current="page">{t("List")}</button>
-                  </div>
                   {!hidden && <AssistantTrigger onOpen={onOpenAssistant} />}
                 </div>
               </div>
