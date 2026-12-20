@@ -33,7 +33,6 @@ body { font-size: 16px; }
 .search-table-card:hover { box-shadow: 0 6px 16px rgba(8, 26, 58, 0.1); }
 .search-table-card.selected { box-shadow: inset 4px 0 0 #a68a49, 0 5px 16px rgba(8, 26, 58, 0.08); }
 
-.search-table-topnav .download-list-button,
 .enzyme-topnav .download-list-button { display: none; }
 
 .graph-home-summary p,

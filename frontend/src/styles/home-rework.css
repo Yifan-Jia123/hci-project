@@ -373,7 +373,7 @@
 
 /* ---------- Home filter sidebar (organism + data source) ---------- */
 
-/* 侧栏字号调大后 216px 装不下整行文字,加宽到 244px。内容仍是固定高度,
+/* 侧栏字号调大后 216px 装不下整行文字,加宽到 264px。内容仍是固定高度,
    窗口太矮时装不下。基础样式给的是 `overflow: visible` 和可压缩的网格行,
    结果是「Graph controls」那一行（它的 min-height 被重置成 0）被压扁、
    按钮溢出去盖住下一行。改成滚动,并且把行高钉住不让它压扁。 */
@@ -387,10 +387,11 @@
 }
 
 .home-map-page .graph-filter-sidebar {
-  width: 244px;
+  width: 264px;
   grid-auto-rows: max-content;
   overflow: hidden auto;
-  scrollbar-width: thin;
+  /* 物种菜单展开时内容会变高，但整栏滚动条按需求隐藏；滚轮/触摸仍可滚动。 */
+  scrollbar-width: none;
   /* 展开方向:visibility 立刻恢复可见(延迟 0),否则往回划的那 220ms 里整块不可见。 */
   transition:
     top 220ms ease,
@@ -433,10 +434,10 @@
   width: 18px;
   height: 72px;
   padding: 0;
-  border: 1px solid rgba(237, 227, 175, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-left: 0;
-  border-radius: 0 6px 6px 0;
-  background: linear-gradient(180deg, rgba(38, 68, 122, 0.96), rgba(23, 47, 94, 0.94));
+  border-radius: 0 10px 10px 0;
+  background: rgba(19, 41, 77, 0.92);
   box-shadow: 0 12px 28px rgba(8, 26, 58, 0.3);
   color: rgba(248, 251, 255, 0.9);
   cursor: pointer;
@@ -448,7 +449,7 @@
 }
 
 .home-map-page .home-sidebar-reopen:hover {
-  background: linear-gradient(180deg, rgba(48, 82, 142, 0.98), rgba(30, 58, 108, 0.96));
+  background: rgba(30, 58, 106, 0.95);
   color: #fff;
 }
 
@@ -641,7 +642,7 @@
   margin-block: 8px;
 }
 
-@media (max-height: 760px) {
+@media (max-height: 800px) {
   .home-map-page .graph-filter-sidebar .home-filter-group {
     margin-block: 2px;
     padding-bottom: 5px;
@@ -716,7 +717,7 @@
    左坐标 = 侧栏左 18 + 宽 244，去掉左边框、只圆右侧，看起来像是从侧栏长出来的。 */
 .home-map-page .home-sidebar-collapse {
   position: absolute;
-  left: 262px;
+  left: 282px;
   top: calc((var(--filter-top) + 100% - var(--filter-bottom)) / 2);
   transform: translateY(-50%);
   z-index: 6;
@@ -726,10 +727,10 @@
   width: 18px;
   height: 72px;
   padding: 0;
-  border: 1px solid rgba(237, 227, 175, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-left: 0;
-  border-radius: 0 6px 6px 0;
-  background: linear-gradient(180deg, rgba(38, 68, 122, 0.96), rgba(23, 47, 94, 0.94));
+  border-radius: 0 10px 10px 0;
+  background: rgba(19, 41, 77, 0.92);
   color: rgba(248, 251, 255, 0.9);
   cursor: pointer;
   transition:
@@ -744,7 +745,7 @@
 }
 
 .home-map-page .home-sidebar-collapse:hover {
-  background: linear-gradient(180deg, rgba(48, 82, 142, 0.98), rgba(30, 58, 108, 0.96));
+  background: rgba(30, 58, 106, 0.95);
   color: #fff;
 }
 
@@ -889,7 +890,8 @@
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 10px;
-  background: linear-gradient(180deg, #16283c, #101f30);
+  /* 与筛选栏同色系的深蓝，代替原来发灰的 #16283c。 */
+  background: linear-gradient(125deg, rgba(19, 41, 77, 0.95), rgba(5, 16, 39, 0.94));
   box-shadow: none;
 }
 
@@ -3487,5 +3489,365 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   .home-map-page .trace-start-button {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* ---------- 筛选侧栏：安静墨蓝面板（对照设计稿，标题下不加英文小字） ---------- */
+
+/* 背景沿用 app.css 原来的深蓝渐变 + 毛玻璃，这里只补圆角。 */
+.home-map-page .graph-filter-sidebar {
+  border-radius: 14px;
+}
+
+.home-map-page .graph-filter-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+.home-map-page .home-filter-head {
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.home-filter-head-icon {
+  flex: 0 0 auto;
+  color: #dce6f2;
+}
+
+.home-map-page .home-filter-head .graph-filter-title {
+  min-height: 0;
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+  color: #f4f8fd;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.home-map-page .graph-filter-sidebar .home-filter-group {
+  margin: 8px 14px;
+  padding-bottom: 8px;
+  gap: 6px;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.home-map-page .graph-filter-sidebar .home-filter-head + .home-filter-group {
+  margin-top: 8px;
+}
+
+.home-map-page .home-filter-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #c6d2df;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.home-map-page .home-filter-select {
+  min-height: 38px;
+  padding: 0 12px;
+  border-color: rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #eef4fa;
+  font-size: 14.5px;
+}
+
+.home-map-page .home-filter-select-value {
+  text-align: left;
+}
+
+.home-map-page .home-filter-select:hover,
+.home-map-page .home-filter-select.is-open {
+  border-color: rgba(120, 190, 255, 0.55);
+}
+
+/* 生物来源：单行分段控件 */
+.home-map-page .home-domain-segments {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.home-map-page .home-domain-segments .home-chip {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #d9e2ec;
+  font-size: 13px;
+}
+
+.home-map-page .home-domain-segments .home-chip:not(.on) + .home-chip:not(.on) {
+  border-left-color: rgba(255, 255, 255, 0.12);
+}
+
+.home-map-page .home-domain-segments .home-chip.on {
+  border-color: #6fb4f0;
+  background: #1f6fd0;
+  color: #ffffff;
+}
+
+/* 结果来源：带勾选与数据源图标的胶囊 */
+/* 占位条只有 22px，胶囊是 34px；不预留高度的话数据到达时下面整块会往下跳。 */
+.home-map-page .home-source-chips {
+  gap: 8px;
+  min-height: 34px;
+}
+
+.home-map-page .home-source-chips .home-chip {
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: transparent;
+  color: #cfd9e4;
+  font-size: 14px;
+}
+
+.home-map-page .home-source-chips .home-chip.on {
+  border-color: #3ea6e8;
+  background: rgba(62, 166, 232, 0.14);
+  color: #ffffff;
+}
+
+/* 膜蛋白：复选行 */
+.home-map-page .home-membrane-chips {
+  gap: 6px;
+}
+
+.home-map-page .home-membrane-chips .home-chip,
+.home-map-page .home-membrane-chips .home-chip.on {
+  gap: 8px;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e7edf4;
+  font-size: 14.5px;
+}
+
+.home-check-box {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border: 1.5px solid #64788c;
+  border-radius: 5px;
+  color: #ffffff;
+}
+
+.home-check-box.checked {
+  border-color: var(--graph-gold, #ede3af);
+  background: var(--graph-gold, #ede3af);
+  color: #14203a;
+}
+
+/* 最低分数：独立卡片 */
+.home-map-page .home-filter-subgroup {
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.home-map-page .home-score-row {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-map-page .home-score-row .home-filter-label {
+  color: #aeb9c6;
+  font-weight: 500;
+}
+
+.home-map-page .home-filter-subgroup .control-value {
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* accent-color 只染拇指和已填充段，未填充段在深色卡片上会显成暖灰；mock 要整条蓝轨。 */
+.home-map-page .home-filter-subgroup .control-slider {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(237, 227, 175, 0.38);
+}
+
+.home-map-page .home-filter-subgroup .control-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--graph-gold, #ede3af);
+  box-shadow: 0 0 0 3px rgba(237, 227, 175, 0.22);
+}
+
+.home-map-page .home-filter-subgroup .control-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--graph-gold, #ede3af);
+  box-shadow: 0 0 0 3px rgba(237, 227, 175, 0.22);
+}
+
+/* 图谱控制：分区标题 + 方向图例卡片 */
+.home-map-page .graph-filter-sidebar .mapping-pill > button {
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 38px;
+  color: #eef4fa;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.home-map-page .graph-filter-sidebar .mapping-pill > button svg:last-child {
+  margin-left: auto;
+}
+
+.home-filter-section-icon {
+  display: inline-flex;
+  color: #c6d2df;
+}
+
+.home-map-page .flow-legend {
+  margin: 2px 14px 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #e6ecf3;
+  font-size: 14px;
+}
+
+.home-map-page .flow-legend strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #9fb0c0;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.home-map-page .flow-legend > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-map-page .flow-legend > div + div {
+  margin-top: 6px;
+}
+
+.home-map-page .flow-legend b {
+  width: auto;
+  color: #35a3e8;
+  font-size: 16px;
+}
+
+.home-map-page .flow-legend > div:nth-child(3) b {
+  color: #e8b34b;
+}
+
+/* 底部缩放与重置 */
+.home-map-page .graph-zoom-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  margin: 8px 14px 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.home-map-page .graph-zoom-controls button {
+  min-height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.05);
+  color: #e7edf4;
+  font-size: 15px;
+}
+
+.home-map-page .graph-zoom-controls button:first-child {
+  width: 40px;
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+}
+
+.home-map-page .graph-zoom-controls span {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-map-page .graph-zoom-controls button:nth-child(3) {
+  width: 40px;
+  border-radius: 0 10px 10px 0;
+}
+
+.home-map-page .graph-zoom-controls button:last-child {
+  margin-left: 8px;
+  padding-inline: 14px;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 13.5px;
+}
+
+.home-map-page .graph-zoom-controls button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.home-map-page .home-filter-label-row .atlas-term button {
+  border: 1px solid #7d8fa0;
+  background: transparent;
+  color: #9fb0c0;
+}
+
+/* 矮屏再收一点组间距，保证整栏内容不超出一屏 */
+@media (max-height: 800px) {
+  .home-map-page .graph-filter-sidebar .home-filter-group {
+    margin-block: 4px;
+    padding-bottom: 6px;
+    gap: 4px;
+  }
+
+  .home-map-page .home-filter-head {
+    padding: 6px 14px;
+  }
+
+  .home-map-page .flow-legend {
+    margin-top: 0;
+    padding: 6px 10px;
+  }
+
+  .home-map-page .flow-legend > div + div {
+    margin-top: 4px;
+  }
+
+  .home-map-page .graph-zoom-controls {
+    margin: 6px 14px 8px;
+    padding-top: 6px;
   }
 }

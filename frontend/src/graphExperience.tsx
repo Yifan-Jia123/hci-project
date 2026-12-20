@@ -10,9 +10,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Database,
   Dna,
   Download,
   ExternalLink,
+  Globe,
   Layers,
   ListPlus,
   Link2,
@@ -20,6 +22,8 @@ import {
   Plus,
   Route,
   Search,
+  Share2,
+  SlidersHorizontal,
   X,
 } from 'lucide-react'
 import {
@@ -3186,6 +3190,7 @@ export function CompoundGraphHome({
           aria-hidden={!filtersOpen}
         >
           <div className="home-filter-head">
+            <SlidersHorizontal size={19} className="home-filter-head-icon" aria-hidden="true" />
             <p className="graph-filter-title">{t("Filters")}</p>
             {anyFilterActive && (
               <button className="home-filter-reset" type="button" onClick={resetActiveFilters}>
@@ -3198,10 +3203,10 @@ export function CompoundGraphHome({
             <div className="home-search-scope">{t('Search scope')} · {searchSet.map(sourceLabel).join(', ')}</div>
           )}
           <div className="home-filter-group">
+            <p className="home-filter-label"><Globe size={15} aria-hidden="true" />{t("Organism")}</p>
             <button className={`home-filter-select ${speciesMenuOpen ? 'is-open' : ''}`} type="button" onClick={() => setSpeciesMenuOpen((open) => !open)} aria-expanded={speciesMenuOpen}>
-              <span className="home-filter-select-label">{t("Organism")}</span>
               <span className="home-filter-select-value">{activeFilters.species.length === 0 ? t('All organisms') : zh ? `已选 ${activeFilters.species.length} 个` : `${activeFilters.species.length} selected`}</span>
-              <ChevronDown size={14} />
+              <ChevronDown size={15} />
             </button>
             {speciesMenuOpen && (
               <div className="home-filter-menu">
@@ -3237,7 +3242,7 @@ export function CompoundGraphHome({
 
           <div className="home-filter-group">
             <p className="home-filter-label">{t('Organism classification')}</p>
-            <div className="home-chip-row">
+            <div className="home-chip-row home-domain-segments">
               {ORGANISM_DOMAIN_OPTIONS.map(([domain, label]) => (
                 <button
                   key={domain}
@@ -3268,6 +3273,8 @@ export function CompoundGraphHome({
                 const checked = activeFilters.sourceTypes.includes(key)
                 return (
                   <button key={key} type="button" aria-pressed={checked} className={`home-chip ${checked ? 'on' : ''}`} onClick={() => toggleSourceFilter(key)} title={t(checked ? 'Remove {name}' : 'Filter by {name}', { name: t(sourceLabel(key)) })}>
+                    {checked && <Check size={13} aria-hidden="true" />}
+                    <Database size={13} aria-hidden="true" />
                     {t(sourceLabel(key))}
                   </button>
                 )
@@ -3289,47 +3296,42 @@ export function CompoundGraphHome({
                 onClick={() => toggleMembraneLayer('membrane')}
                 aria-pressed={activeFilters.showMembrane}
               >
-                {activeFilters.showMembrane ? <Check size={11} /> : null}
+                <span className={`home-check-box ${activeFilters.showMembrane ? 'checked' : ''}`}>{activeFilters.showMembrane && <Check size={12} aria-hidden="true" />}</span>
                 {t("Membrane")}
               </button>
+              <button
+                type="button"
+                className={`home-chip ${activeFilters.showNonMembrane ? 'on' : ''}`}
+                onClick={() => toggleMembraneLayer('nonMembrane')}
+                aria-pressed={activeFilters.showNonMembrane}
+              >
+                <span className={`home-check-box ${activeFilters.showNonMembrane ? 'checked' : ''}`}>{activeFilters.showNonMembrane && <Check size={12} aria-hidden="true" />}</span>
+                {t("Non-membrane or unannotated")}
+              </button>
+            </div>
 
-              {/* 「Non-membrane」和它的下级滑块包在一起 —— 层级在 DOM 里就是真的，
-                  滑块在版面上直接落在这个 chip 底下，而不是落在整排 chip 后面。 */}
-              <div className="home-membrane-branch">
-                <button
-                  type="button"
-                  className={`home-chip ${activeFilters.showNonMembrane ? 'on' : ''}`}
-                  onClick={() => toggleMembraneLayer('nonMembrane')}
-                  aria-pressed={activeFilters.showNonMembrane}
+            <div className={`home-filter-subgroup ${activeFilters.showNonMembrane ? '' : 'is-disabled'}`}>
+              <div className="home-filter-label-row home-score-row">
+                <p
+                  className="home-filter-label"
+                  title={t('DeepSolNet model reference score — not a solubility label')}
                 >
-                  {activeFilters.showNonMembrane ? <Check size={11} /> : null}
-                  {t("Non-membrane or unannotated")}
-                </button>
-
-                <div className={`home-filter-subgroup ${activeFilters.showNonMembrane ? '' : 'is-disabled'}`}>
-                  <p
-                    className="home-filter-label"
-                    title={t('DeepSolNet model reference score — not a solubility label')}
-                  >
-                    {t("Minimum score")}
-                  </p>
-                  <div className="control-slider-row">
-                    <input
-                      id="home-min-score"
-                      className="control-slider"
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.01"
-                      value={activeFilters.minScore}
-                      disabled={!activeFilters.showNonMembrane}
-                      onChange={(event) => setMinScore(Number(event.target.value))}
-                      aria-label={t("Minimum prediction score for non-membrane or unannotated entries")}
-                    />
-                    <span className="control-value">{activeFilters.minScore.toFixed(2)}</span>
-                  </div>
-                </div>
+                  {t("Minimum score")}
+                </p>
+                <span className="control-value">{activeFilters.minScore.toFixed(2)}</span>
               </div>
+              <input
+                id="home-min-score"
+                className="control-slider"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value={activeFilters.minScore}
+                disabled={!activeFilters.showNonMembrane}
+                onChange={(event) => setMinScore(Number(event.target.value))}
+                aria-label={t("Minimum prediction score for non-membrane or unannotated entries")}
+              />
             </div>
           </div>
 
@@ -3342,6 +3344,7 @@ export function CompoundGraphHome({
               aria-expanded={controlsOpen}
               aria-controls="graph-controls"
             >
+              <span className="home-filter-section-icon"><Share2 size={16} aria-hidden="true" /></span>
               <span>{t("Graph controls")}</span>
               {inlineControls ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
             </button>
@@ -4603,23 +4606,12 @@ function displayAliases({ primaryName, secondaryNames }: EnzymeDetailData) {
   return [...aliases].filter(name => name && name !== shortName(primary) && !primary.includes(`(${name})`))
 }
 
-export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQueue, isQueued, queueCount, onOpenDownloads, onOpenBlast, onOpenSearch, onOpenMap, onOpenPathwaySearch, onOpenMapScoped, searchSet, onSearchSetChange }: {
+export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQueue, isQueued }: {
   enzymeId: string | null
   showReferences?: boolean
   onBack: () => void
   onToggleQueue: (entry: string | Entity) => void
   isQueued: (id: string) => boolean
-  queueCount: number
-  onOpenDownloads: () => void
-  onOpenBlast: () => void
-  onOpenSearch: (query: string) => void
-  onOpenMap: (query: string) => void
-  onOpenPathwaySearch: () => void
-  onOpenMapScoped: (query: string) => void
-  /** 搜索集（检索范围，`[]` = 全部）。本页只是显示它 —— 从这里发起的检索
-   *  （搜索框 / Map / Pathway）都会带着它走。 */
-  searchSet: string[]
-  onSearchSetChange: (next: string[]) => void
 }) {
   const t = useT()
   const { lang } = useLang()
@@ -4628,7 +4620,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [downloadState, setDownloadState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
-  const [searchDraft, setSearchDraft] = useState('')
   const [activeModule, setActiveModule] = useState<string>(ENZYME_MODULES[0].id)
   /** The element that actually scrolls — the page itself is locked by
    *  `html:has(.home-map-page) { overflow: hidden }`. */
@@ -4792,36 +4783,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onToggleQue
               <ArrowLeft size={15} />
               <span>{t('Back')}</span>
             </button>
-
-            <button className="download-list-button" type="button" onClick={onOpenDownloads} title={t("Open download list")}>
-              <Download size={15} />
-              <span>{t("Downloading table")}</span>
-              {queueCount > 0 && <span className="download-list-badge">{queueCount}</span>}
-            </button>
-
-            <div className="home-search-bar enzyme-search-bar">
-              <div className="home-mode-toggle" role="group" aria-label={t("Search mode")}>
-                <button type="button" className="is-active" aria-current="page" title={t("Search compounds and enzymes by keyword / BLAST")}>{t("Enzyme")}</button>
-                <button type="button" onClick={onOpenPathwaySearch} title={t("Find compound chains from a start through optional waypoints to an end")}>{t("Pathway")}</button>
-              </div>
-              <input
-                value={searchDraft}
-                onChange={(event) => setSearchDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing || event.keyCode === 229) return
-                  if (event.key === 'Enter') onOpenSearch(searchDraft)
-                }}
-                placeholder={t('Search enzymes by name, UniProt, EC or gene…')}
-                aria-label={t("Search the enzyme library")}
-              />
-              <div className="home-result-toggle" role="group" aria-label={t("Search result view")}>
-                <button type="button" onClick={() => onOpenMap(searchDraft)} title={t("Show these results on the map")}>{t("Map")}</button>
-                <button type="button" className="is-active" aria-current="page">{t("List")}</button>
-              </div>
-              <button className="home-search-submit" type="button" onClick={() => onOpenSearch(searchDraft)} title={t("Search")}>
-                <Search size={18} />
-              </button>
-            </div>
           </div>
         </header>
 

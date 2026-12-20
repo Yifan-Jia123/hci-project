@@ -21,27 +21,29 @@
     #f5f9fc;
 }
 
-/* --- Top bar: same anatomy as home, wider centre so the download button fits */
-/* The centre is `minmax(0, 1fr)` and the nav is `auto`, not two bounded tracks:
-   the bar now holds the mode toggle and the Map|Table toggle as well, so a
-   greedy centre column starved the nav and its buttons rendered on top of the
-   search box's submit. `auto` gives the nav exactly the width it needs and the
-   bar absorbs whatever is left. */
-.search-table-page .graph-top-nav {
-  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) auto;
-  gap: 14px;
+/* The search library console matches the global nav surface and signals focus
+   by changing the field edge instead of drawing a halo around it. */
+.search-table-page .home-search-console {
+  --cream: #f8f1e2;
 }
 
-.search-table-search-slot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+/* 搜索栏整行与最上面全局导航同色；atlas-header 把这一行设成 transparent
+   （特异性 5 个类），这里用 6 个类压过它。 */
+.app-shell.home-shell .home-map-page.search-table-page .graph-top-nav.home-search-header {
+  background: #f8f1e2;
 }
-
-.search-table-search-slot .home-search-bar {
-  flex: 1 1 auto;
-  min-width: 0;
+.search-table-page .home-search-console .home-search-field,
+.search-table-page .home-search-console .pw-slot-chip {
+  border: 1px solid rgba(16, 39, 72, 0.16);
+  box-shadow: none;
+}
+.search-table-page .home-search-console .home-search-field:focus-within,
+.search-table-page .home-search-console .pw-slot-chip:focus-within {
+  border-color: #c68922;
+  box-shadow: none;
+}
+.search-table-page .home-search-console .home-search-field::before {
+  content: none;
 }
 
 .download-list-button {
@@ -78,36 +80,87 @@
   line-height: 1;
 }
 
-/* --- Body: top filter toolbar + result area below the 58px top bar */
+/* Results below the measured search band */
 .search-table-body {
   position: absolute;
-  top: 58px;
+  top: var(--graph-band-bottom, 84px);
   left: 0;
   right: 0;
   bottom: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
-/* --- Top filter toolbar */
-.search-table-filter {
-  position: relative;
-  z-index: 12;
+.search-table-page .home-search-console .search-table-search-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 10px 18px;
-  overflow: visible;
-  border-bottom: 1px solid rgba(237, 227, 175, 0.22);
-  background:
-    linear-gradient(135deg, #081a3a 0%, #102b55 100%);
-  color: #f8fbff;
+}
+
+.search-table-page .search-table-search-bar .home-search-input {
+  flex: 1;
+  padding-right: 6px;
+}
+
+.search-table-page .search-table-search-bar .home-search-go {
+  position: static;
+  translate: none;
+  transform: none;
+  flex: none;
+}
+
+.search-filter-trigger {
+  anchor-name: --filters;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-right: 6px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: #425370;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.search-filter-trigger:hover,
+.search-filter-trigger:has(strong),
+.search-table-stage:has(.search-table-filter:popover-open) .search-filter-trigger {
+  background: #f5e4b8;
+  color: #102748;
+}
+
+.search-filter-trigger strong {
+  min-width: 18px;
+  border-radius: 12px;
+  background: #102748;
+  color: white;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.search-table-filter {
+  position: fixed;
+  position-anchor: --filters;
+  inset: 150px 12px auto auto;
+  top: anchor(bottom, 136px);
+  right: max(12px, anchor(right, 12px) - 60px);
+  margin: 14px 0 0;
+  width: min(340px, 100vw - 24px);
+  max-height: calc(100dvh - 200px);
+  padding: 12px;
+  border: 1px solid #ddd4bf;
+  border-radius: 16px;
+  background: #fffcf6;
+  box-shadow: 0 12px 32px #10274829;
+  color: #102748;
 }
 
 .search-table-filter-dropdown {
-  position: relative;
-  min-width: 180px;
+  margin-bottom: 8px;
 }
 
 .search-table-filter-dropdown > summary {
@@ -117,10 +170,10 @@
   justify-content: space-between;
   gap: 12px;
   padding: 0 12px;
-  border: 1px solid rgba(248, 251, 255, 0.2);
-  border-radius: 7px;
-  background: rgba(8, 26, 58, 0.22);
-  color: #ffffff;
+  border: 1px solid #dedfdc;
+  border-radius: 9px;
+  background: white;
+  color: #102748;
   cursor: pointer;
   list-style: none;
 }
@@ -131,13 +184,13 @@
 
 .search-table-filter-dropdown > summary::after {
   content: "▾";
-  color: var(--graph-gold, #f0e5b2);
+  color: #806222;
   font-size: 14px;
 }
 
 .search-table-filter-dropdown[open] > summary {
-  border-color: rgba(237, 227, 175, 0.62);
-  background: rgba(237, 227, 175, 0.12);
+  border-color: #cf9e40;
+  background: #fff3d4;
 }
 
 .search-table-filter-dropdown > summary span {
@@ -148,10 +201,19 @@
 .search-table-filter-dropdown > summary small {
   max-width: 110px;
   overflow: hidden;
-  color: rgba(248, 251, 255, 0.7);
+  margin-left: auto;
+  color: #52627b;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.search-table-filter .search-table-filter-popover {
+  position: static;
+  width: 100%;
+  margin-top: 5px;
+  color: white;
+  box-shadow: none;
 }
 
 .search-table-filter-popover {
@@ -388,17 +450,17 @@
   margin-left: auto;
   margin-top: 2px;
   padding: 6px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid #dedfdc;
   border-radius: 6px;
   background: transparent;
-  color: rgba(248, 251, 255, 0.82);
+  color: #425370;
   font: 500 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
   cursor: pointer;
 }
 
 .search-table-reset:hover:not(:disabled) {
-  border-color: rgba(237, 227, 175, 0.55);
-  color: #fff;
+  border-color: #cf9e40;
+  color: #102748;
 }
 
 .search-table-reset:disabled {
@@ -1442,76 +1504,10 @@
   color: var(--graph-navy, #081a3a);
 }
 
-@media (max-width: 1180px) {
-  .search-table-page .graph-top-nav {
-    grid-template-columns: minmax(120px, 170px) minmax(520px, 1fr) minmax(90px, 130px);
-  }
-
-  .search-table-filter-dropdown {
-    min-width: 160px;
-  }
-}
-
 @media (max-width: 860px) {
-  .search-table-page .graph-top-nav {
-    grid-template-columns: 1fr;
-    height: var(--graph-nav-h);
-    padding: 8px 12px;
-  }
-
-  .search-table-body {
-    top: var(--graph-nav-h);
-  }
-
-  .search-table-filter {
-    align-items: stretch;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 8px 12px;
-    gap: 6px;
-  }
-
-  .search-table-filter .search-table-filter-dropdown {
-    position: static;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .search-table-filter .search-table-filter-dropdown > summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    height: 100%;
-    padding: 4px 6px;
-    gap: 2px;
-  }
-
-  .search-table-filter .search-table-filter-dropdown > summary::after {
-    grid-area: 1 / 2;
-  }
-
-  .search-table-filter .search-table-filter-dropdown > summary small {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-
-  .search-table-filter .search-table-filter-popover {
-    inset: 100% 12px auto;
-    width: auto;
-    max-height: clamp(100px, 100dvh - 300px, 360px);
-  }
-
-  .search-table-reset {
-    grid-column: 1 / -1;
-    padding: 6px 2px;
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .search-table-search-slot {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
+  .search-filter-trigger span { display: none; }
+  .search-filter-trigger { padding: 8px; margin-right: 2px; }
+  .search-table-filter { right: 12px; }
   .search-table-card-grid { padding: 10px; }
   .search-table-summary { padding: 8px 12px; gap: 6px; flex-wrap: wrap; }
   .search-table-summary-query { max-width: 100%; }

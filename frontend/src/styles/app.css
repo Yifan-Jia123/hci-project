@@ -6560,7 +6560,7 @@ body:has(.home-map-page) {
      平移到位时右边缘停在 -12px,整块在屏幕外。
      放在 .home-map-page 上是因为要用它的有三个东西 —— 侧栏本身、收起把手、展开键 ——
      它们必须同距同速,否则动画会散架。 */
-  --graph-sidebar-slide: -274px;
+  --graph-sidebar-slide: -294px;
   /* 一个过渡时长,三处共用,改这里就是改全部。 */
   --graph-sidebar-ease: 220ms cubic-bezier(0.22, 1, 0.36, 1);
   --graph-line: #b8c7d2;

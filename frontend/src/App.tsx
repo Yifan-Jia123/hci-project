@@ -539,15 +539,6 @@ function App() {
               onBack={goHomeFromBack}
               onToggleQueue={toggleQueue}
               isQueued={(id) => queuedIds.has(id)}
-              queueCount={queueCount}
-              onOpenDownloads={() => goTo('downloads')}
-              onOpenBlast={openBlast}
-              onOpenSearch={openLibrarySearch}
-              onOpenMapScoped={openMapSearch}
-              onOpenMap={(nextQuery) => openMapSearch(nextQuery)}
-              onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
-              searchSet={searchSet}
-              onSearchSetChange={handleSearchSetChange}
             />
           )}
         </Suspense>
@@ -558,13 +549,10 @@ function App() {
             setQuery={openLibrarySearch}
             onOpenMap={(nextQuery) => openMapSearch(nextQuery)}
             onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
-            onOpenDownloads={() => goTo('downloads')}
             onOpenEnzyme={(enzymeId, references) => navigate({ view: 'enzyme', enzymeId, references })}
-            onOpenBlast={openBlast}
             onToggleQueue={toggleQueue}
             onQueueMany={queueEntities}
             isQueued={(id) => queuedIds.has(id)}
-            queueCount={queueCount}
             blastSession={route.blast ? blastSession : null}
             onExitBlast={() => {
               exitBlastSession()

@@ -1,7 +1,7 @@
 import { ResultPagination } from '../components/ResultPagination'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { isString, isStringArray, useCachedState } from '../lib/browserCache'
-import { ArrowUpRight, Check, Download, ListPlus, Loader2, Search, X } from 'lucide-react'
+import { ArrowUpRight, Check, ListPlus, Loader2, Search, SlidersHorizontal, X } from 'lucide-react'
 import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
 import type { BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
 import { reviewStatusLabel, sourceLabel, sourceOptions } from '../lib/sourceLabels'
@@ -16,15 +16,12 @@ import { displayRowKey, formatEValue, isEcPlaceholder, presentEcNumbers, type Di
 /**
  * Table-form search results page ("Table" half of the home Map/Table toggle).
  *
- * Reuses the home page top bar (brand + Map/Table search box) plus a
- * download-list button to its left. Below it, a filter column (data source,
- * organism, EC prefixes) only narrows the enzyme rows returned for the current
- * query; the right region lists one enzyme card per match. Each card can be
- * added to the download list.
+ * Shares the home page search console (mode toggle, Map/List switch, gold
+ * Search button) above a filter column (data source, organism, EC prefixes)
+ * that narrows the enzyme rows returned for the current query; the right region
+ * lists one enzyme card per match. Each card can be added to the download list.
  */
 
-
-const HOME_SEARCH_PLACEHOLDER = 'Search limonene, germacrene D synthase, EC 4.2.3.75, Q9ZSY2…'
 
 const ORGANISM_BATCH = 100
 const PAGE_CACHE_TTL = 5 * 60 * 1000
@@ -204,13 +201,10 @@ export function SearchResultsPage({
   setQuery,
   onOpenMap,
   onOpenPathwaySearch,
-  onOpenDownloads,
   onOpenEnzyme,
-  onOpenBlast,
   onToggleQueue,
   onQueueMany,
   isQueued,
-  queueCount,
   blastSession,
   onExitBlast,
   onOpenBlastMap,
@@ -222,13 +216,10 @@ export function SearchResultsPage({
   setQuery: (value: string) => void
   onOpenMap: (query: string) => void
   onOpenPathwaySearch: () => void
-  onOpenDownloads: () => void
   onOpenEnzyme: (enzymeId: string, references?: boolean) => void
-  onOpenBlast: () => void
   onToggleQueue: (entry: string | Entity) => void
   onQueueMany: (entries: Entity[]) => void
   isQueued: (id: string) => boolean
-  queueCount: number
   /** When set, this page shows the BLAST run through the keyword result views
    *  instead of the text-query table: rows arrive in E-value order and each
    *  card is annotated with the hit E-value. */
@@ -272,6 +263,8 @@ export function SearchResultsPage({
   const [page, setPage] = useState(1)
   const lastSearch = useRef<string | null>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
+  const searchBandRef = useRef<HTMLDivElement | null>(null)
+  const [searchBandHeight, setSearchBandHeight] = useState(84)
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null)
   const [resultView, setResultView] = useState<ResultView>('cards')
   const [batchSelection, setBatchSelection] = useState<Map<string, DisplayRow>>(() => new Map())
@@ -287,6 +280,20 @@ export function SearchResultsPage({
   useEffect(() => {
     setDraft(query)
   }, [query])
+
+  // The results body starts below the measured search band.
+  useLayoutEffect(() => {
+    const band = searchBandRef.current
+    if (!band) return
+    const update = () => {
+      const height = band.getBoundingClientRect().height
+      if (height > 1) setSearchBandHeight(Math.round(height * 10) / 10)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(band, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [])
 
   // Only use the source list here. Organisms must match the current query.
   useEffect(() => {
@@ -577,7 +584,8 @@ export function SearchResultsPage({
       || (name === UNKNOWN_ORGANISM_LABEL && t(name).toLowerCase().includes(needle)))
   }, [organismCounts, organismQuery, t])
 
-  const anyFilterActive = selectedSources.length > 0 || selectedOrganisms.length > 0 || !!ecText.trim()
+  const filterCount = [selectedSources.length, selectedOrganisms.length, ecText.trim()].filter(Boolean).length
+  const anyFilterActive = filterCount > 0
 
   /**
    * Data-source filter options. Taken from the backend's own `sourceTypes` list
@@ -882,45 +890,72 @@ export function SearchResultsPage({
     )
   }
 
-  return (
-    <div className="home-map-page search-table-page">
-      <section className="search-table-stage">
-        <header className="graph-top-nav search-table-topnav page-toolbar">
-          <div className="search-table-search-slot">
-            <button className="download-list-button" type="button" onClick={onOpenDownloads} title={t("Open download list")}>
-              <Download size={15} />
-              <span>{t("Downloading table")}</span>
-              {queueCount > 0 && <span className="download-list-badge">{queueCount}</span>}
-            </button>
+  const pageStyle = { ['--graph-band-bottom' as string]: `${searchBandHeight}px` } as CSSProperties
 
-            <div className="home-search-bar search-table-search-bar">
-              <div className="home-mode-toggle" role="group" aria-label={t("Search mode")}>
-                <button type="button" className="is-active" aria-current="page" title={t("Search compounds and enzymes by keyword / BLAST")}>{t("Enzyme")}</button>
-                <button type="button" onClick={onOpenPathwaySearch} title={t("Find compound chains from a start through optional waypoints to an end")}>{t("Pathway")}</button>
+  return (
+    <div className="home-map-page search-table-page" style={pageStyle}>
+      <section className="search-table-stage">
+        <header className="graph-top-nav page-toolbar home-search-header">
+          <div ref={searchBandRef} className="home-search-band">
+            <div className="home-search-console is-enzyme">
+              <div className="home-search-toolbar">
+                <div className="home-search-modes" role="group" aria-label={t("Map search mode")}>
+                  <span className="home-search-mode-thumb" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className="is-active"
+                    aria-pressed="true"
+                    title={t("Search compounds and enzymes by keyword / BLAST")}
+                  >
+                    {t("Enzyme search")}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed="false"
+                    onClick={onOpenPathwaySearch}
+                    title={t("Find compound chains from a start through optional waypoints to an end")}
+                  >
+                    {t("Pathway search")}
+                  </button>
+                </div>
+                <div className="home-search-toolbar-right">
+                  <div className="home-result-modes" role="group" aria-label={t("Search result view")}>
+                    <button type="button" onClick={goToMap} title={t("Show these results on the map")}>{t("Map")}</button>
+                    <button type="button" className="is-active" aria-current="page">{t("List")}</button>
+                  </div>
+                </div>
               </div>
-              <input
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing || event.keyCode === 229) return
-                  if (event.key === 'Enter') submitKeywordSearch(draft)
-                }}
-                placeholder={t(HOME_SEARCH_PLACEHOLDER)}
-                aria-label={t("Search the enzyme library")}
-              />
-              <div className="home-result-toggle" role="group" aria-label={t("Search result view")}>
-                <button type="button" onClick={goToMap} title={t("Show these results on the map")}>{t("Map")}</button>
-                <button type="button" className="is-active" aria-current="page">{t("List")}</button>
+              <div className="home-search-body">
+                <div className="home-search-field search-table-search-bar">
+                  <input
+                    className="home-search-input"
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                      if (event.key === 'Enter') submitKeywordSearch(draft)
+                    }}
+                    placeholder={t('Enter enzyme, compound, species or ID (e.g. limonene)')}
+                    aria-label={t("Search the enzyme library")}
+                  />
+                  <button className="search-filter-trigger" type="button" popoverTarget="table-filters"
+                    title={t('Filters')} aria-label={anyFilterActive ? `${t('Filters')} (${filterCount})` : t('Filters')}>
+                    <SlidersHorizontal size={16} />
+                    <span>{t('Filters')}</span>
+                    {anyFilterActive && <strong>{ecFilter.invalid ? '!' : filterCount}</strong>}
+                  </button>
+                  <button className="home-search-go" type="button" onClick={() => submitKeywordSearch(draft)} title={t("Search")}>
+                    <Search size={17} />
+                    <span>{t("Search")}</span>
+                  </button>
+                </div>
               </div>
-              <button className="home-search-submit" type="button" onClick={() => submitKeywordSearch(draft)} title={t("Search")}>
-                <Search size={18} />
-              </button>
             </div>
           </div>
         </header>
 
         <div className="search-table-body">
-          <section className="search-table-filter" aria-label={t("Table result filters")}>
+          <section id="table-filters" popover="auto" className="search-table-filter" aria-label={t("Table result filters")}>
             <details name="table-filters" className="search-table-filter-dropdown">
               <summary>
                 <span>{t("Result source")}</span>

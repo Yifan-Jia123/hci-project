@@ -55,11 +55,8 @@
   overflow: hidden;
 }
 
-/* --- Top bar: same anatomy as home / search table, wider centre slot ------ */
+/* --- Top bar: a back button on the shared page toolbar ------------------- */
 
-/* The centre slot holds the download button *plus* the search box, and the
-   right slot holds four nav items, so both sides need real room: `auto` on the
-   nav stops it overflowing leftwards over the search bar. */
 .enzyme-atlas-page .graph-top-nav {
   grid-template-columns: minmax(150px, 200px) minmax(0, 1fr) auto;
   gap: 16px;
@@ -76,18 +73,9 @@
   min-width: 0;
 }
 
-/* The base bar caps its centre column at 460px, which was roomy for an input
-   and a submit but not for the mode toggle and the Map|Table toggle that now
-   share it — the placeholder was cut off mid-word. Same shape as the download
-   and search bars: the nav takes what it needs, the search bar takes the rest. */
 .enzyme-atlas-page .graph-top-nav {
   grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) auto;
   gap: 14px;
-}
-
-.enzyme-search-bar {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 /* --- Body: module rail + the one element that scrolls -------------------- */
