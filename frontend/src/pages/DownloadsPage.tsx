@@ -117,6 +117,7 @@ function describeStats(stats: Record<string, number>, tab: Tab, zh = false): str
 }
 
 export function DownloadsPage({
+  hidden,
   downloadedItems,
   removeFromQueue,
   clearCategory,
@@ -129,6 +130,7 @@ export function DownloadsPage({
   onOpenMap,
   onOpenPathwaySearch,
 }: {
+  hidden?: boolean
   downloadedItems: Entity[]
   removeFromQueue: (target: string | string[]) => void
   queueAction?: FeedbackNotice['action']
@@ -333,7 +335,7 @@ export function DownloadsPage({
   }
 
   return (
-    <div className="home-map-page downloads-atlas-page">
+    <div className={`home-map-page downloads-atlas-page${hidden ? ' map-hidden' : ''}`}>
 
       {/* No page heading: the bar above already names the page, and every pixel
           it would take comes off the bottom of the export panel — whose docked

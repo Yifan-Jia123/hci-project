@@ -60,10 +60,10 @@ function App() {
   useEffect(() => {
     if (view === 'home') setVisitedMap(true)
   }, [view])
-  // Keep the result DOM (including both scroll axes and cross-page selections)
-  // only while inspecting a record. A direct detail visit needs no library.
+  const [tourOrigin, setTourOrigin] = useState<AppRoute | null>(null)
   const [lastLibrary, setLastLibrary] = useState<AppRoute | null>(null)
-  const library = view === 'search' ? route : view === 'enzyme' ? lastLibrary : null
+  const library = view === 'search' ? route : view === 'enzyme' ? lastLibrary
+    : view === 'home' && tourOrigin?.view === 'search' ? tourOrigin : null
   useEffect(() => {
     if (route.view !== 'enzyme') setLastLibrary(route.view === 'search' ? route : null)
   }, [route])
@@ -98,8 +98,28 @@ function App() {
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [tourRequest, setTourRequest] = useState(0)
   useEffect(() => {
-    if (view !== 'home' || blastOpen || structureOpen || assistantOpen) setTourRequest(0)
+    if (view !== 'home' || blastOpen || structureOpen || assistantOpen) {
+      setTourRequest(0)
+      setTourOrigin(null)
+    }
   }, [view, blastOpen, structureOpen, assistantOpen])
+
+  const startTour = () => {
+    if (view !== 'home') {
+      setTourOrigin(route)
+      setAssistantOpen(false)
+      navigate({ view: 'home' })
+    }
+    setTourRequest(current => current + 1)
+  }
+
+  const exitTour = () => {
+    if (tourOrigin) {
+      if (!goBack()) navigate(tourOrigin, true)
+    } else {
+      setTourRequest(0)
+    }
+  }
   /** Last completed BLAST run, shown through the keyword-search table/map result views. */
   const [blastSession, setBlastSession] = useCachedState<BlastSession | null>('blastSession', null, isBlastSession)
   /** One-shot hand-off telling the home map to scope itself to the active BLAST session. */
@@ -373,7 +393,7 @@ function App() {
       return
     }
     setMapSearchNonce((nonce) => nonce + 1)
-    navigate({ view: 'home', mapSearch: spec })
+    navigate({ view: 'home', mapSearch: spec }, Boolean(tourOrigin))
   }
 
   /** Hand a query to the home map — the Map half of every page's Map|Table
@@ -454,10 +474,10 @@ function App() {
           setStructureVisited(true)
           setStructureOpen(true)
         }}
-        onOpenTour={view === 'home' ? () => setTourRequest(n => n + 1) : undefined}
+        onOpenTour={view === 'home' || view === 'search' || view === 'downloads' ? startTour : undefined}
       />
       {view === 'home' && !blastOpen && !structureOpen && !assistantOpen && (
-        <AtlasTour key={tourRequest} replay={tourRequest > 0} onExit={() => setTourRequest(0)}
+        <AtlasTour key={tourRequest} replay={tourRequest > 0} onExit={exitTour}
           auto={!mapSearch && !autoBlastScope} />
       )}
 
@@ -534,8 +554,9 @@ function App() {
           />
         )}
 
-        {view === 'downloads' && (
+        {(view === 'downloads' || (view === 'home' && tourOrigin?.view === 'downloads')) && (
           <DownloadsPage
+            hidden={view !== 'downloads'}
             downloadedItems={downloadedItems}
             removeFromQueue={removeFromQueue}
             clearCategory={clearCategory}
