@@ -1,16 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import {
-  ChevronRight,
-  CircleHelp,
-  Database,
-  Download,
-  Menu,
-  Network,
-  Search,
-  Settings2,
-  Sparkles,
-  X,
-} from 'lucide-react'
 import { entities, filterOptions, graphEdges, graphNodes } from './data'
 import type { BlastPayload, BlastSession } from './api'
 import { BlastDrawer } from './components/BlastDrawer'
@@ -20,6 +8,7 @@ import { useFeedback, type FeedbackNotice } from './components/OperationFeedback
 import { StructureSearchDrawer } from './components/StructureSearchDrawer'
 import { DatabaseAssistant } from './components/DatabaseAssistant'
 import { useT } from './lib/i18n'
+import { GraphLoaderFallback } from './components/GraphLoader'
 import { DownloadsPage } from './pages/DownloadsPage'
 import { SearchResultsPage } from './pages/SearchResultsPage'
 import { getExternalRecordUrl, isExportableKind, looksLikeProteinSequence, matchesFilters } from './lib/entities'
@@ -36,12 +25,6 @@ const fallbackEntities = new Map(entities.map(entry => [entry.id, entry]))
 const getEntity = (id: string) => fallbackEntities.get(id)
 type QueueEntry = string | Entity
 type QueueSnapshot = { ids: string[]; entities: Record<string, Entity> }
-
-const navigation = [
-  { view: 'home', label: 'Overview', icon: Sparkles },
-  { view: 'search', label: 'Search library', icon: Search },
-  { view: 'downloads', label: 'Download queue', icon: Download },
-] as const
 
 function App() {
   const t = useT()
@@ -91,7 +74,6 @@ function App() {
   const [selectedSpecies, setSelectedSpecies] = useCachedState('species', filterOptions.species[0], isString)
   const [selectedClass, setSelectedClass] = useCachedState('compoundClass', filterOptions.classes[0], isString)
   const [selectedFamily, setSelectedFamily] = useCachedState('enzymeFamily', filterOptions.families[0], isString)
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [downloadedIds, setDownloadedIds] = useCachedState<string[]>('downloadedIds', [], isStringArray)
   const [queuedEntitiesById, setQueuedEntitiesById] = useCachedState<Record<string, Entity>>('queuedEntities', {}, (value): value is Record<string, Entity> => isRecord(value) && Object.entries(value).every(([id, entity]) => isEntity(entity) && entity.id === id))
   /**
@@ -131,7 +113,6 @@ function App() {
   const [searchSet, setSearchSet] = useCachedState<string[]>('searchSet', [], isStringArray)
 
   useEffect(() => {
-    setSidebarOpen(false)
     setBlastOpen(false)
     if (route.view === 'search') setQuery(route.query ?? '')
   }, [route, setQuery])
@@ -215,7 +196,6 @@ function App() {
     [filters],
   )
 
-  const routeCount = new Set(graphEdges.map((edge) => edge.edgeGroupId || edge.reactionId)).size
   const queueCount = downloadedItems.length
   const visibleNodeCount = visibleNodeIds.size
   const visibleEdgeCount = graphEdges.filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)).length
@@ -304,9 +284,10 @@ function App() {
       view: nextView === 'structure' ? 'home' : nextView,
       enzymeId: nextView === 'enzyme' ? id : undefined,
       query: nextView === 'search' ? options?.query ?? query : undefined,
-      blast: nextView === 'search' ? options?.blast ?? Boolean(blastSession) : undefined,
+      // 只有显式要求才进 BLAST 结果视图。持久化的 blastSession 不能替用户
+      // 决定导航意图 —— 否则隔天点「检索库」会落进上次的 BLAST 现场。
+      blast: nextView === 'search' ? options?.blast ?? false : undefined,
     })
-    setSidebarOpen(false)
   }
 
   const openBlast = () => {
@@ -356,7 +337,7 @@ function App() {
 
   /** Map scope banner -> table: keep the session, jump to its table form. */
   const openBlastTable = () => {
-    goTo('search')
+    goTo('search', undefined, { blast: true })
   }
 
   const consumeBlastScope = () => {
@@ -456,14 +437,8 @@ function App() {
    */
   const goHomeFromBack = () => {
     if (goBack()) return
-    setSidebarOpen(false)
     navigate({ view: 'home' }, true)
   }
-
-  // The workspace sidebar only renders on views that keep the workspace chrome,
-  // which narrows `view` at the point of use — but its nav compares against
-  // every destination, so it needs the unnarrowed value.
-  const currentView: View = view
 
   return (
     <div className={`app-shell ${view === 'home' || view === 'search' ? 'home-shell' : ''}`}>
@@ -486,91 +461,9 @@ function App() {
           auto={!mapSearch && !autoBlastScope} />
       )}
 
-      {/* The enzyme detail and downloads pages bring their own chrome (a
-          home-style top nav, plus a module rail on the detail page), so the
-          workspace sidebar/topbar stay out of their way. On the downloads page
-          the topbar's "N queued" button was the worst of both: it rendered
-          there but only navigated to the page it was already on. */}
-      {view !== 'home' && view !== 'search' && view !== 'enzyme' && view !== 'downloads' && <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand-lockup">
-          <div className="brand-mark">
-            <Network size={19} strokeWidth={2.4} />
-          </div>
-          <div>
-            <div className="brand-name">Terpene Atlas</div>
-            <div className="brand-subtitle">NJU-CHINA 2026</div>
-          </div>
-          <button className="icon-button sidebar-close" onClick={() => setSidebarOpen(false)} title={t('Close navigation')}>
-            <X size={17} />
-          </button>
-        </div>
-
-        <div className="sidebar-section-label">{t('Workspace')}</div>
-        <nav className="primary-nav">
-          {navigation.map(({ view: itemView, label, icon: Icon }) => (
-            <button key={itemView} className={`nav-item ${currentView === itemView ? 'active' : ''}`} onClick={() => goTo(itemView)}>
-              <Icon size={18} />
-              <span>{t(label)}</span>
-              {itemView === 'downloads' && queueCount > 0 && <span className="nav-count accent">{queueCount}</span>}
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-section-label sidebar-data-label">{t('Dataset')}</div>
-        <div className="dataset-card">
-          <div className="dataset-icon">
-            <Database size={16} />
-          </div>
-          <div className="dataset-copy">
-            <strong>{t('Curated terpene reference set')}</strong>
-            <span>{entities.length} {t('records')} · {routeCount} {t('routes')}</span>
-          </div>
-          <span className="status-dot" title={t('Dataset ready')} />
-        </div>
-        <div className="dataset-meta">
-          <span>{t('Last sync')}</span>
-          <strong>2026.07.22</strong>
-        </div>
-
-        <div className="sidebar-footer">
-          <button className="footer-link">
-            <CircleHelp size={16} />
-            {t('Data dictionary')}
-          </button>
-          <button className="footer-link">
-            <Settings2 size={16} />
-            {t('Workspace settings')}
-          </button>
-          <div className="version-chip">
-            {entities.length} {t('entries')} · {graphNodes.length} {t('nodes')}
-          </div>
-        </div>
-      </aside>}
-
       <main className="main-area">
-        {view !== 'home' && view !== 'search' && view !== 'enzyme' && view !== 'downloads' && <header className="topbar">
-          <button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)} title={t('Open navigation')}>
-            <Menu size={20} />
-          </button>
-          <div className="crumbs">
-            <span>Terpene Atlas</span>
-            <ChevronRight size={14} />
-            <strong>{t(viewLabel(view))}</strong>
-          </div>
-          <div className="topbar-actions">
-            <div className="sync-state">
-              <span className="status-dot" />
-              {t('Live dataset')}
-            </div>
-            <button className="topbar-download" onClick={() => goTo('downloads')}>
-              <Download size={16} />
-              {queueCount > 0 ? `${queueCount} ${t('queued')}` : t('Queue empty')}
-            </button>
-          </div>
-        </header>}
-
         {/* Loading detail must not suspend the resident graph and restart its fetch. */}
-        <Suspense fallback={<p role="status">{t('Loading graph…')}</p>}>
+        <Suspense fallback={<GraphLoaderFallback />}>
           {(view === 'home' || visitedMap) && (
             <HomePage
               hidden={view !== 'home'}
@@ -694,22 +587,6 @@ function App() {
       />
     </div>
   )
-}
-
-function viewLabel(view: View): string {
-  switch (view) {
-    case 'home':
-      return 'Overview'
-
-    case 'search':
-      return 'Search library'
-    case 'downloads':
-      return 'Download queue'
-    case 'enzyme':
-      return 'Enzyme detail'
-    default:
-      return 'Overview'
-  }
 }
 
 export default App

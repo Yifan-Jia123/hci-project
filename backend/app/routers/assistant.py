@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 from typing import Literal
 
@@ -17,6 +18,7 @@ from app.services.search_service import search_enzyme_table
 
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class AskRequest(CamelModel):
@@ -168,38 +170,73 @@ def database_answer(question: str, facts: dict, language: str) -> str:
     return "数据库中没有找到匹配记录。可以换用酶名、UniProt ID、EC 编号或化合物名称；通路可问“从 CHEBI:… 到 CHEBI:…”。"
 
 
-async def model_answer(question: str, facts: dict, language: str) -> str | None:
+async def model_answer(question: str, facts: dict, language: str) -> tuple[str, bool | None] | None:
     if not settings.assistant_api_key:
         return None
     instructions = (
-        "Answer questions about Terpene Atlas using only the supplied JSON facts. "
-        "Never invent records, pathways, scores, citations or scientific conclusions. "
-        "If facts are insufficient, say so and suggest opening search. "
+        "Answer questions about Terpene Atlas and its records using the supplied JSON facts. "
+        "Never invent database records, IDs, pathways, scores or citations: anything presented as "
+        "coming from Terpene Atlas must trace back to the facts. "
+        "If the facts do not cover the question (no matching record), do not refuse: answer from your "
+        "own scientific knowledge and say in one short sentence that Terpene Atlas has no matching "
+        "record, so this part is the assistant's own knowledge. "
+        "Start the reply with a first line containing exactly [grounded] when the answer relies on the "
+        "supplied facts, or [knowledge] when it relies on your own knowledge; that marker line is "
+        "stripped before display. "
         "DeepSolNet is a model reference score, not a solubility label or calibrated probability. "
         "Be concise. Reply in Chinese when language is zh, otherwise English."
     )
+    def finalize(text: str) -> tuple[str, bool | None] | None:
+        grounded: bool | None = None
+        first, _, rest = text.partition("\n")
+        tag = first.strip().lower()
+        if tag in ("[grounded]", "[knowledge]"):
+            grounded = tag == "[grounded]"
+            text = rest.strip()
+        return (text, grounded) if text else None
+
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            response = await client.post(
-                "https://api.openai.com/v1/responses",
-                headers={"Authorization": f"Bearer {settings.assistant_api_key}"},
-                json={
-                    "model": settings.assistant_model,
-                    "instructions": instructions,
-                    "input": [{"role": "user", "content": json.dumps({"language": language, "question": question, "facts": facts}, ensure_ascii=False)}],
-                    "max_output_tokens": 450,
-                },
-            )
-            response.raise_for_status()
-            payload = response.json()
-            answer = "".join(
-                part.get("text", "")
-                for item in payload.get("output", [])
-                for part in item.get("content", [])
-                if part.get("type") == "output_text"
-            ).strip()
-            return answer or None
-    except (httpx.HTTPError, ValueError, KeyError):
+        async with httpx.AsyncClient(timeout=60) as client:
+            # Reasoning models spend output tokens on reasoning; a small cap
+            # truncated answers mid-word (status "incomplete").
+            for attempt, cap in ((1, 4096), (2, 8192)):
+                response = await client.post(
+                    f"{settings.assistant_base_url.rstrip('/')}/responses",
+                    headers={"Authorization": f"Bearer {settings.assistant_api_key}"},
+                    json={
+                        "model": settings.assistant_model,
+                        "instructions": instructions,
+                        "input": [{"role": "user", "content": json.dumps({"language": language, "question": question, "facts": facts}, ensure_ascii=False)}],
+                        "max_output_tokens": cap,
+                    },
+                )
+                response.raise_for_status()
+                payload = response.json()
+                status = payload.get("status")
+                answer = "".join(
+                    part.get("text", "")
+                    for item in payload.get("output", [])
+                    for part in item.get("content", [])
+                    if part.get("type") == "output_text"
+                ).strip()
+                if answer and status != "incomplete":
+                    done = finalize(answer)
+                    if done:
+                        return done
+                elif answer and attempt == 2:
+                    # Still capped: cut at the last sentence so the user never
+                    # sees a word sliced in half.
+                    cut = max(answer.rfind("\n"), answer.rfind("。"), answer.rfind(". "))
+                    trimmed = answer[:cut + 1].strip() if cut > 40 else answer
+                    done = finalize(trimmed)
+                    if done:
+                        logger.warning("assistant model answer hit the token cap; trimmed at last sentence boundary")
+                        return done
+                logger.warning("assistant model returned unusable answer (status=%s, attempt %d)", status, attempt)
+            return None
+    except (httpx.HTTPError, ValueError, KeyError) as error:
+        # Silent fallback to database mode hid cold-start timeouts; log instead.
+        logger.warning("assistant model call failed, falling back to database mode: %r", error)
         return None
 
 
@@ -251,7 +288,8 @@ async def ask_assistant(request: AskRequest, db: AsyncSession = Depends(get_db))
     references.extend({"kind": "enzyme", "id": hit.enzyme_id, "label": hit.primary_name} for hit in enzyme_hits if not detail or hit.enzyme_id != detail.enzyme_id)
     references.extend({"kind": "compound", "id": hit.compound_id, "label": hit.name} for hit in compound_hits)
     generated = await model_answer(question, facts, request.language)
-    if not generated and detail:
+    generated_answer, generated_ground = generated if generated else (None, None)
+    if not generated_answer and detail:
         # Add local display data only after model processing. Evidence rows
         # without a usable identifier still count, but cannot be cited by ID.
         citations = []
@@ -261,9 +299,14 @@ async def ask_assistant(request: AskRequest, db: AsyncSession = Depends(get_db))
                 citations.append(f"{identifier}  {item.title or ''}".strip())
         facts["currentEnzyme"]["citations"] = list(dict.fromkeys(citations))[:3]
         facts["currentEnzyme"]["reactionCount"] = len(detail.reactions)
+    if generated_answer:
+        grounded = generated_ground if generated_ground is not None else bool(detail or enzyme_hits or compound_hits or pathway)
+    else:
+        grounded = True
     return ApiResponse(data={
-        "answer": generated or database_answer(question, facts, request.language),
-        "mode": "ai" if generated else "database",
+        "answer": generated_answer or database_answer(question, facts, request.language),
+        "mode": "ai" if generated_answer else "database",
+        "grounded": grounded,
         "references": references,
         "searchQuery": term,
         "enzymeTotal": enzyme_total,

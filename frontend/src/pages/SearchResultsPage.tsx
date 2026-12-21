@@ -1164,12 +1164,12 @@ export function SearchResultsPage({
                   {blastPayload && (
                     <div className="blast-results-context">
                       <div className="blast-results-context-copy">
-                        <strong>BLAST results — {blastHitTotal} hit{blastHitTotal === 1 ? '' : 's'} from a {blastPayload.queryLength} aa query</strong>
-                        <span>threshold E-value ≤ {blastThresholdLabel(blastPayload.threshold)} · {blastPayload.searchedSubjects} subjects searched · ranked by E-value · same table and filters as a keyword search.</span>
+                        <strong>{t('BLAST results — {hits} hits from a {length} aa query', { hits: blastHitTotal, length: blastPayload.queryLength })}</strong>
+                        <span>{t('Threshold E-value ≤ {threshold} · {subjects} subjects searched · ranked by E-value · same table and filters as a keyword search.', { threshold: blastThresholdLabel(blastPayload.threshold), subjects: blastPayload.searchedSubjects })}</span>
                       </div>
                       <div className="blast-results-context-actions">
                         <button className="blast-results-context-map" type="button" onClick={onOpenBlastMap} title={t("Show the hit enzymes as a scope subgraph on the map")}>
-                          View on map <ArrowUpRight size={14} />
+                          {t("View on map")} <ArrowUpRight size={14} />
                         </button>
                         <button className="blast-results-context-exit" type="button" onClick={onExitBlast} title={t("Back to plain keyword library results")}>
                           <X size={13} />
@@ -1189,7 +1189,7 @@ export function SearchResultsPage({
                   {blastLoading && blastRows === null && (
                     <div className="search-table-feedback">
                       <Loader2 size={18} className="spin" />
-                      Enriching BLAST hits with reaction rows…
+                      {t('Enriching BLAST hits with reaction rows…')}
                     </div>
                   )}
 

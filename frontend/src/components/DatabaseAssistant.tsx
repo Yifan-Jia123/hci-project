@@ -125,8 +125,12 @@ export function DatabaseAssistant({
                 <p className="database-assistant-question">{message.question}</p>
                 {message.reply && (
                   <div className="database-assistant-answer">
-                    <span className="database-assistant-mode">{message.reply.mode === 'ai' ? (lang === 'zh' ? 'AI 整理 · 基于数据库' : 'AI summary · database grounded') : (lang === 'zh' ? '数据库记录' : 'Database records')}</span>
-                    <p>{message.reply.answer}</p>
+                    <span className={`database-assistant-mode${message.reply.mode === 'ai' && message.reply.grounded === false ? ' is-knowledge' : ''}`}>{message.reply.mode === 'ai'
+                      ? (message.reply.grounded === false
+                        ? (lang === 'zh' ? 'AI 回答 · 数据库未收录' : 'AI answer · not in database')
+                        : (lang === 'zh' ? 'AI 整理 · 基于数据库' : 'AI summary · database grounded'))
+                      : (lang === 'zh' ? '数据库记录' : 'Database records')}</span>
+                    <p>{message.reply.answer.split(/\*\*([^*]+)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}</p>
                     {message.reply.references.length > 0 && (
                       <div className="database-assistant-references">
                         {message.reply.references.map((reference) => (

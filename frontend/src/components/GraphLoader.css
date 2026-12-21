@@ -1,0 +1,91 @@
+.graph-loader {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px 24px 24px;
+  border-radius: 20px;
+  background: rgba(7, 17, 27, 0.92);
+  color: #b7cbd9;
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.graph-loader-track {
+  position: relative;
+  width: 193px;
+  height: 84px;
+}
+
+.graph-loader-track svg {
+  display: block;
+}
+
+.graph-loader-track span {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #ffeb97;
+  box-shadow: 0 0 14px 3px #ffdf7266;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .graph-loader-track {
+    --cycle: 2s;
+    animation: graph-track-cycle var(--cycle) linear infinite;
+    animation-delay: var(--loader-phase, 0ms);
+  }
+
+  .graph-loader-track svg {
+    animation: graph-connect var(--cycle) linear infinite;
+    animation-delay: var(--loader-phase, 0ms);
+  }
+
+  .graph-loader-track span {
+    animation: graph-light var(--cycle) ease-in-out infinite;
+    animation-delay: var(--loader-phase, 0ms);
+  }
+
+  .graph-loader-track span:nth-of-type(2) { animation-name: graph-light-two; }
+  .graph-loader-track span:nth-of-type(3) { animation-name: graph-light-three; }
+  .graph-loader-track span:nth-of-type(4) { animation-name: graph-light-four; }
+}
+
+/* The whole track blanks at the end of a cycle instead of each piece fading on
+   its own: at the loop boundary the line would otherwise reappear instantly as a
+   stub while the dots were still lit, which read as a jump every 2s. */
+@keyframes graph-track-cycle {
+  0%, 86% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+
+@keyframes graph-connect {
+  0%, 5% { clip-path: inset(0 173px 0 0); }
+  65%, 100% { clip-path: inset(0 20px 0 0); }
+}
+
+@keyframes graph-light {
+  0% { opacity: 0.55; }
+  8%, 100% { opacity: 1; }
+}
+
+@keyframes graph-light-two {
+  0%, 20% { opacity: 0; }
+  28%, 100% { opacity: 1; }
+}
+
+@keyframes graph-light-three {
+  0%, 40% { opacity: 0; }
+  48%, 100% { opacity: 1; }
+}
+
+@keyframes graph-light-four {
+  0%, 60% { opacity: 0; }
+  68%, 100% { opacity: 1; }
+}

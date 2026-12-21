@@ -36,6 +36,8 @@ export function StructureSearchDrawer({
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const [editorReady, setEditorReady] = useState(false)
+  const [editorFailed, setEditorFailed] = useState(false)
+  const [reloadNonce, setReloadNonce] = useState(0)
   const [status, setStatus] = useState('Loading Ketcher editor...')
   const [currentSmiles, setCurrentSmiles] = useState('')
   const [currentInchikey, setCurrentInchikey] = useState('')
@@ -43,13 +45,38 @@ export function StructureSearchDrawer({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Both helpers install observers/intervals inside the iframe document. They
+  // must stop when the drawer closes, otherwise the theme scanner keeps walking
+  // document.styleSheets for the rest of the session on a hidden editor.
   useEffect(() => {
-    if (editorDocument) return localizeKetcherUi(editorDocument, lang)
-  }, [editorDocument, lang])
+    if (!open || !editorDocument) return
+    return localizeKetcherUi(editorDocument, lang)
+  }, [open, editorDocument, lang])
 
   useEffect(() => {
-    if (editorDocument) return themeKetcherUi(editorDocument)
-  }, [editorDocument])
+    if (!open || !editorDocument) return
+    return themeKetcherUi(editorDocument)
+  }, [open, editorDocument])
+
+  // Ketcher's iframe has no onError signal that reaches us reliably, so a hard
+  // timeout is the only way out of a stuck "Loading" state: without it every
+  // action button stays disabled forever with no retry.
+  useEffect(() => {
+    if (!open || editorReady || editorFailed) return
+    const timer = window.setTimeout(() => {
+      setEditorFailed(true)
+      setStatus('The structure editor did not load.')
+    }, 20000)
+    return () => window.clearTimeout(timer)
+  }, [open, editorReady, editorFailed, reloadNonce])
+
+  const retryEditor = () => {
+    setEditorReady(false)
+    setEditorFailed(false)
+    setEditorDocument(null)
+    setStatus('Loading Ketcher editor...')
+    setReloadNonce((nonce) => nonce + 1)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -73,6 +100,7 @@ export function StructureSearchDrawer({
       if (event.source !== iframeRef.current?.contentWindow) return
       if (event.data?.eventType !== 'init') return
       setEditorReady(true)
+      setEditorFailed(false)
       setStatus('')
     }
 
@@ -192,11 +220,29 @@ export function StructureSearchDrawer({
 
         <div className="structure-drawer-body">
           {status && (
-            <div className={`structure-drawer-status ${error ? 'is-error' : ''}`} role="status">{t(status)}</div>
+            <div className={`structure-drawer-status ${error || editorFailed ? 'is-error' : ''}`} role="status">{t(status)}</div>
           )}
 
           <div className="structure-editor-block">
-            <iframe ref={iframeRef} title={t("Ketcher structure editor")} src="/ketcher_standalone/index.html" onLoad={() => setEditorDocument(iframeRef.current?.contentDocument ?? null)} />
+            <iframe
+              key={reloadNonce}
+              ref={iframeRef}
+              title={t("Ketcher structure editor")}
+              src="/ketcher_standalone/index.html"
+              onLoad={() => setEditorDocument(iframeRef.current?.contentDocument ?? null)}
+              onError={() => {
+                setEditorFailed(true)
+                setStatus('The structure editor did not load.')
+              }}
+            />
+            {editorFailed && (
+              <div className="structure-editor-failed" role="alert">
+                <p>{t('The structure editor did not load.')}</p>
+                <button type="button" className="structure-drawer-btn ghost" onClick={retryEditor}>
+                  {t('Retry')}
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="structure-drawer-actions">

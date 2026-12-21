@@ -1,4 +1,10 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings
+
+# 仓库根目录。env_file 用绝对路径, 这样无论从 backend/ 还是根目录启动 uvicorn,
+# 根 .env 与 backend/.env 都能被读到(旧的相对 ".env" 只在 backend/ 下生效)。
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -14,6 +20,8 @@ class Settings(BaseSettings):
     blast_work_dir: str = "blast_work"
     assistant_api_key: str = ""
     assistant_model: str = "gpt-4.1-mini"
+    # OpenAI 兼容网关根地址, 调用时在其后拼 /responses。
+    assistant_base_url: str = "https://api.openai.com/v1"
 
     @property
     def db_url(self) -> str:
@@ -24,7 +32,7 @@ class Settings(BaseSettings):
         )
 
     class Config:
-        env_file = ".env"
+        env_file = (str(REPO_ROOT / ".env"), str(REPO_ROOT / "backend" / ".env"))
         env_prefix = "IGEM_"
 
 

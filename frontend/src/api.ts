@@ -712,6 +712,7 @@ export type PathwaySearchParams = {
   limit?: number
   /** 搜索集：只在圈定的来源里找通路。 */
   sourceTypes?: string[]
+  signal?: AbortSignal
 }
 
 /**
@@ -836,11 +837,12 @@ export async function searchEnzymeHits({
 
 export async function loadGraphForEnzymes(
   enzymeIds: string[],
-  options: { limitNodes?: number; sourceTypes?: string[]; reviewStatuses?: string[] } = {},
+  options: { limitNodes?: number; sourceTypes?: string[]; reviewStatuses?: string[]; signal?: AbortSignal } = {},
 ): Promise<HomeGraphData> {
   return request<HomeGraphData>('/graph/by-enzymes', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: options.signal,
     body: JSON.stringify({
       enzymeIds,
       limitNodes: options.limitNodes ?? 60,
@@ -869,12 +871,14 @@ export type MapScopeParams = {
   limitNodes?: number
   sourceTypes?: string[]
   reviewStatuses?: string[]
+  signal?: AbortSignal
 }
 
 export async function mapScopeSearch(params: MapScopeParams): Promise<MapScopeResult> {
   return request<MapScopeResult>('/graph/map-scope', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: params.signal,
     body: JSON.stringify({
       q: params.q,
       sourceTypes: params.sourceTypes,
@@ -903,6 +907,7 @@ export async function runPathwaySearch(params: PathwaySearchParams): Promise<Pat
   return request<PathwaySearchResult>('/search/pathways', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: params.signal,
     body: JSON.stringify({
       startCompoundId: params.startCompoundId,
       endCompoundId: params.endCompoundId,
@@ -928,6 +933,7 @@ export async function loadEnzymeDetail(enzymeId: string): Promise<EnzymeDetailDa
 export type AssistantReply = {
   answer: string
   mode: 'ai' | 'database'
+  grounded: boolean
   references: Array<{ kind: 'enzyme' | 'compound'; id: string; label: string }>
   searchQuery: string
   enzymeTotal: number

@@ -136,6 +136,7 @@
 }
 
 .structure-editor-block {
+  position: relative;
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
@@ -147,6 +148,55 @@
   width: 100%;
   height: 320px;
   border: 0;
+}
+
+.structure-editor-failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+  background: rgba(8, 26, 58, 0.92);
+  color: #ede3af;
+  font-size: 14px;
+}
+
+.structure-editor-failed p {
+  margin: 0;
+}
+
+.enzyme-copy-toast.is-error {
+  border-color: #b3403a;
+  background: #8c2f2a;
+  color: #fff;
+}
+
+.enzyme-download-error {
+  color: #8c2f2a;
+  font-size: 13px;
+}
+
+.home-search-feedback.is-error {
+  border-color: rgba(179, 64, 58, 0.38);
+  background: rgba(255, 240, 238, 0.94);
+  color: #8c2f2a;
+}
+
+/* The home chrome lands together with the lazy graph chunk; without a fade the
+   empty main area swaps to the full UI in one frame and reads as a page flash. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-map-page .graph-top-nav,
+  .home-map-page .graph-filter-sidebar {
+    animation: home-chrome-enter 0.26s ease-out both;
+  }
+}
+
+@keyframes home-chrome-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .structure-drawer-actions {
@@ -3541,9 +3591,9 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 }
 
 .home-map-page .home-domain-segments .home-chip.on {
-  border-color: #6fb4f0;
-  background: #1f6fd0;
-  color: #ffffff;
+  border-color: #f0e5b2;
+  background: #f0e5b2;
+  color: #081a3a;
 }
 
 /* 结果来源：带勾选与数据源图标的胶囊 */
@@ -3565,9 +3615,9 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 }
 
 .home-map-page .home-source-chips .home-chip.on {
-  border-color: #3ea6e8;
-  background: rgba(62, 166, 232, 0.14);
-  color: #ffffff;
+  border-color: #f0e5b2;
+  background: #f0e5b2;
+  color: #081a3a;
 }
 
 /* 膜蛋白：复选行 */

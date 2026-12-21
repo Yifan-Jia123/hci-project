@@ -60,6 +60,7 @@ import { reviewStatusLabel, sourceLabel, sourceOptionsFromUnits } from './lib/so
 import type { Entity, EntityKind, PathwayEnzymeChoice, PathwayQueueStep } from './types'
 import type { MapSearchRoute } from './lib/routes'
 import { useLang, useT } from './lib/i18n'
+import { GraphLoader } from './components/GraphLoader'
 import { displayName, normalizeLookup, type DisplayOrder, compoundSearchNames, organismMatches } from './lib/chineseNames'
 import organismDomainData from './lib/organism-domains.json'
 
@@ -279,7 +280,7 @@ function EnzymeScoreChip({ score, membrane }: { score?: number | null; membrane?
       className="enzyme-card-score-chip"
       title={t("DeepSolNet model reference score — not a solubility label")}
     >
-      {t('DeepSolNet prediction score')} {score.toFixed(3)}{isMembrane ? ' · membrane' : ''}
+      {t('DeepSolNet prediction score')} {score.toFixed(3)}{isMembrane ? ` · ${t('Membrane')}` : ''}
     </span>
   )
 }
@@ -758,7 +759,10 @@ export function CompoundGraphHome({
   const traceView = useRef<{ zoom: number; camera: Point } | null>(null)
   /** One-line guidance shown in the trace bar (illegal pick, current hint...). */
   const [traceHint, setTraceHint] = useState<string | null>(null)
-  const [searchFeedback, setSearchFeedback] = useState<string | null>(null)
+  const [searchFeedback, setSearchFeedbackState] = useState<{ text: string; error: boolean } | null>(null)
+  // 中性提示与失败提示共用一条横幅，但失败必须长得像失败：错误配色 + role=alert。
+  const setSearchFeedback = (text: string | null) => setSearchFeedbackState(text ? { text, error: false } : null)
+  const setMapSearchFeedbackError = (text: string) => setSearchFeedbackState({ text, error: true })
   const [scopeSearch, setScopeSearch] = useState<{
     query: string
     total: number
@@ -1623,7 +1627,8 @@ export function CompoundGraphHome({
       setPositions(nextPositions)
       setSearchFeedback(zh ? (addedCount ? `已新增 ${addedCount} 个化合物` : '附近没有更多化合物') : addedCount > 0 ? `Expanded around ${compoundName(nodeId)} (+${addedCount})` : `No new compounds beyond ${compoundName(nodeId)}`)
     } catch (err) {
-      setSearchFeedback(err instanceof Error ? err.message : 'Unable to expand this map area.')
+      console.error('[map] expand failed', err)
+      setMapSearchFeedbackError(t('Unable to expand this map area.'))
     } finally {
       expandingRef.current = false
       setMapExpanding(false)
@@ -2266,13 +2271,13 @@ export function CompoundGraphHome({
       const detail = await loadEnzymeDetail(suggestion.enzymeId)
       const reaction = detail.reactions.find((item) => item.substrates.length > 0 && item.products.length > 0)
       if (!reaction) {
-        setSearchFeedback(`Found enzyme: ${detail.primaryName}`)
+        setSearchFeedback(t('Found enzyme: {name}', { name: detail.primaryName }))
         return
       }
       const sourceId = reaction.substrates[0]?.compoundId
       const targetId = reaction.products[0]?.compoundId
       if (!sourceId || !targetId) {
-        setSearchFeedback(`Found enzyme: ${detail.primaryName}`)
+        setSearchFeedback(t('Found enzyme: {name}', { name: detail.primaryName }))
         return
       }
 
@@ -2295,7 +2300,7 @@ export function CompoundGraphHome({
       const pair = findPairForEndpoints(merged, sourceId, targetId)
       if (pair) {
         await selectPair(pair, { enzymeId: suggestion.enzymeId, reactionId: reaction.reactionId })
-        setSearchFeedback(`Focused enzyme: ${detail.primaryName}`)
+        setSearchFeedback(t('Focused enzyme: {name}', { name: detail.primaryName }))
       } else {
         if (sourceId !== selectedNodeId) setPanelPosition(null)
         setSelectedNodeId(sourceId)
@@ -2306,10 +2311,11 @@ export function CompoundGraphHome({
         setHighlightedEdgeIds(new Set())
         setHighlightedEdgeGroupIds(new Set())
         focusCameraOnNode(sourceId)
-        setSearchFeedback(`Loaded neighborhood for ${detail.primaryName}`)
+        setSearchFeedback(t('Loaded neighborhood for {name}', { name: detail.primaryName }))
       }
     } catch (err) {
-      setSearchFeedback(err instanceof Error ? err.message : 'Unable to locate this enzyme on the map.')
+      console.error('[map] enzyme locate failed', err)
+      setMapSearchFeedbackError(t('Unable to locate this enzyme on the map.'))
     } finally {
       setMapExpanding(false)
     }
@@ -2401,6 +2407,21 @@ export function CompoundGraphHome({
     clearSearchScope()
   }, [resetNonce])
 
+  /**
+   * 地图检索的竞态闸门。三种检索（关键词 / BLAST scope / 通路）共用一条序号：
+   * 任何一次新检索都会 abort 掉还在飞的上一次，并让它的响应作废 —— 否则
+   * 连按两次回车时后到的旧响应会把新图覆盖掉。
+   */
+  const mapSearchControllerRef = useRef<AbortController | null>(null)
+  const mapSearchSeqRef = useRef(0)
+  const beginMapSearch = () => {
+    mapSearchControllerRef.current?.abort()
+    const controller = new AbortController()
+    mapSearchControllerRef.current = controller
+    return { controller, seq: ++mapSearchSeqRef.current }
+  }
+  const mapSearchIsStale = (seq: number) => mapSearchSeqRef.current !== seq
+
   const runMapEnzymeSearch = async (query: string) => {
     // An enzyme keyword run owns the surface: leave pathway mode, drop any
     // pathway session, then fall back to the browse graph before showing the new result.
@@ -2409,6 +2430,7 @@ export function CompoundGraphHome({
     restoreBrowseGraph()
     const currentGraph = graphRef.current
     if (!currentGraph) return
+    const { controller, seq } = beginMapSearch()
     // A keyword scope supersedes any BLAST scope currently on the map.
     setBlastScope(null)
     setBlastHitMap(new Map())
@@ -2418,7 +2440,8 @@ export function CompoundGraphHome({
     setNoResult(false)
     setNoResultMessage(null)
     try {
-      const scope = await mapScopeSearch({ q: query, limitNodes: 90, sourceTypes: searchSet })
+      const scope = await mapScopeSearch({ q: query, limitNodes: 90, sourceTypes: searchSet, signal: controller.signal })
+      if (mapSearchIsStale(seq)) return
       const kind = scope.kind
       const emptyGraph = scope.graph.nodes.length === 0 && scope.graph.edgeGroups.length === 0
       if (kind === 'none' || emptyGraph) {
@@ -2477,9 +2500,11 @@ export function CompoundGraphHome({
         setHighlightedNodeIds(new Set([...hitEdges, ...hitGroups].flatMap((edge) => [edge.sourceCompoundId, edge.targetCompoundId])))
       }
     } catch (err) {
-      setSearchFeedback(err instanceof Error ? err.message : 'Map search failed')
+      if (mapSearchIsStale(seq)) return
+      console.error('[map] enzyme search failed', err)
+      setMapSearchFeedbackError(t('Map search failed'))
     } finally {
-      setEnzymeSearchLoading(false)
+      if (!mapSearchIsStale(seq)) setEnzymeSearchLoading(false)
     }
   }
 
@@ -2492,6 +2517,7 @@ export function CompoundGraphHome({
     restoreBrowseGraph()
     const currentGraph = graphRef.current
     if (!currentGraph) return
+    const { controller, seq } = beginMapSearch()
     setBlastLoading(true)
     setBlastScope(null)
     setNoResult(false)
@@ -2499,7 +2525,8 @@ export function CompoundGraphHome({
     try {
       const payload = session.payload
       const enzymeIds = payload.hits.map((hit) => hit.enzymeId)
-      const scopeGraph = await loadGraphForEnzymes(enzymeIds, { limitNodes: 90, sourceTypes: searchSet })
+      const scopeGraph = await loadGraphForEnzymes(enzymeIds, { limitNodes: 90, sourceTypes: searchSet, signal: controller.signal })
+      if (mapSearchIsStale(seq)) return
       const emptyGraph = scopeGraph.nodes.length === 0 && scopeGraph.edgeGroups.length === 0
       if (emptyGraph) {
         setBlastHitMap(new Map())
@@ -2535,12 +2562,14 @@ export function CompoundGraphHome({
         hits: payload.hits.length,
       })
     } catch (err) {
+      if (mapSearchIsStale(seq)) return
+      console.error('[map] blast scope failed', err)
       setBlastScope(null)
       setBlastHitMap(new Map())
       setEnzymeScopeHitIds(null)
-      setSearchFeedback(err instanceof Error ? err.message : 'Unable to draw the BLAST hits on the map.')
+      setMapSearchFeedbackError(t('Unable to draw the BLAST hits on the map.'))
     } finally {
-      setBlastLoading(false)
+      if (!mapSearchIsStale(seq)) setBlastLoading(false)
     }
   }
 
@@ -2855,6 +2884,7 @@ export function CompoundGraphHome({
     setBlastHitMap(new Map())
     setEnzymeScopeHitIds(null)
     setScopeSearch(null)
+    const { controller, seq } = beginMapSearch()
     try {
       const res = await runPathwaySearchApi({
         startCompoundId: payload.startCompoundId,
@@ -2865,7 +2895,9 @@ export function CompoundGraphHome({
         // are not silently dropped from the returned card list.
         limit: 40,
         sourceTypes: searchSet,
+        signal: controller.signal,
       })
+      if (mapSearchIsStale(seq)) return
       if (res.items.length === 0) {
         setNoResult(true)
         setNoResultMessage({
@@ -2896,9 +2928,10 @@ export function CompoundGraphHome({
       const first = res.items[0]
       if (first) selectPathwayCard(first)
     } catch (err) {
+      if (mapSearchIsStale(seq)) return
       setPathwayError(err instanceof Error ? err.message : 'Unable to search pathway.')
     } finally {
-      setPathwaySearchLoading(false)
+      if (!mapSearchIsStale(seq)) setPathwaySearchLoading(false)
     }
   }
 
@@ -3524,7 +3557,7 @@ export function CompoundGraphHome({
             {atlasTerms.map(([term, cn, en]) => <details key={term}><summary>{term}</summary>{zh ? cn : en}</details>)}
           </aside>}
         </div>
-        {loading && <div className="home-map-feedback" role="status"><Loader2 size={18} className="spin" /> {t('Loading graph…')}</div>}
+        {loading && <GraphLoader />}
         {error && !loading && (
           <div className="home-map-feedback error-state" role="alert">
             <X size={18} />
@@ -3534,7 +3567,9 @@ export function CompoundGraphHome({
         )}
         {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><Loader2 size={18} className="spin" /> {zh ? '正在扩展图谱…' : 'Expanding map…'}</div>}
         {pendingMapSearch && !loading && <div className="home-map-feedback map-search-transition" role="status"><Loader2 size={18} className="spin" /> {t('Updating map…')}</div>}
-        {searchFeedback && !loading && !error && <div className="home-search-feedback">{searchFeedback}</div>}
+        {searchFeedback && !loading && !error && (
+          <div className={`home-search-feedback ${searchFeedback.error ? 'is-error' : ''}`} role={searchFeedback.error ? 'alert' : 'status'}>{searchFeedback.text}</div>
+        )}
         {enzymeSearchLoading && !loading && (
           <div className="home-scope-feedback scope-loading">
             <Loader2 size={15} className="spin" /> {t('Searching the library…')}
@@ -3730,7 +3765,7 @@ export function CompoundGraphHome({
                   const singleUnitName = anyFilterActive
                     ? (singleUnit ? homeUnitLabel(singleUnit) : null)
                     : (pair.edges[0]?.card?.primaryName || pair.label)
-                  const pairLineLabel = labelCount > 1 ? (zh ? `酶 × ${labelCount}` : `enzyme × ${labelCount}`) : (singleUnitAccession || singleUnitName || 'enzyme')
+                  const pairLineLabel = labelCount > 1 ? (zh ? `酶 × ${labelCount}` : `enzyme × ${labelCount}`) : (singleUnitAccession || singleUnitName || (zh ? '酶' : 'enzyme'))
                   const highlightedPair = !selectedPairKey && (pairGroupIds.some((groupId) => highlightedEdgeGroupIds.has(groupId)) || pair.edgeIds.some((edgeId) => highlightedEdgeIds.has(edgeId)))
                   const pathwayPair = Boolean(activePathway && activePathwayStepKeys?.has(pair.key))
                   const pairActive = selectedPairKey === pair.key
@@ -4119,7 +4154,7 @@ export function CompoundGraphHome({
                   id: card.pathwayId,
                   kind: 'pathway',
                   name: `${compoundName(firstId)} → ${compoundName(lastId)}`,
-                  subtitle: `${card.stepCount} step${card.stepCount === 1 ? '' : 's'} · ${card.compoundIds.length} compound${card.compoundIds.length === 1 ? '' : 's'}`,
+                  subtitle: t('{steps} steps · {compounds} compounds', { steps: card.stepCount, compounds: card.compoundIds.length }),
                   description: card.summary,
                   tags: ['Pathway'],
                   fields: [],
@@ -4658,7 +4693,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
    *  section passes the reading line on the way. */
   const spyLockedRef = useRef(false)
   const spyReleaseTimer = useRef<number | null>(null)
-  const [copyNotice, setCopyNotice] = useState<{ x: number; y: number; key: number } | null>(null)
+  const [copyNotice, setCopyNotice] = useState<{ x: number; y: number; key: number; failed?: boolean } | null>(null)
   const copyNoticeTimer = useRef<number | null>(null)
 
   useEffect(() => () => {
@@ -4764,21 +4799,29 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
   const variantIsoforms = canonicalIsoform ? isoforms.filter((isoform) => isoform !== canonicalIsoform) : isoforms
 
   const handleCopySequence = async (sequence: string, point: { clientX: number; clientY: number }) => {
-    if (!sequence || !navigator.clipboard?.writeText) return
-    try {
-      await navigator.clipboard.writeText(sequence)
-    } catch {
-      return
-    }
     // Keep the pill wholly on-screen even when the button sits near an edge.
     const margin = 60
-    setCopyNotice({
+    const at = {
       x: Math.min(Math.max(point.clientX, margin), window.innerWidth - margin),
       y: Math.max(point.clientY, margin),
       key: Date.now(),
-    })
-    if (copyNoticeTimer.current) window.clearTimeout(copyNoticeTimer.current)
-    copyNoticeTimer.current = window.setTimeout(() => setCopyNotice(null), 1500)
+    }
+    const showNotice = (failed?: boolean) => {
+      setCopyNotice(failed ? { ...at, failed } : at)
+      if (copyNoticeTimer.current) window.clearTimeout(copyNoticeTimer.current)
+      copyNoticeTimer.current = window.setTimeout(() => setCopyNotice(null), 1500)
+    }
+    if (!sequence || !navigator.clipboard?.writeText) {
+      showNotice(true)
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(sequence)
+    } catch {
+      showNotice(true)
+      return
+    }
+    showNotice()
   }
 
   const handleDownload = async () => {
@@ -4881,6 +4924,9 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
                           {downloadState === 'loading' ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
                           {t('Export record')}
                         </button>
+                        {downloadState === 'error' && (
+                          <span className="enzyme-download-error" role="alert">{t('Export failed. Please try again.')}</span>
+                        )}
                       </div>
                     </div>
                     <div className="detail-card main-detail-card">
@@ -5093,8 +5139,8 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
       </section>
 
       {copyNotice && (
-        <div key={copyNotice.key} className="enzyme-copy-toast" role="status" style={{ left: copyNotice.x, top: copyNotice.y }}>
-          {t('Copied successfully')}
+        <div key={copyNotice.key} className={`enzyme-copy-toast ${copyNotice.failed ? 'is-error' : ''}`} role={copyNotice.failed ? 'alert' : 'status'} style={{ left: copyNotice.x, top: copyNotice.y }}>
+          {t(copyNotice.failed ? 'Copy failed' : 'Copied successfully')}
         </div>
       )}
     </div>
@@ -7092,7 +7138,7 @@ function PathwayEnzymePickerDrawer({
       id: pathwayEnzymeEntityId(card.pathwayId, steps.map((step) => ({ step: step.step, enzymeIds: selection[step.step] ?? [] }))),
       kind: 'pathway',
       name: `${names.get(firstId) ?? firstId} → ${names.get(lastId) ?? lastId}`,
-      subtitle: `${card.stepCount} step${card.stepCount === 1 ? '' : 's'} · ${card.compoundIds.length} compound${card.compoundIds.length === 1 ? '' : 's'}`,
+      subtitle: t('{steps} steps · {compounds} compounds', { steps: card.stepCount, compounds: card.compoundIds.length }),
       description: card.summary,
       tags: ['Pathway'],
       fields: [],
