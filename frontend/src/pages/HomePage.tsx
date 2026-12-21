@@ -22,6 +22,7 @@ export function HomePage({
   isQueued,
   mapSearch,
   mapSearchNonce,
+  onPathwayReady,
   onMapSearch,
   blastSession,
   autoBlastScope,
@@ -53,6 +54,7 @@ export function HomePage({
   mapSearch?: MapSearchRoute | null
   /** 同一个规格再提交一次时递增; 只由它触发重跑。 */
   mapSearchNonce?: number
+  onPathwayReady: (value: { spec: MapSearchRoute; nonce: number } | null) => void
   /** 地图请求把一次检索写进 URL (App 负责导航, 地图只消费结果)。 */
   onMapSearch?: (spec: MapSearchRoute | null) => void
   /** Last completed BLAST run; lets the map render the hit enzymes as a scope subgraph. */
@@ -80,6 +82,7 @@ export function HomePage({
       queueCount={queueCount}
       mapSearch={mapSearch}
       mapSearchNonce={mapSearchNonce}
+      onPathwayReady={onPathwayReady}
       onMapSearch={onMapSearch}
       blastSession={blastSession}
       autoBlastScope={autoBlastScope}

@@ -203,6 +203,24 @@
 
 /* ---------- 右侧工具 ---------- */
 
+.global-nav .return-pathway {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #ae8c42;
+  color: #102443;
+  background: #ffedbc;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.global-nav .return-pathway:hover { background: #ffdb85; }
+@media (max-width: 1020px) {
+  .global-nav .return-pathway span { display: none; }
+}
+
 .global-nav-tools {
   display: flex;
   align-items: center;

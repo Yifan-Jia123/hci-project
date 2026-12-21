@@ -88,6 +88,7 @@ function App() {
    * 光比对规格发现不了第二次提交。
    */
   const [mapSearchNonce, setMapSearchNonce] = useState(0)
+  const [savedPathway, setSavedPathway] = useState<{ spec: MapSearchRoute; nonce: number } | null>(null)
   const [blastOpen, setBlastOpen] = useState(false)
   /**
    * 结构检索抽屉提到这一层 —— 它原来是四个页面各开一份实例，
@@ -377,6 +378,15 @@ function App() {
    *  up (no signal — the resident map must keep whatever it was showing),
    *  `null` on a plain home, and the spec itself when a search is addressed. */
   const mapSearch = view === 'home' ? route.mapSearch ?? null : undefined
+  const showingPathway = mapSearch?.mode === 'pathway' && Boolean(mapSearch.start && mapSearch.end)
+  const temporaryMap = Boolean(savedPathway && !showingPathway && view === 'home')
+  const returnToPathway = () => {
+    if (!savedPathway) return
+    setAutoBlastScope(null)
+    setAssistantOpen(false)
+    setMapSearchNonce(savedPathway.nonce)
+    navigate({ view: 'home', mapSearch: savedPathway.spec })
+  }
 
   /**
    * The one place a map search reaches the address bar. The map is a consumer,
@@ -429,6 +439,7 @@ function App() {
    *  mounted now, that no longer happens by itself on remount, so we hand it
    *  an explicit reset signal. See `mapResetNonce`. */
   const resetHome = () => {
+    setSavedPathway(null)
     exitBlastSession()
     clearFilters()
     setMapResetNonce((nonce) => nonce + 1)
@@ -444,6 +455,7 @@ function App() {
    * — the map is not the surface being looked at.)
    */
   const handleSearchSetChange = (next: string[]) => {
+    setSavedPathway(null)
     setSearchSet(next)
     if (route.mapSearch) navigate({ view: 'home', mapSearch: null }, true)
   }
@@ -465,6 +477,7 @@ function App() {
       {/* 全局导航：所有页面共用这一条，页面自己的顶栏只剩「这一页做什么」。 */}
       <GlobalNav
         view={view}
+        onReturnPathway={savedPathway && !showingPathway ? returnToPathway : undefined}
         onNavigate={(next) => goTo(next)}
         searchSet={searchSet}
         onSearchSetChange={handleSearchSetChange}
@@ -484,9 +497,12 @@ function App() {
       <main className="main-area">
         {/* Loading detail must not suspend the resident graph and restart its fetch. */}
         <Suspense fallback={<GraphLoaderFallback />}>
-          {(view === 'home' || visitedMap) && (
+          {(view === 'home' || visitedMap) && (temporaryMap ? ['main', 'temporary'] : ['main']).map(slot => {
+            const parked = temporaryMap && slot === 'main'
+            return (
             <HomePage
-              hidden={view !== 'home'}
+              key={slot}
+              hidden={view !== 'home' || parked}
               resetNonce={mapResetNonce}
               queueCount={queueCount}
               entityCount={entities.length}
@@ -502,17 +518,19 @@ function App() {
               onQueueMany={queueEntities}
               openRecord={openRecord}
               isQueued={(id) => queuedIds.has(id)}
-              mapSearch={mapSearch}
-              mapSearchNonce={mapSearchNonce}
+              mapSearch={parked ? undefined : mapSearch}
+              mapSearchNonce={parked ? savedPathway?.nonce : mapSearchNonce}
+              onPathwayReady={setSavedPathway}
               onMapSearch={runMapSearch}
               blastSession={blastSession}
-              autoBlastScope={autoBlastScope}
+              autoBlastScope={parked ? null : autoBlastScope}
               onAutoBlastScopeConsumed={consumeBlastScope}
               onResetHome={resetHome}
               searchSet={searchSet}
               onSearchSetChange={handleSearchSetChange}
             />
-          )}
+            )
+          })}
 
         </Suspense>
 

@@ -13,7 +13,7 @@
  * 所以这里**不放搜索框**：首页搜的是图谱、检索页搜的是结果集，语义不同，
  * 塞进全局栏只会重新制造歧义。
  */
-import { ChevronDown, Languages, ListChecks, Menu, Network, Search } from 'lucide-react'
+import { ChevronDown, Languages, ListChecks, Menu, Network, Search, Undo2 } from 'lucide-react'
 import type { View } from '../lib/entities'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { SearchSetControl } from './SearchSetControl'
@@ -38,6 +38,7 @@ export function GlobalNav({
   onOpenBlast,
   onOpenStructure,
   onOpenTour,
+  onReturnPathway,
 }: {
   view: NavView
   onNavigate: (next: NavView) => void
@@ -47,6 +48,7 @@ export function GlobalNav({
   onOpenBlast: () => void
   onOpenStructure: () => void
   onOpenTour?: () => void
+  onReturnPathway?: () => void
 }) {
   const t = useT()
   const { lang, setLang } = useLang()
@@ -154,6 +156,13 @@ export function GlobalNav({
         <button type="button" onClick={() => help.current?.close()}>{t('Close')}</button>
       </dialog>
       <div className="global-nav-tools">
+        {onReturnPathway && (
+          <button type="button" className="return-pathway" onClick={onReturnPathway}
+            title={zh ? '返回原通路' : 'Return to pathway'} aria-label={zh ? '返回原通路' : 'Return to pathway'}>
+            <Undo2 size={16} aria-hidden="true" />
+            <span>{zh ? '返回原通路' : 'Return to pathway'}</span>
+          </button>
+        )}
         <div className="global-nav-lang" role="group" aria-label="Language / 语言">
           <Languages size={13} aria-hidden="true" />
           {LANGS.map((option) => (

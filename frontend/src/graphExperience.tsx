@@ -573,6 +573,7 @@ export function CompoundGraphHome({
   isQueued,
   mapSearch,
   mapSearchNonce,
+  onPathwayReady,
   onMapSearch,
   blastSession,
   autoBlastScope,
@@ -607,6 +608,7 @@ export function CompoundGraphHome({
   mapSearch?: MapSearchRoute | null
   /** 同一个规格被再次提交时递增 —— 只靠它发现「同一个词又按了一次回车」。 */
   mapSearchNonce?: number
+  onPathwayReady: (value: { spec: MapSearchRoute; nonce: number } | null) => void
   /** 把一次检索交给 App 写进 URL; 本组件只消费回流的 `mapSearch`。 */
   onMapSearch?: (spec: MapSearchRoute | null) => void
   /** Last completed BLAST run (for scoping the map to its hit enzymes). */
@@ -2647,6 +2649,7 @@ export function CompoundGraphHome({
       }
       // token 原样回放 —— 与 composer 交给 API 的是同一个契约(服务端自己解析
       // id / 裸 ChEBI 号 / 化合物名), 所以 `pathwaySession.query` 的标签也一模一样。
+      onPathwayReady(null)
       void runPathwaySearch({
         startCompoundId: mapSearch.start,
         endCompoundId: mapSearch.end,
@@ -2920,6 +2923,7 @@ export function CompoundGraphHome({
       cameraRef.current = { x: 0, y: 0 }
       const queryLabel = [payload.startCompoundId, ...payload.viaCompoundIds, payload.endCompoundId].join(' → ')
       setPathwaySession({ graph: res.graph, cards: res.items, total: res.total, query: queryLabel })
+      if (mapSearch?.mode === 'pathway') onPathwayReady({ spec: mapSearch, nonce: mapSearchNonce ?? 0 })
       // Collapse the search console into the condition summary so the union
       // graph + result cards read cleanly; clicking the summary brings it back.
       setComposerOpen(false)
