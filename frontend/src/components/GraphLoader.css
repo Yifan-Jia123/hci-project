@@ -15,17 +15,27 @@
   pointer-events: none;
 }
 
+.node-link-spin {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.node-link-spin-md { width: 193px; height: 84px; }
+.node-link-spin-sm { width: 96px; height: 42px; }
+.node-link-spin-xs { width: 68px; height: 30px; }
+
 .graph-loader-track {
   position: relative;
-  width: 193px;
-  height: 84px;
+  width: 100%;
+  height: 100%;
 }
 
 .graph-loader-track svg {
   display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.graph-loader-track span {
+.graph-loader-track > span {
   position: absolute;
   width: 14px;
   height: 14px;
@@ -33,6 +43,16 @@
   border-radius: 50%;
   background: #ffeb97;
   box-shadow: 0 0 14px 3px #ffdf7266;
+}
+.node-link-spin-sm .graph-loader-track > span {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 8px 2px #ffdf7266;
+}
+.node-link-spin-xs .graph-loader-track > span {
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 7px 1px #ffdf7266;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -47,14 +67,14 @@
     animation-delay: var(--loader-phase, 0ms);
   }
 
-  .graph-loader-track span {
+  .graph-loader-track > span {
     animation: graph-light var(--cycle) ease-in-out infinite;
     animation-delay: var(--loader-phase, 0ms);
   }
 
-  .graph-loader-track span:nth-of-type(2) { animation-name: graph-light-two; }
-  .graph-loader-track span:nth-of-type(3) { animation-name: graph-light-three; }
-  .graph-loader-track span:nth-of-type(4) { animation-name: graph-light-four; }
+  .graph-loader-track > span:nth-of-type(2) { animation-name: graph-light-two; }
+  .graph-loader-track > span:nth-of-type(3) { animation-name: graph-light-three; }
+  .graph-loader-track > span:nth-of-type(4) { animation-name: graph-light-four; }
 }
 
 /* The whole track blanks at the end of a cycle instead of each piece fading on
@@ -65,9 +85,10 @@
   96%, 100% { opacity: 0; }
 }
 
+/* Percentages keep the draw-in proportional at every spinner size. */
 @keyframes graph-connect {
-  0%, 5% { clip-path: inset(0 173px 0 0); }
-  65%, 100% { clip-path: inset(0 20px 0 0); }
+  0%, 5% { clip-path: inset(0 100% 0 0); }
+  65%, 100% { clip-path: inset(0 10.4% 0 0); }
 }
 
 @keyframes graph-light {

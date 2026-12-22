@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRight, Bot, ChevronRight, Dna, FlaskConical, Loader2, Route, Send, X } from 'lucide-react'
+import { ArrowRight, Bot, ChevronRight, Dna, FlaskConical, Route, Send, X } from 'lucide-react'
+import { NodeLinkSpin } from './GraphLoader'
 import { askDatabaseAssistant } from '../api'
 import type { AssistantReply } from '../api'
 import { useLang, translate } from '../lib/i18n'
@@ -162,7 +163,7 @@ export function DatabaseAssistant({
                 {message.error && <p className="database-assistant-error">{lang === 'zh' ? '查询失败，请稍后重试。' : 'Search failed. Please retry.'} <small>{translate(lang, message.error)}</small></p>}
               </div>
             ))}
-            {busy && <p className="database-assistant-loading"><Loader2 size={15} className="spin" />{lang === 'zh' ? '正在查询数据库…' : 'Searching database…'}</p>}
+            {busy && <p className="database-assistant-loading"><NodeLinkSpin size="xs" />{lang === 'zh' ? '正在查询数据库…' : 'Searching database…'}</p>}
           </div>
           <form className="database-assistant-form" onSubmit={(event) => { event.preventDefault(); void ask(draft) }}>
             <textarea

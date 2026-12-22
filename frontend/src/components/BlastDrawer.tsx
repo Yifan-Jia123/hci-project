@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUpRight, Check, Download, ExternalLink, FlaskConical, ListPlus, Loader2, ScanSearch, X } from 'lucide-react'
+import { NodeLinkSpin } from './GraphLoader'
 import { loadBlastSubjects, loadEnzymeDetail, runBlastSearch } from '../api'
 import { sourceLabel } from '../lib/sourceLabels'
 import type { BlastHit, BlastPayload } from '../api'
@@ -291,7 +292,7 @@ export function BlastDrawer({
 
           {running && (
             <div className="blast-feedback">
-              <Loader2 size={18} className="spin" />
+              <NodeLinkSpin size="sm" />
               {subjectCount === null
                 ? t('Aligning against the enzyme subject library…')
                 : t('Aligning against {count} enzyme subjects…', { count: subjectCount.toLocaleString() })}

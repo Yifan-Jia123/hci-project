@@ -2,6 +2,7 @@ import { ResultPagination, useLocalPagination } from './components/ResultPaginat
 import { GraphExportDialog } from './components/GraphExportDialog'
 import { ResultViewSwitch } from './components/ResultViewSwitch'
 import { useWorkspace } from './lib/workspace'
+import { useTheme } from './lib/theme'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
@@ -60,7 +61,7 @@ import { reviewStatusLabel, sourceLabel, sourceOptionsFromUnits } from './lib/so
 import type { Entity, EntityKind, PathwayEnzymeChoice, PathwayQueueStep } from './types'
 import type { MapSearchRoute } from './lib/routes'
 import { useLang, useT } from './lib/i18n'
-import { GraphLoader } from './components/GraphLoader'
+import { GraphLoader, NodeLinkSpin } from './components/GraphLoader'
 import { displayName, normalizeLookup, type DisplayOrder, compoundSearchNames, organismMatches } from './lib/chineseNames'
 import organismDomainData from './lib/organism-domains.json'
 
@@ -832,6 +833,7 @@ export function CompoundGraphHome({
   const [exportOpen, setExportOpen] = useState(false)
   const closeExport = useCallback(() => setExportOpen(false), [])
   const { settings: { nodeSize, edgeThickness, labelFontScale }, update } = useWorkspace()
+  const { theme } = useTheme()
   const setNodeSize = (value: number) => update({ nodeSize: value })
   const setEdgeThickness = (value: number) => update({ edgeThickness: value })
   const setLabelFontScale = (value: number) => update({ labelFontScale: value })
@@ -3570,19 +3572,19 @@ export function CompoundGraphHome({
             <button className="home-map-retry" type="button" onClick={() => setGraphRetryNonce((value) => value + 1)}>{t('Retry')}</button>
           </div>
         )}
-        {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><Loader2 size={18} className="spin" /> {zh ? '正在扩展图谱…' : 'Expanding map…'}</div>}
-        {pendingMapSearch && !loading && <div className="home-map-feedback map-search-transition" role="status"><Loader2 size={18} className="spin" /> {t('Updating map…')}</div>}
+        {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><NodeLinkSpin size="sm" /> {zh ? '正在扩展图谱…' : 'Expanding map…'}</div>}
+        {pendingMapSearch && !loading && <div className="home-map-feedback map-search-transition" role="status"><NodeLinkSpin size="sm" /> {t('Updating map…')}</div>}
         {searchFeedback && !loading && !error && (
           <div className={`home-search-feedback ${searchFeedback.error ? 'is-error' : ''}`} role={searchFeedback.error ? 'alert' : 'status'}>{searchFeedback.text}</div>
         )}
         {enzymeSearchLoading && !loading && (
           <div className="home-scope-feedback scope-loading">
-            <Loader2 size={15} className="spin" /> {t('Searching the library…')}
+            <NodeLinkSpin size="sm" /> {t('Searching the library…')}
           </div>
         )}
         {blastLoading && !loading && (
           <div className="home-scope-feedback scope-loading">
-            <Loader2 size={15} className="spin" /> {zh ? '正在绘制 BLAST 命中结果…' : 'Drawing BLAST hits on the map…'}
+            <NodeLinkSpin size="sm" /> {zh ? '正在绘制 BLAST 命中结果…' : 'Drawing BLAST hits on the map…'}
           </div>
         )}
         {searchMode === 'enzyme' && scopeSearch && !enzymeSearchLoading && (
@@ -3721,6 +3723,13 @@ export function CompoundGraphHome({
             onWheel={handleMapWheel}
           >
             <defs>
+              <radialGradient id="home-star-light">
+                <stop offset="0%" stopColor="#fffef1" />
+                <stop offset="22%" stopColor="#fff3be" />
+                <stop offset="48%" stopColor="#ffca58" />
+                <stop offset="78%" stopColor="#df9221" />
+                <stop offset="100%" stopColor="#a66514" />
+              </radialGradient>
               <radialGradient id="home-star">
                 <stop offset="0%" stopColor="#ffffff" />
                 <stop offset="28%" stopColor="#fffbe5" />
@@ -3926,6 +3935,9 @@ export function CompoundGraphHome({
                         onPointerCancel={finishNodeDrag}
                         onLostPointerCapture={finishNodeDrag}
                       />
+                      {theme === 'light' && (selected || highlighted) && (
+                        <circle className="home-map-node-ring" cx={0} cy={0} r={displayNodeSize + 0.35} aria-hidden="true" />
+                      )}
                       {traceGoal && traceReachable && (
                         <circle className="trace-goal-ring" cx={0} cy={0} r={displayNodeSize + 1.45} />
                       )}
@@ -4868,7 +4880,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
                 <button type="button" onClick={onOpenLibrary}>{zh ? '前往检索库' : 'Search library'}</button>
               </div>
             </>
-          ) : <><Loader2 size={18} className="spin" /> {t('Loading enzyme detail...')}</>}
+          ) : <><NodeLinkSpin size="sm" /> {t('Loading enzyme detail...')}</>}
         </section>
       </div>
     )
@@ -7212,7 +7224,7 @@ function PathwayEnzymePickerDrawer({
             </h4>
             {activeLoading ? (
               <p className="pw-drawer-step-loading">
-                <Loader2 size={14} className="pw-drawer-spin" /> {t('Loading enzymes for this step…')}
+                <NodeLinkSpin size="xs" /> {t('Loading enzymes for this step…')}
               </p>
             ) : activeCandidates.length === 0 ? (
               <p className="pw-drawer-step-empty">{t("No enzyme data for this step")}</p>

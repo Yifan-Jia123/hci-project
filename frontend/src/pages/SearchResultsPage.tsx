@@ -2,7 +2,8 @@ import type { FeedbackNotice } from '../components/OperationFeedback'
 import { ResultPagination } from '../components/ResultPagination'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { isString, isStringArray, useCachedState } from '../lib/browserCache'
-import { ArrowUpRight, Check, ListPlus, Loader2, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowUpRight, Check, ListPlus, Search, SlidersHorizontal, X } from 'lucide-react'
+import { NodeLinkSpin } from '../components/GraphLoader'
 import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
 import type { BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
 import { reviewStatusLabel, sourceLabel, sourceOptions } from '../lib/sourceLabels'
@@ -1100,7 +1101,7 @@ export function SearchResultsPage({
                       <div className="search-table-result-count" role="status">
                         {blastLoading && blastRows === null ? (
                           <>
-                            <Loader2 size={14} className="spin" />
+                            <NodeLinkSpin size="xs" />
                             Enriching…
                           </>
                         ) : (
@@ -1121,7 +1122,7 @@ export function SearchResultsPage({
                     <div className="search-table-summary-tools">
                       <div className="search-table-result-count" role="status">
                         {loading ? (
-                          <><Loader2 size={14} className="spin" />{t('Searching the library…')}</>
+                          <><NodeLinkSpin size="xs" />{t('Searching the library…')}</>
                         ) : payload && (
                           <>
                             <strong>{total}</strong> {lang === 'zh' ? '条酶记录' : total === 1 ? 'enzyme result' : 'enzyme results'}
@@ -1191,7 +1192,7 @@ export function SearchResultsPage({
 
                   {blastLoading && blastRows === null && (
                     <div className="search-table-feedback">
-                      <Loader2 size={18} className="spin" />
+                      <NodeLinkSpin size="sm" />
                       {t('Enriching BLAST hits with reaction rows…')}
                     </div>
                   )}

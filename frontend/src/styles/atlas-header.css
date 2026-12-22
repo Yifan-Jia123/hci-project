@@ -124,10 +124,21 @@
     position: absolute;
     width: max-content;
     left: calc(100% + 12px);
-    top: 8px;
-    padding: 3px;
-    background: #0a1c38ed;
-    border: 1px solid #ffffff40;
+    top: 0;
+    bottom: 0;
+  }
+  .home-search-toolbar-right .search-result-view-switch {
+    align-self: stretch;
+  }
+  .home-search-toolbar-right .search-result-view-switch .search-result-view-buttons {
+    height: 100%;
+    padding: 6px;
+    border: none;
+    border-radius: 28px;
+    box-shadow: inset 0 0 0 1px #e2d1af;
+  }
+  .home-search-toolbar-right .search-result-view-switch .search-result-view-buttons button {
+    height: 100%;
     border-radius: 22px;
   }
   .home-search-console.is-pathway .home-search-toolbar-right { display: none; }

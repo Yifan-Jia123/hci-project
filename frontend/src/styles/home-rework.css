@@ -2855,16 +2855,6 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   font-style: italic;
 }
 
-.pw-drawer-spin {
-  animation: pw-drawer-rot 0.9s linear infinite;
-}
-
-@keyframes pw-drawer-rot {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .pw-drawer-candidates {
   display: flex;
   flex-direction: column;
