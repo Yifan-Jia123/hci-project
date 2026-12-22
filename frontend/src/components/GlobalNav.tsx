@@ -6,15 +6,15 @@
  * 逐页变化、「检索集」在详情页被挤成竖排。用户没法建立稳定的心智模型。
  *
  * 分层原则（这是本次重构的核心）：
- *   全局栏 = 「去哪里」——品牌、三个主入口、跨页面工具（检索集 / BLAST /
+ *   全局栏 = 「去哪里」——品牌、搜索、下载清单、跨页面工具（检索集 / BLAST /
  *            结构检索 / 队列 / 语言）
  *   页面工具条 = 「这一页做什么」——搜索框、模式切换、筛选、导出设置
  *
- * 所以这里**不放搜索框**：首页搜的是图谱、检索页搜的是结果集，语义不同，
- * 塞进全局栏只会重新制造歧义。
+ * 搜索框和图谱、列表、卡片切换放在搜索页的工具栏。
  */
-import { ChevronDown, Languages, ListChecks, Menu, Network, Search, Undo2 } from 'lucide-react'
+import { ChevronDown, Languages, ListChecks, Menu, Moon, Search, Sun, Undo2 } from 'lucide-react'
 import type { View } from '../lib/entities'
+import type { Theme } from '../lib/theme'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { SearchSetControl } from './SearchSetControl'
 import { WorkspaceDialog } from './WorkspaceDialog'
@@ -24,8 +24,7 @@ import '../styles/keyboard.css'
 export type NavView = View
 
 const PRIMARY = [
-  { view: 'home', label: 'Graph Atlas', icon: Network, hint: 'Overview' },
-  { view: 'search', label: 'Search library', icon: Search, hint: 'Search library' },
+  { view: 'home', label: 'Search', icon: Search, hint: 'Search' },
   { view: 'downloads', label: 'Download list', icon: ListChecks, hint: 'Open download list' },
 ] as const
 
@@ -39,6 +38,8 @@ export function GlobalNav({
   onOpenStructure,
   onOpenTour,
   onReturnPathway,
+  theme,
+  onToggleTheme,
 }: {
   view: NavView
   onNavigate: (next: NavView) => void
@@ -49,6 +50,8 @@ export function GlobalNav({
   onOpenStructure: () => void
   onOpenTour?: () => void
   onReturnPathway?: () => void
+  theme: Theme
+  onToggleTheme: () => void
 }) {
   const t = useT()
   const { lang, setLang } = useLang()
@@ -56,7 +59,7 @@ export function GlobalNav({
   const workspace = useRef<HTMLDialogElement>(null)
   const zh = lang === 'zh'
   const shortcuts = [
-    ['/', zh ? '聚焦首页或检索库的搜索框' : 'Focus map or library search'],
+    ['/', zh ? '聚焦搜索框' : 'Focus search'],
     ['?', zh ? '查看快捷键' : 'Show shortcuts'],
     ['Tab', zh ? '切换控件，按住 Shift 反向切换' : 'Next control, Shift for previous'],
     ['↑ ↓ ← →', zh ? '星图平移，聚焦光点后切换光点' : 'Pan the map or move between focused dots'],
@@ -104,18 +107,22 @@ export function GlobalNav({
       <nav className="global-nav-primary" aria-label={t('Global navigation')}>
         {PRIMARY.map(({ view: target, label, icon: Icon, hint }) => {
           // 酶详情页属于「检索」这一支，所以高亮检索。
-          const active = view === target || (target === 'search' && view === 'enzyme')
+          const active = view === target || (target === 'home' && (view === 'search' || view === 'enzyme'))
           return (
             <button
               key={target}
               type="button"
               className={`global-nav-tab${target === 'downloads' ? ' global-nav-downloads' : ''}${active ? ' is-active' : ''}`}
-              onClick={() => onNavigate(target)}
+              onClick={() => {
+                if (target === 'home' && (view === 'home' || view === 'search')) {
+                  document.querySelector<HTMLInputElement>('.home-map-page:not(.map-hidden) .home-search-input')?.focus()
+                } else onNavigate(target)
+              }}
               aria-current={active ? 'page' : undefined}
               title={t(hint)}
             >
               <Icon size={16} aria-hidden="true" />
-              <span>{t(label)}</span>
+              <span>{target === 'home' && zh ? '搜索' : t(label)}</span>
               {target === 'downloads' && queueCount > 0 && <span className="global-nav-downloads-badge">{queueCount}</span>}
             </button>
           )
@@ -163,6 +170,11 @@ export function GlobalNav({
             <span>{zh ? '返回原通路' : 'Return to pathway'}</span>
           </button>
         )}
+        <button type="button" className="global-nav-theme" onClick={onToggleTheme}
+          title={theme === 'dark' ? (zh ? '切换到浅色模式' : 'Switch to light mode') : (zh ? '切换到深色模式' : 'Switch to dark mode')}
+          aria-label={theme === 'dark' ? (zh ? '切换到浅色模式' : 'Switch to light mode') : (zh ? '切换到深色模式' : 'Switch to dark mode')}>
+          {theme === 'dark' ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
+        </button>
         <div className="global-nav-lang" role="group" aria-label="Language / 语言">
           <Languages size={13} aria-hidden="true" />
           {LANGS.map((option) => (

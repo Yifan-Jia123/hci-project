@@ -1,5 +1,6 @@
 import { ResultPagination, useLocalPagination } from './components/ResultPagination'
 import { GraphExportDialog } from './components/GraphExportDialog'
+import { ResultViewSwitch } from './components/ResultViewSwitch'
 import { useWorkspace } from './lib/workspace'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import {
@@ -17,7 +18,6 @@ import {
   ExternalLink,
   Globe,
   Layers,
-  List,
   ListPlus,
   Link2,
   Loader2,
@@ -823,7 +823,7 @@ export function CompoundGraphHome({
     observer.observe(feedback)
     return () => observer.disconnect()
   }, [scopeSearch, blastScope, enzymeSearchLoading, blastLoading, searchMode])
-  const [searchValue, setSearchValue] = useState('')
+  const [searchValue, setSearchValue] = useState(mapSearch?.query ?? '')
   const [searchFocused, setSearchFocused] = useState(false)
   const [searchFilter, setSearchFilter] = useState<HomeSearchFilter>('all')
   const [librarySuggestions, setLibrarySuggestions] = useState<HomeSearchSuggestion[]>([])
@@ -2355,7 +2355,12 @@ export function CompoundGraphHome({
     if (mode === searchMode) return
     setSearchMode(mode)
     setSearchFocused(false)
-    if (mode === 'enzyme') clearPathwayResults()
+    if (mode === 'enzyme') {
+      clearPathwayResults()
+      // 切模式是用户亲手丢掉通路现场 —— App 里那份「可返回的通路」必须同步作废,
+      // 否则导航会留一颗返回按钮, 点回去却是一张没有通路的图。
+      onPathwayReady(null)
+    }
   }
 
   const restoreBrowseGraph = () => {
@@ -2579,6 +2584,9 @@ export function CompoundGraphHome({
    *  没接 App 时(独立用这个组件)退回本地清理。 */
   const clearSearchEverywhere = () => {
     clearSearchScope()
+    // 关掉结果卡是一次明确的「不要这次检索了」: 停放副本与返回按钮一起退场,
+    // 不为第二份地图实例和一颗失效的返回按钮付钱。
+    onPathwayReady(null)
     if (onMapSearch) onMapSearch(null)
   }
 
@@ -2876,6 +2884,8 @@ export function CompoundGraphHome({
   const runPathwaySearch = async (payload: PathwayComposerPayload) => {
     setSearchMode('pathway')
     clearPathwayResults()
+    // 提交一条新链即作废旧的保存态; 成功时下面会重新登记, 失败则不留失效按钮。
+    onPathwayReady(null)
     restoreBrowseGraph()
     const currentGraph = graphRef.current
     if (!currentGraph) return
@@ -3126,19 +3136,10 @@ export function CompoundGraphHome({
                     </button>
                   </div>
                   <div className="home-search-toolbar-right">
-                    {/* 跨页跳转做成单个幽灵按钮；页内布局切换只留在检索库页的结果条里。 */}
-                    <div className="home-result-modes" aria-hidden={searchMode === 'pathway'}>
-                      <button
-                        type="button"
-                        className="home-result-jump"
-                        aria-label={t("View result list")}
-                        title={t("View result list")}
-                        onClick={() => onOpenSearch(searchSummary.trim() || undefined)}
-                      >
-                        <List size={14} aria-hidden="true" />
-                        <span>{t("View result list")}</span>
-                      </button>
-                    </div>
+                    <ResultViewSwitch view="graph" onRecords={() => {
+                      if (blastScope || blastLoading || autoBlastScope) onOpenBlastTable()
+                      else onOpenSearch(searchValue.trim())
+                    }} />
                   </div>
                 </div>
                 <div className="home-search-body" key={searchMode}>

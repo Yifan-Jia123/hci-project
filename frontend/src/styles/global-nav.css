@@ -203,20 +203,30 @@
 
 /* ---------- 右侧工具 ---------- */
 
+/* 返回原通路: 导航里唯一的「回到上一现场」快捷方式。用描边幽灵样式,
+   实心金胶囊会比品牌字还跳, 也容易被误读成筛选状态。 */
 .global-nav .return-pathway {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border-radius: 8px;
-  border: 1px solid #ae8c42;
-  color: #102443;
-  background: #ffedbc;
-  font-weight: 600;
-  font-size: 13px;
+  border: 1px solid #c8a95c;
+  color: #7a5a13;
+  background: transparent;
+  font-weight: 650;
+  font-size: 12.5px;
   white-space: nowrap;
 }
-.global-nav .return-pathway:hover { background: #ffdb85; }
+.global-nav .return-pathway:hover { background: #f7e7bb; }
+/* 出现/消失会改变工具区宽度; 给一段入场动画, 让位移读起来是动效而不是跳变。 */
+@media (prefers-reduced-motion: no-preference) {
+  .global-nav .return-pathway { animation: return-pathway-in 0.22s ease-out both; }
+}
+@keyframes return-pathway-in {
+  from { opacity: 0; transform: translateX(6px); }
+  to { opacity: 1; transform: none; }
+}
 @media (max-width: 1020px) {
   .global-nav .return-pathway span { display: none; }
 }
@@ -227,6 +237,26 @@
   gap: 4px;
   margin-left: auto;
   flex: none;
+}
+
+/* 主题切换：圆形幽灵图标键，与语言胶囊同一视觉层级。
+   全局栏本身是奶白底，所以这里用墨色而不是栏上常见的浅色。 */
+.global-nav-theme {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(20, 39, 74, 0.28);
+  border-radius: 999px;
+  background: transparent;
+  color: #14274a;
+  cursor: pointer;
+}
+
+.global-nav-theme:hover {
+  background: rgba(20, 39, 74, 0.08);
+  color: #081a3a;
 }
 
 .global-nav-tool {

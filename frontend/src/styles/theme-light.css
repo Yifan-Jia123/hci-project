@@ -1,0 +1,893 @@
+/* ==========================================================================
+   浅色主题 —— 「学术纸本图谱」
+   --------------------------------------------------------------------------
+   设计原则：暖白底、深灰字、金色节点、清晰线条、无晕染、弱动效。
+   深色模式的发光、闪烁、模糊、半透明叠色在浅色下全部换成实色。
+
+   机制：所有规则都挂在 html[data-theme='light'] 下；切换入口在全局栏
+   （lib/theme.ts 负责持久化）。本表必须保持在所有基础样式之后加载
+   （styles.css 的最后一条 @import）。
+
+   色板（语义变量）：本表内一切颜色优先引用下面的变量，新增组件照此复用。
+   ========================================================================== */
+
+html[data-theme='light'] {
+  color-scheme: light;
+
+  /* —— 语义色板 —— */
+  --tl-page: #f4f0e4;        /* 页面背景 */
+  --tl-card: #fffdf7;        /* 卡片、面板背景 */
+  --tl-sub: #f3eedd;         /* 次级背景 */
+  --tl-head: #ede6d3;        /* 表格表头 */
+  --tl-title: #252b33;       /* 主标题 */
+  --tl-ink: #303640;         /* 正文文字 */
+  --tl-ink-2: #414852;       /* 次级文字 */
+  --tl-ink-3: #4b5563;       /* 辅助文字 */
+  --tl-link: #343b45;        /* 链接文字 */
+  --tl-placeholder: #555d68; /* 占位文字 */
+  --tl-disabled: #62666d;    /* 禁用文字 */
+  --tl-line: #d8d4c6;        /* 分割线 */
+  --tl-line-soft: #e9e5da;
+  --tl-primary: #10294e;     /* 主按钮、选中背景 */
+  --tl-on-primary: #fffdf7;  /* 选中状态文字 */
+  --tl-gold: #805710;        /* 金色强调 */
+  --tl-ring: #805710;        /* 选中外环、链接悬停 */
+  --tl-node: #b18436;        /* 普通图谱节点 */
+  --tl-node-hi: #956819;     /* 高亮/通路节点 */
+  --tl-ok: #0e6f5c;
+  --tl-danger: #a3352b;
+
+  color: var(--tl-ink);
+  background: var(--tl-page);
+
+  --bg: var(--tl-page);
+  --bg-soft: var(--tl-sub);
+  --panel: var(--tl-card);
+  --panel-2: var(--tl-sub);
+  --ink: var(--tl-ink);
+  --ink-muted: var(--tl-ink-2);
+  --line: rgba(20, 39, 74, 0.16);
+  --line-strong: rgba(20, 39, 74, 0.32);
+  --amber: var(--tl-gold);
+  --cyan: #1769aa;
+  --coral: var(--tl-danger);
+  --teal: var(--tl-ok);
+  --moss: #4c6f22;
+  --paper: var(--tl-card);
+  --paper-muted: var(--tl-head);
+  --shadow: 0 22px 50px rgba(20, 39, 74, 0.16);
+}
+
+/* 标题统一深灰；组件级标题规则（更高特异性）不受影响。 */
+html[data-theme='light'] :is(h1, h2, h3, h4) {
+  color: var(--tl-title);
+}
+
+/* ---------- 首页星图：夜空 → 纸面 ---------- */
+
+html[data-theme='light'] .home-map-page .atlas-live-stage {
+  --atlas-background-image: none;
+  background:
+    radial-gradient(ellipse at 53% 54%, rgba(255, 255, 255, 0.75), rgba(255, 251, 240, 0.35) 55%, rgba(228, 220, 198, 0.5) 95%),
+    var(--tl-page);
+}
+
+html[data-theme='light'] .atlas-live-stage .graph-top-nav.page-toolbar,
+html[data-theme='light'] .atlas-live-stage .graph-filter-sidebar,
+html[data-theme='light'] .graph-top-nav {
+  background: linear-gradient(125deg, rgba(255, 253, 247, 0.94), rgba(246, 240, 226, 0.92));
+  border-color: var(--tl-line);
+  box-shadow: 0 10px 32px rgba(20, 39, 74, 0.12);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page {
+  --graph-gold: var(--tl-gold);
+  --graph-navy: var(--tl-card);
+  --graph-navy-2: var(--tl-sub);
+  --graph-line: #b9ae8f;
+}
+
+/* ---------- 图谱节点：干净、克制的学术样式 ----------
+   无晕染、无闪烁、无模糊；实色金点、同色系交互反馈。
+   覆盖选择器逐条镜像 app.css 原始选择器再加主题前缀，确保特异性必胜。 */
+
+/* 基础圆点：实色、无描边、无投影。 */
+html[data-theme='light'] .home-map-page .home-map-node .home-map-node-dot {
+  fill: var(--tl-node);
+  stroke: none;
+  filter: none;
+  opacity: 1;
+}
+
+/* 过渡统一 150ms（基础规则 300ms）。 */
+html[data-theme='light'] .home-map-page .home-map-camera .home-map-node-dot {
+  transition: scale 150ms ease, opacity 150ms ease, filter 150ms ease, transform 150ms ease;
+}
+
+/* 去掉景深缩放（app.css「Keep the hit area stable」条）。 */
+html[data-theme='light'] .home-map-camera .map-base .home-map-node:not(.selected, .highlighted, .pathway, .dragging) .home-map-node-dot {
+  scale: 1;
+}
+
+/* 去掉金色 drop-shadow 晕染与透明度浮动（app.css 5434 一带）。 */
+html[data-theme='light'] .home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging) .home-map-node-dot:not(:focus-visible) {
+  opacity: 1;
+  filter: none;
+}
+
+/* 去掉 star-twinkle 闪烁动画。 */
+html[data-theme='light'] .home-map-svg:not(.is-dragging) .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging, .is-distant, .trace-current, .trace-reachable, .trace-goal) .home-map-node-dot:not(:focus-visible) {
+  animation: none;
+}
+
+/* 远景节点只降透明度，不模糊。 */
+html[data-theme='light'] .home-map-camera.has-depth-focus .map-base .is-distant:not(:hover, :focus-within) {
+  opacity: 0.45;
+  filter: none;
+}
+
+/* 前景缩放从 1.16 收敛到 6%；前景连线去亮度增强与蓝色投影。 */
+html[data-theme='light'] .home-map-camera .map-foreground .home-map-node-dot {
+  scale: 1.06;
+}
+
+html[data-theme='light'] .home-map-camera .map-foreground .home-map-edge-group {
+  filter: none;
+}
+
+/* 悬停：原色不变，仅放大 5%，不加描边。 */
+html[data-theme='light'] .home-map-page .home-map-node:hover .home-map-node-dot {
+  stroke: none;
+  filter: none;
+  transform: scale(1.05);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* 邻居节点：深金细描边。 */
+html[data-theme='light'] .home-map-page .home-map-node.neighbor .home-map-node-dot {
+  stroke: #987025;
+  stroke-width: 0.22;
+}
+
+/* 选中/高亮：颜色不变，深金色细外环，间隔约 2px。 */
+html[data-theme='light'] .home-map-page .home-map-node:is(.selected, .highlighted) .home-map-node-dot {
+  fill: var(--tl-node);
+  stroke: none;
+  filter: none;
+  outline: 1.5px solid var(--tl-ring);
+  outline-offset: 2px;
+}
+
+/* 通路节点：深金色实心。 */
+html[data-theme='light'] .home-map-page .home-map-node.pathway .home-map-node-dot {
+  fill: var(--tl-node-hi);
+  stroke: none;
+  filter: none;
+}
+
+/* 拖动：保持原色。 */
+html[data-theme='light'] .home-map-page .home-map-node.dragging .home-map-node-dot {
+  fill: var(--tl-node);
+  stroke: none;
+}
+
+/* ---------- 图谱连线与文字 ---------- */
+
+/* 普通连线：灰蓝色，适度提高不透明度。 */
+html[data-theme='light'] .home-map-page .home-map-path,
+html[data-theme='light'] .home-map-page .live-expanded-edge {
+  stroke: #8493a5;
+  stroke-opacity: 0.9;
+}
+
+html[data-theme='light'] .home-map-page .home-map-path.multi {
+  stroke: #6f7f92;
+}
+
+html[data-theme='light'] .home-map-page :is(.home-map-path, .live-expanded-edge):is(.active, .highlighted, .pathway, .selected) {
+  stroke: var(--tl-ring);
+}
+
+/* 连线标签：深灰字 + 纸白描边，字重 400（基础规则是近白字 + 深描边）。 */
+html[data-theme='light'] .home-map-page :is(.home-edge-label, .expanded-edge-label) {
+  fill: #374151;
+  stroke: var(--tl-card);
+  font-weight: 400;
+}
+
+/* 标签不再靠降透明度区分层级，保证对比度。 */
+html[data-theme='light'] .home-map-page .home-edge-label {
+  opacity: 0.9;
+}
+
+html[data-theme='light'] .home-map-page .home-edge-label.is-visible,
+html[data-theme='light'] .home-map-page .home-map-edge-group:hover .home-edge-label,
+html[data-theme='light'] .home-map-page .expanded-edge-label {
+  opacity: 1;
+}
+
+/* 节点名：中性深灰，字重 600，纸白描边。 */
+html[data-theme='light'] .home-map-page .home-map-node text {
+  fill: #303640;
+  stroke: var(--tl-card);
+  font-weight: 600;
+}
+
+html[data-theme='light'] .home-map-node-name {
+  fill: #303640;
+  stroke: var(--tl-card);
+}
+
+html[data-theme='light'] .home-map-page .home-map-node.trace-reachable .home-map-node-name {
+  fill: var(--tl-ok);
+}
+
+/* ---------- 筛选侧栏：逐组件定义，不用通配 ---------- */
+
+html[data-theme='light'] .home-map-page .graph-filter-sidebar {
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page .home-filter-head,
+html[data-theme='light'] .home-map-page .home-filter-head .graph-filter-title,
+html[data-theme='light'] .home-map-page .graph-filter-sidebar .mapping-pill > button {
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page .home-filter-label,
+html[data-theme='light'] .home-map-page .home-score-row .home-filter-label,
+html[data-theme='light'] .home-map-page .home-filter-section-icon {
+  color: var(--tl-ink-2);
+}
+
+/* 分组卡片：透明白叠加 → 浅米色。 */
+html[data-theme='light'] .home-map-page .home-filter-group,
+html[data-theme='light'] .home-map-page .graph-filter-sidebar .home-filter-group {
+  background: var(--tl-sub);
+  border-color: var(--tl-line-soft);
+}
+
+/* 胶囊筛选项：默认浅底深字，选中藏青底白字。 */
+html[data-theme='light'] .home-map-page .home-domain-segments .home-chip {
+  border-color: var(--tl-line);
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page .home-domain-segments .home-chip:hover {
+  background: var(--tl-head);
+}
+
+html[data-theme='light'] .home-map-page .home-domain-segments .home-chip.on {
+  border-color: var(--tl-primary);
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+
+/* 参数数值与滑轨。 */
+html[data-theme='light'] .home-map-page .home-filter-subgroup .control-value {
+  color: var(--tl-ink);
+  font-weight: 600;
+}
+
+html[data-theme='light'] .home-map-page .home-filter-subgroup .control-slider {
+  background: #e6dcc0;
+  accent-color: var(--tl-gold);
+}
+
+/* 流向图例：文字与两个色标都压深。 */
+html[data-theme='light'] .home-map-page .flow-legend {
+  border-color: var(--tl-line);
+  background: var(--tl-sub);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page .flow-legend strong {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .home-map-page .flow-legend b {
+  color: #1769aa;
+}
+
+html[data-theme='light'] .home-map-page .flow-legend > div:nth-child(3) b {
+  color: #94620d;
+}
+
+/* 下拉框与缩放控件：补边界与悬停底。 */
+html[data-theme='light'] .home-map-page .home-filter-select {
+  border-color: var(--tl-line);
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page .home-filter-select:hover {
+  background: var(--tl-head);
+}
+
+html[data-theme='light'] .home-map-page .graph-zoom-controls {
+  border-top-color: var(--tl-line);
+}
+
+html[data-theme='light'] .home-map-page .graph-zoom-controls button {
+  border-color: var(--tl-line);
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page .graph-zoom-controls button:hover {
+  background: var(--tl-head);
+}
+
+html[data-theme='light'] .home-map-page .graph-zoom-controls span {
+  border-top-color: var(--tl-line);
+  border-bottom-color: var(--tl-line);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .graph-filter-sidebar .mapping-pill > button[aria-expanded='true'] {
+  background: var(--tl-head);
+  color: var(--tl-gold);
+}
+
+/* 搜索栏右侧结果按钮：与搜索框同底，仅主操作保留强调色。 */
+html[data-theme='light'] .home-map-page .home-result-toggle {
+  border-color: var(--tl-line);
+  background: var(--tl-card);
+}
+
+html[data-theme='light'] .home-map-page .home-result-toggle button {
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page .home-result-toggle button:hover {
+  background: var(--tl-head);
+}
+
+html[data-theme='light'] .home-map-page .home-result-toggle button.on,
+html[data-theme='light'] .home-map-page .home-result-toggle button[aria-pressed='true'] {
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+
+/* 地图内浮层菜单。 */
+html[data-theme='light'] .home-map-page .control-home-menu {
+  background: linear-gradient(125deg, var(--tl-card), var(--tl-sub));
+  border-color: var(--tl-line);
+  color: var(--tl-ink);
+}
+
+/* ---------- 缩略总览 ---------- */
+
+html[data-theme='light'] .atlas-overview {
+  border-color: var(--tl-line);
+  background: rgba(255, 253, 247, 0.6);
+}
+
+html[data-theme='light'] .atlas-overview:hover,
+html[data-theme='light'] .atlas-overview:active {
+  background-color: rgba(255, 253, 247, 0.85);
+}
+
+/* 缩略图连线：灰蓝、透明度 0.6。 */
+html[data-theme='light'] .atlas-overview path[stroke='#98b9e3'] {
+  stroke: #64748b;
+  stroke-opacity: 0.6;
+}
+
+html[data-theme='light'] .atlas-overview rect {
+  stroke: var(--tl-gold);
+}
+
+/* 收起态的检索/通路条。 */
+html[data-theme='light'] .home-map-page .home-search-summary {
+  background: linear-gradient(125deg, rgba(255, 253, 247, 0.95), rgba(246, 240, 226, 0.92));
+  border-color: var(--tl-line);
+  color: var(--tl-ink);
+  box-shadow: 0 10px 26px rgba(20, 39, 74, 0.12);
+}
+
+html[data-theme='light'] .home-map-page .home-search-summary :is(span, strong, b, small, em) {
+  color: var(--tl-ink);
+}
+
+/* ---------- 下载页：整页浅色化 ----------
+   深色模式是「藏青底 + 奶黄块」；浅色模式整页翻纸面，
+   藏青只留在选中态与主按钮上。 */
+
+html[data-theme='light'] .home-map-page.downloads-atlas-page {
+  --atlas-background-image: none;
+  --celestial-paper: var(--tl-card);
+  --celestial-ink: var(--tl-ink);
+  --celestial-muted: var(--tl-ink-2);
+  --celestial-line: var(--tl-line);
+  --celestial-line-soft: var(--tl-line-soft);
+  --queue-surface: var(--tl-card);
+  --queue-header: var(--tl-head);
+  color-scheme: light;
+  scrollbar-color: #c9c2ae var(--tl-sub);
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 252, 240, 0.9), rgba(244, 235, 208, 0.55) 60%, rgba(232, 220, 188, 0.75) 95%),
+    var(--tl-page);
+}
+
+/* 面板的写死藏青渐变翻暖白。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page .section-panel {
+  background: var(--tl-card);
+  color: var(--tl-ink);
+  box-shadow: 0 10px 32px rgba(20, 39, 74, 0.1);
+}
+
+/* 表头浅米 + 藏青加粗；数据行白底深字；悬停与表头区分。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .download-table-header {
+  background: var(--tl-head);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .download-row,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-panel-group .download-row {
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-panel-group .download-row:hover {
+  background: #f5eed9;
+}
+
+/* 空列表提示区。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .empty-home {
+  background: #f8f5eb;
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-empty small {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-empty-action {
+  border-color: var(--tl-line);
+  color: var(--tl-gold);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-empty-action:hover,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-empty-action:focus-visible {
+  border-color: var(--tl-gold);
+  background: var(--tl-head);
+}
+
+/* 格式选择：未选中浅底深字，选中藏青底白字。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-format-item {
+  border-color: var(--tl-line);
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-format-item:hover {
+  background: var(--tl-head);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-format-item.is-selected {
+  border-color: var(--tl-primary);
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+
+/* 字段选择：去深蓝分组底，选中字段浅金。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-field-group {
+  background: var(--tl-sub);
+  border-color: var(--tl-line-soft);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-field-group > summary {
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-field-item {
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-field-group > summary span.is-on,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-field-item.is-on {
+  background: #f2e3b6;
+  color: var(--tl-ink);
+}
+
+/* 分类标签页：未选中浅色，选中藏青。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-tabbar .downloads-tab {
+  background: var(--tl-sub);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-tabbar .downloads-tab span {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-tabbar .downloads-tab.active {
+  border-color: var(--tl-primary);
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-tabbar .downloads-tab.active span {
+  color: var(--tl-on-primary);
+}
+
+/* 清空/删除：深红字 + 浅红悬停。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab,
+html[data-theme='light'] .app-shell:not(.home-shell) .download-row button.download-remove {
+  color: var(--tl-danger);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-tabbar .downloads-clear-tab:hover:not(:disabled),
+html[data-theme='light'] .app-shell:not(.home-shell) .download-row button.download-remove:hover {
+  background: rgba(163, 53, 43, 0.1);
+  color: var(--tl-danger);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .download-row button {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .download-row button:hover {
+  background: #f5eed9;
+  color: var(--tl-ink);
+}
+
+/* 禁用态：浅灰底灰字。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page button:disabled {
+  background: #e7e2d4;
+  border-color: var(--tl-line);
+  color: #8b8778;
+}
+
+/* ---------- 检索结果页 ---------- */
+
+html[data-theme='light'] .app-shell:not(.home-shell) {
+  background: var(--tl-page);
+}
+
+html[data-theme='light'] .search-table-stage {
+  background: var(--tl-page);
+}
+
+html[data-theme='light'] .search-table-empty-state,
+html[data-theme='light'] .search-table-no-results {
+  background: var(--tl-card);
+  border-color: var(--tl-line);
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .search-table-empty-state h2,
+html[data-theme='light'] .search-table-no-results h3 {
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .search-table-empty-state p,
+html[data-theme='light'] .search-table-no-results p {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .search-table-feedback {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .search-table-feedback.error-state {
+  border-color: rgba(163, 53, 43, 0.4);
+  color: var(--tl-danger);
+}
+
+/* ---------- 新手引导卡 ---------- */
+
+html[data-theme='light'] .atlas-tour {
+  background: linear-gradient(135deg, #fffdf7f2, #f6efdcf2);
+  color: var(--tl-ink);
+  border-color: rgba(200, 169, 92, 0.55);
+  box-shadow: 0 12px 45px rgba(20, 39, 74, 0.2);
+}
+
+html[data-theme='light'] .atlas-tour p { color: var(--tl-ink-2); }
+
+html[data-theme='light'] .atlas-tour-label { color: var(--tl-gold); }
+
+html[data-theme='light'] .atlas-tour-actions button { color: var(--tl-ink); }
+
+html[data-theme='light'] .atlas-tour-actions button:hover { background: rgba(20, 39, 74, 0.08); }
+
+html[data-theme='light'] .atlas-tour-actions button:last-child { background: var(--tl-primary); color: var(--tl-on-primary); }
+
+html[data-theme='light'] .atlas-tour-actions button:last-child:hover { background: #1a3a68; }
+
+/* ---------- 加载遮罩 ---------- */
+
+html[data-theme='light'] .graph-loader,
+html[data-theme='light'] .graph-loader-fallback {
+  background: rgba(250, 246, 234, 0.94);
+  color: var(--tl-ink-2);
+}
+
+/* ---------- 工具抽屉：纸面工作台 ----------
+   抽屉整体翻浅色，藏青只保留在主按钮上作品牌强调。 */
+
+html[data-theme='light'] .structure-drawer,
+html[data-theme='light'] .blast-drawer {
+  --ink: var(--tl-ink);
+  --ink-muted: var(--tl-ink-2);
+  --panel: var(--tl-card);
+  --teal: var(--tl-ok);
+  --cyan: #1769aa;
+  --line: var(--tl-line);
+  --line-strong: #b9b2a0;
+  background: #faf7ec;
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .structure-drawer .structure-drawer-head,
+html[data-theme='light'] .blast-drawer .blast-drawer-head,
+html[data-theme='light'] .blast-drawer .blast-drawer-footer {
+  background: var(--tl-head);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .blast-drawer .blast-query-card,
+html[data-theme='light'] .blast-drawer .blast-hit,
+html[data-theme='light'] .blast-drawer .blast-clear,
+html[data-theme='light'] .blast-drawer .blast-example,
+html[data-theme='light'] .blast-drawer .blast-empty-panel,
+html[data-theme='light'] .structure-drawer .structure-drawer-hit {
+  background: var(--tl-sub);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .blast-drawer .blast-query-input {
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .blast-drawer .blast-query-input::placeholder {
+  color: var(--tl-ink-3);
+}
+
+html[data-theme='light'] .blast-drawer .blast-query-input:focus {
+  border-color: var(--tl-gold);
+  box-shadow: 0 0 0 3px rgba(138, 90, 16, 0.14);
+}
+
+/* 结构检索：白色绘图区、浅色工具栏、深色图标。 */
+html[data-theme='light'] .structure-editor-block,
+html[data-theme='light'] .structure-drawer .structure-drawer-hit-img {
+  background: #ffffff;
+}
+
+html[data-theme='light'] .structure-drawer .structure-drawer-icon,
+html[data-theme='light'] .structure-drawer .structure-drawer-status:not(.is-error) {
+  color: var(--tl-ink-2);
+}
+
+/* 酶详情抽屉：暖白卡片、深金小标题。 */
+html[data-theme='light'] .pw-enzyme-drawer {
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .pw-enzyme-drawer :is(h3, h4) {
+  color: var(--tl-gold);
+}
+
+/* ---------- 弹窗与浮层 ---------- */
+
+/* 搜索栏右侧「查看结果列表」：与搜索框同底，不再整块藏青。 */
+html[data-theme='light'] .home-map-page .home-result-jump {
+  border: 1px solid var(--tl-line);
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .home-map-page .home-result-jump:hover {
+  background: var(--tl-head);
+}
+
+/* 下载/检索页侧栏：写死的白字与徽章翻墨色。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .search-sidebar {
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .search-sidebar .panel-header h2,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-sidebar .panel-header h2,
+html[data-theme='light'] .app-shell:not(.home-shell) .search-sidebar .panel-kicker,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-sidebar .panel-kicker,
+html[data-theme='light'] .app-shell:not(.home-shell) .search-sidebar-label,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-option-label {
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-column-count {
+  background: var(--tl-head);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-column-quick button,
+html[data-theme='light'] .app-shell:not(.home-shell) .chip-button,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-column-item {
+  border-color: var(--tl-line);
+  background: var(--tl-card);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-column-quick button:hover,
+html[data-theme='light'] .app-shell:not(.home-shell) .chip-button:hover,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-column-item:hover {
+  background: var(--tl-head);
+}
+
+/* 提交条：藏青底翻浅米，禁用按钮保持浅灰。 */
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-sidebar div:has(> .download-submit-pill) {
+  background: var(--tl-head);
+}
+
+html[data-theme='light'] dialog {
+  background: var(--tl-card);
+  border-color: var(--tl-line);
+  color: var(--tl-ink);
+  box-shadow: 0 22px 50px rgba(20, 39, 74, 0.18);
+}
+
+/* ---------- BLAST 抽屉收尾 ----------
+   空闲面板的半透明深蓝叠在暖白上会变灰块；深色模式那组「金字组件」
+   （tool-drawers.css）在浅底上对比度不足，统一翻深金。 */
+
+html[data-theme='light'] .blast-drawer .blast-drawer-idle {
+  background: var(--tl-sub);
+  border-color: var(--tl-line);
+}
+
+html[data-theme='light'] .blast-drawer .blast-error-panel {
+  background: rgba(163, 53, 43, 0.08);
+  color: var(--tl-danger);
+}
+
+html[data-theme='light'] .blast-drawer .blast-feedback {
+  background: rgba(14, 111, 92, 0.08);
+  color: var(--tl-ok);
+}
+
+html[data-theme='light'] .blast-drawer .blast-query-error {
+  color: var(--tl-danger);
+}
+
+html[data-theme='light'] .blast-drawer .blast-threshold button.on {
+  background: var(--tl-primary);
+  border-color: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+
+html[data-theme='light'] .blast-drawer .blast-pool-chip,
+html[data-theme='light'] .blast-drawer .blast-subject-tag,
+html[data-theme='light'] .blast-drawer .blast-queue.checked,
+html[data-theme='light'] .blast-drawer .blast-drawer-download,
+html[data-theme='light'] .blast-drawer .blast-view-action,
+html[data-theme='light'] .blast-drawer .blast-view-action.map {
+  color: var(--tl-gold);
+  border-color: rgba(138, 90, 16, 0.45);
+  background: rgba(138, 90, 16, 0.1);
+}
+
+html[data-theme='light'] .blast-drawer .blast-drawer-icon,
+html[data-theme='light'] .blast-drawer .blast-hit-uniprot,
+html[data-theme='light'] .blast-drawer .blast-example-inline,
+html[data-theme='light'] .blast-drawer .blast-open-link,
+html[data-theme='light'] .blast-drawer .blast-view-copy strong {
+  color: var(--tl-gold);
+}
+
+html[data-theme='light'] .blast-drawer .blast-view-bar,
+html[data-theme='light'] .blast-drawer .blast-scope-note {
+  border-color: var(--tl-line);
+  background: var(--tl-sub);
+}
+
+html[data-theme='light'] .blast-drawer .blast-hit {
+  border-left-color: var(--tl-gold);
+}
+
+html[data-theme='light'] .structure-drawer .structure-drawer-hit-transfer {
+  color: var(--tl-ink-2);
+}
+
+/* ---------- 数据库助手 ----------
+   对话区本来就是浅色气泡（问=浅金、答=白卡），只翻外壳：
+   藏青渐变头翻浅米，冷白边框翻暖灰。 */
+
+html[data-theme='light'] .database-assistant-panel {
+  background: var(--tl-card);
+  border-color: var(--tl-line);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .database-assistant-header {
+  background: var(--tl-head);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .database-assistant-title svg {
+  color: var(--tl-gold);
+  background: rgba(138, 90, 16, 0.1);
+}
+
+html[data-theme='light'] .database-assistant-header button:hover {
+  background: rgba(20, 39, 74, 0.08);
+}
+
+html[data-theme='light'] .database-assistant-context {
+  border-color: var(--tl-line-soft);
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .database-assistant-welcome h2 { color: var(--tl-ink); }
+
+html[data-theme='light'] .database-assistant-welcome p,
+html[data-theme='light'] .database-assistant-loading,
+html[data-theme='light'] .database-assistant-form small,
+html[data-theme='light'] .database-assistant-references small {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .database-assistant-error { color: var(--tl-danger); }
+
+html[data-theme='light'] .database-assistant-answer {
+  background: #ffffff;
+  border-color: var(--tl-line-soft);
+}
+
+html[data-theme='light'] .database-assistant-question {
+  background: #f6e7c4;
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .database-assistant-examples button,
+html[data-theme='light'] .database-assistant-references button {
+  background: var(--tl-card);
+  border-color: var(--tl-line-soft);
+  color: var(--tl-ink);
+}
+
+html[data-theme='light'] .database-assistant-examples button:hover,
+html[data-theme='light'] .database-assistant-references button:hover {
+  background: var(--tl-sub);
+  border-color: #cf9e40;
+}
+
+html[data-theme='light'] .database-assistant-form {
+  background: var(--tl-card);
+  border-color: var(--tl-line);
+}
+
+html[data-theme='light'] .database-assistant-form textarea {
+  background: transparent;
+  color: var(--tl-ink);
+  -webkit-text-fill-color: var(--tl-ink);
+}
+
+html[data-theme='light'] .database-assistant-form textarea::placeholder {
+  -webkit-text-fill-color: var(--tl-ink-3);
+}
+
+html[data-theme='light'] .database-assistant-form button {
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+
+html[data-theme='light'] .database-assistant-form button:disabled {
+  background: #e7e2d4;
+  color: #8b8778;
+}
+
+/* 验收线：关键控件边界 ≥3:1。纸面上的浅灰描边不够，
+   缩放钮、下拉框、E-value 胶囊统一用灰蓝描边。 */
+html[data-theme='light'] .home-map-page .graph-zoom-controls button,
+html[data-theme='light'] .home-map-page .home-filter-select,
+html[data-theme='light'] .blast-drawer .blast-threshold button {
+  border-color: #7d8494;
+}

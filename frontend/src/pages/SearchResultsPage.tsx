@@ -12,7 +12,7 @@ import { organismLabel, organismMatches } from '../lib/chineseNames'
 import { BatchSelectionBar } from '../components/BatchSelectionBar'
 import { RecordComparison } from '../components/RecordComparison'
 import { AssistantTrigger } from '../components/DatabaseAssistant'
-import { ResultViewSwitch, type ResultView } from '../components/ResultViewSwitch'
+import { ResultViewSwitch } from '../components/ResultViewSwitch'
 import { useWorkspace } from '../lib/workspace'
 import { SearchResultsTable } from '../components/SearchResultsTable'
 import { displayRowKey, formatEValue, isEcPlaceholder, presentEcNumbers, type DisplayRow } from '../lib/searchRows'
@@ -205,6 +205,7 @@ export function SearchResultsPage({
   onOpenAssistant,
   query,
   setQuery,
+  onOpenGraph,
   onOpenPathwaySearch,
   onOpenEnzyme,
   onToggleQueue,
@@ -222,6 +223,7 @@ export function SearchResultsPage({
   onOpenAssistant: () => void
   query: string
   setQuery: (value: string) => void
+  onOpenGraph: (query: string) => void
   onOpenPathwaySearch: () => void
   onOpenEnzyme: (enzymeId: string, references?: boolean) => void
   onToggleQueue: (entry: string | Entity) => void
@@ -274,7 +276,6 @@ export function SearchResultsPage({
   const searchBandRef = useRef<HTMLDivElement | null>(null)
   const [searchBandHeight, setSearchBandHeight] = useState(84)
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null)
-  const setResultView = (value: ResultView) => update({ resultView: value })
   const [batchSelection, setBatchSelection] = useState<Map<string, DisplayRow>>(() => new Map())
   const [comparing, setComparing] = useState(false)
   useEffect(() => {
@@ -929,6 +930,10 @@ export function SearchResultsPage({
                   </button>
                 </div>
                 <div className="home-search-toolbar-right">
+                  <ResultViewSwitch view={resultView} onGraph={() => {
+                    if (blastSession) onOpenBlastMap()
+                    else onOpenGraph(draft.trim())
+                  }} />
                   {!hidden && <AssistantTrigger onOpen={onOpenAssistant} />}
                 </div>
               </div>
@@ -1105,7 +1110,6 @@ export function SearchResultsPage({
                           </>
                         )}
                       </div>
-                      <ResultViewSwitch view={resultView} onChange={setResultView} />
                     </div>
                   </>
                 ) : (
@@ -1124,7 +1128,6 @@ export function SearchResultsPage({
                           </>
                         )}
                       </div>
-                      <ResultViewSwitch view={resultView} onChange={setResultView} />
                     </div>
                   </>
                 )}

@@ -16,6 +16,7 @@ import type { FilterState, SearchKind, View } from './lib/entities'
 import type { Entity } from './types'
 import { isBlastSession, isEntity, isRecord, isString, isStringArray, useCachedState } from './lib/browserCache'
 import { useAppRoute } from './lib/routes'
+import { useTheme } from './lib/theme'
 import type { AppRoute, MapSearchRoute } from './lib/routes'
 
 const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage }) => ({ default: HomePage })))
@@ -54,6 +55,7 @@ function App() {
   }, [queueAction])
   const { route, navigate, goBack } = useAppRoute()
   const view = route.view
+  const { theme, setTheme } = useTheme()
   // Skip the graph on direct table/detail visits. After first use keep it mounted
   // across navigation so Back restores the camera, selections and active scope.
   const [visitedMap, setVisitedMap] = useState(view === 'home')
@@ -62,11 +64,15 @@ function App() {
   }, [view])
   const [tourOrigin, setTourOrigin] = useState<AppRoute | null>(null)
   const [lastLibrary, setLastLibrary] = useState<AppRoute | null>(null)
-  const library = view === 'search' ? route : view === 'enzyme' ? lastLibrary
+  // Keep pagination, filters and checked rows when inspecting the same search on the map.
+  const sameResults = view === 'home' && lastLibrary && (lastLibrary.blast
+    ? !route.mapSearch
+    : route.mapSearch?.mode !== 'pathway' && (route.mapSearch?.query ?? '') === (lastLibrary.query ?? ''))
+  const library = view === 'search' ? route : view === 'enzyme' || sameResults ? lastLibrary
     : view === 'home' && tourOrigin?.view === 'search' ? tourOrigin : null
   useEffect(() => {
-    if (route.view !== 'enzyme') setLastLibrary(route.view === 'search' ? route : null)
-  }, [route])
+    if (route.view !== 'enzyme' && !sameResults) setLastLibrary(route.view === 'search' ? route : null)
+  }, [route, sameResults])
   const [cachedQuery, setQuery] = useCachedState('query', '', isString)
   const query = view === 'search' ? route.query ?? '' : cachedQuery
   const [searchKind, setSearchKind] = useCachedState<SearchKind>('searchKind', 'all', (value): value is SearchKind => isString(value) && ['all', 'compound', 'enzyme', 'reaction', 'pathway'].includes(value))
@@ -477,7 +483,7 @@ function App() {
       {/* 全局导航：所有页面共用这一条，页面自己的顶栏只剩「这一页做什么」。 */}
       <GlobalNav
         view={view}
-        onReturnPathway={savedPathway && !showingPathway ? returnToPathway : undefined}
+        onReturnPathway={view === 'home' && savedPathway && !showingPathway ? returnToPathway : undefined}
         onNavigate={(next) => goTo(next)}
         searchSet={searchSet}
         onSearchSetChange={handleSearchSetChange}
@@ -488,6 +494,8 @@ function App() {
           setStructureOpen(true)
         }}
         onOpenTour={view === 'home' || view === 'search' || view === 'downloads' ? startTour : undefined}
+        theme={theme}
+        onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
       />
       {view === 'home' && !blastOpen && !structureOpen && !assistantOpen && (
         <AtlasTour key={tourRequest} replay={tourRequest > 0} onExit={exitTour}
@@ -554,6 +562,7 @@ function App() {
             onOpenAssistant={() => setAssistantOpen(true)}
             query={library.query ?? ''}
             setQuery={openLibrarySearch}
+            onOpenGraph={openMapSearch}
             onOpenPathwaySearch={() => openMapSearch('', 'pathway')}
             onOpenEnzyme={(enzymeId, references) => navigate({ view: 'enzyme', enzymeId, references })}
             onToggleQueue={toggleQueue}

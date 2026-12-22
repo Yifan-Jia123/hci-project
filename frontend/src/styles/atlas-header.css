@@ -130,9 +130,6 @@
     border: 1px solid #ffffff40;
     border-radius: 22px;
   }
-  /* 深蓝色工具胶囊里的跨页跳转按钮换成亮色描边。 */
-  .home-search-console .home-result-jump { color: #fff7e5; border-color: rgba(247, 240, 220, 0.45); }
-  .home-search-console .home-result-jump:hover { background: rgba(255, 247, 229, 0.14); border-color: rgba(247, 240, 220, 0.7); }
   .home-search-console.is-pathway .home-search-toolbar-right { display: none; }
   .home-search-console .home-search-field,
   .home-search-console .pw-endpoint {
@@ -171,6 +168,28 @@
   .home-search-console .home-search-modes button { white-space: normal; line-height: 1.1; }
   .home-search-console .home-search-modes { max-width: 190px; }
   .home-search-console .home-pathway-footer { padding-inline: 2px; }
+}
+
+/* Leave the overview unobstructed when the switch occupies the top right. */
+@media (min-width: 1040px) and (max-width: 1599px) {
+  .atlas-live-stage:has(.home-search-console.is-enzyme) .atlas-overview { top: 84px; }
+}
+.home-search-toolbar-right .search-result-view-buttons {
+  border-radius: 20px;
+  background: var(--cream);
+}
+.home-search-toolbar-right .search-result-view-buttons button {
+  border-radius: 16px;
+  min-height: 28px;
+  padding-inline: 7px;
+}
+@media (min-width: 1040px), (max-width: 760px) {
+  .home-search-toolbar-right .database-assistant-trigger span { display: none; }
+  .home-search-toolbar-right .database-assistant-trigger { padding-inline: 7px; }
+}
+@media (max-width: 620px), (min-width: 1040px) and (max-width: 1299px) {
+  .home-search-toolbar-right .search-result-view-buttons button span { display: none; }
+  .home-search-toolbar-right .search-result-view-buttons button { padding-inline: 9px; }
 }
 
 /* Let the whole library scroll past the toolbar on short windows. Keep
