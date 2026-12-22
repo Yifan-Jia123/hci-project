@@ -92,6 +92,7 @@ function localizeBlastError(message: string, zh: boolean): string {
 }
 
 export function BlastDrawer({
+  guide,
   open,
   onClose,
   onOpenDownloads,
@@ -102,6 +103,7 @@ export function BlastDrawer({
   onOpenResults,
   searchSet,
 }: {
+  guide?: React.ReactNode
   open: boolean
   onClose: () => void
   onOpenDownloads: () => void
@@ -223,6 +225,7 @@ export function BlastDrawer({
           </button>
         </div>
 
+        {guide}
         <div className="blast-query-card">
           <div className="blast-query-head">
             <div className="blast-query-title">

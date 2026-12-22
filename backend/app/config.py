@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     blast_work_dir: str = "blast_work"
     assistant_api_key: str = ""
     assistant_model: str = "gpt-4.1-mini"
-    # OpenAI 兼容网关根地址, 调用时在其后拼 /responses。
+    # DeepSeek 官方地址使用 /chat/completions，其他地址使用 /responses。
     assistant_base_url: str = "https://api.openai.com/v1"
 
     @property

@@ -51,3 +51,25 @@
   outline-offset: 3px;
   box-shadow: 0 0 22px #ffd16a55;
 }
+.drawer-guide {
+  flex: none;
+  max-height: 30dvh;
+  overflow: auto;
+  padding: 12px 18px;
+  background: #10294b;
+  border-block: 1px solid #ebd48f66;
+  color: #f5f8ff;
+  font-size: 14px;
+}
+.drawer-guide strong { display: flex; align-items: center; gap: 6px; color: #f3d691; }
+.drawer-guide p { margin: 6px 0 8px; line-height: 1.5; }
+.drawer-guide .atlas-tour-actions button { padding: 5px 9px; }
+.structure-drawer:has(.drawer-guide[data-step="0"]) .structure-editor-block,
+.structure-drawer:has(.drawer-guide[data-step="1"]) .structure-drawer-btn.primary,
+.structure-drawer:has(.drawer-guide[data-step="2"]) .structure-drawer-hit-transfer,
+.blast-drawer:has(.drawer-guide[data-step="0"]) .blast-pool-chip,
+.blast-drawer:has(.drawer-guide[data-step="1"]) .blast-query-input,
+.blast-drawer:has(.drawer-guide[data-step="2"]) .blast-run {
+  outline: 2px solid #e4b651;
+  outline-offset: 2px;
+}

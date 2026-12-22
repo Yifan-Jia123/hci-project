@@ -87,11 +87,126 @@
   color: inherit;
 }
 
+.database-assistant-header .assistant-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 4px;
+  width: auto;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.database-assistant-header .assistant-help-toggle { margin-left: auto; cursor: pointer; }
+.assistant-help-topics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.assistant-help-topics button {
+  text-align: left;
+  padding: 8px 10px;
+  background: #f5f8fb;
+  border: 1px solid #d1e0eb;
+  border-radius: 8px;
+  color: #20486a;
+  cursor: pointer;
+}
+.assistant-help-topics button:hover { background: #fff7e6; }
+.assistant-help-card ol { margin: 8px 0 0; padding-left: 20px; }
+.assistant-help-card li + li { margin-top: 6px; }
+.assistant-help-card li::marker { color: #8e6220; font-weight: 700; }
+.assistant-help-card .database-assistant-search { margin-right: 12px; }
+
+/* The fixed navigation stays full-width. The map and the inner pages resize
+   in normal flow so their own scrolling and ResizeObservers remain active. */
+body:has(.database-assistant.is-docked) .app-shell {
+  width: calc(100% - var(--assistant-dock-width));
+}
+body:has(.database-assistant.is-docked) .atlas-live-stage {
+  container: docked-map / inline-size;
+}
+@container docked-map (max-width: 1150px) {
+  .home-map-page .pathway-result-card.map-draggable-panel {
+    width: 340px;
+  }
+}
+@container docked-map (max-width: 1000px) {
+  .home-map-page .pathway-result-card.map-draggable-panel {
+    top: auto;
+    bottom: 66px;
+    left: 296px;
+    right: 14px;
+    width: auto;
+    max-height: min(34vh, 240px);
+  }
+}
+body .database-assistant.is-docked {
+  inset: var(--global-nav-h) 0 0 auto;
+  width: var(--assistant-dock-width);
+  z-index: 55;
+}
+.database-assistant.is-docked .database-assistant-panel {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-left: 1px solid #afbfd0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.assistant-resizer {
+  position: absolute;
+  inset: 0 auto 0 -4px;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  z-index: 1;
+}
+.assistant-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  height: 48px;
+  width: 3px;
+  border-radius: 4px;
+  background: #809ab1;
+  transform: translateY(-50%);
+}
+.assistant-resizer:is(:hover, :active, :focus-visible)::after {
+  height: 100%;
+  background: #3479ad;
+}
+.database-assistant.is-docked .assistant-routes,
+.database-assistant.is-docked .assistant-queue ul {
+  max-height: min(34dvh, 340px);
+}
+
 .database-assistant-context {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 9px 16px;
   border-bottom: 1px solid #dce7ef;
   color: #607086;
   font-size: 14px;
+}
+
+.database-assistant-context span {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.database-assistant-context button {
+  border: none;
+  background: transparent;
+  color: #185985;
+  cursor: pointer;
+  flex: none;
 }
 
 .database-assistant-messages {
@@ -304,7 +419,7 @@
   opacity: 1;
 }
 
-body:has(.home-map-page:not(.map-hidden)) .database-assistant {
+body:has(.home-map-page:not(.map-hidden)) .database-assistant:not(.is-docked) {
   bottom: 68px;
 }
 
@@ -313,3 +428,131 @@ body:has(.home-map-page:not(.map-hidden)) .database-assistant {
   .database-assistant-panel { width: min(390px, calc(100vw - 24px)); }
   .database-assistant-form textarea { font-size: 16px; }
 }
+.assistant-queue ul {
+  list-style: none;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #40566d;
+  overflow-wrap: anywhere;
+}
+.assistant-queue li { padding: 5px 0; border-top: 1px solid #dde7ef; }
+.assistant-queue button + button { margin-left: 18px; }
+.assistant-routes {
+  display: grid;
+  gap: 5px;
+  max-height: 170px;
+  overflow: auto;
+}
+.assistant-routes button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #dce7ef;
+  background: white;
+  color: #23405e;
+  text-align: left;
+  cursor: pointer;
+}
+.assistant-routes button:hover, .assistant-routes button[aria-pressed=true] {
+  background: #fff7e6;
+  border-color: #ce973f;
+}
+.assistant-path .database-assistant-search { margin-right: 14px; }
+.home-map-camera .assistant-muted { opacity: 0.25; }
+.home-map-camera .assistant-muted:hover { opacity: 1; }
+
+.assistant-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+  max-height: min(76px, 12dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin: 0 12px 8px;
+  padding: 2px 0;
+}
+.assistant-shortcuts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 16px;
+  border: 1px solid #c8dbe9;
+  background: white;
+  color: #204b70;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.assistant-shortcuts button:hover:not(:disabled) { background: #e6f2ff; border-color: #80abcd; }
+.assistant-shortcuts button:disabled, .database-assistant-examples button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.assistant-operation-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #255985;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.assistant-operation-title span {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  background: color-mix(in srgb, currentColor 9%, white);
+}
+.assistant-operation-title[data-state=done] { color: #08735b; }
+.assistant-operation-title[data-state=pending] { color: #88540e; }
+.assistant-operation-title[data-state=error] { color: #a33135; }
+.assistant-operation-title:is([data-state=expired], [data-state=cancelled]) { color: #586879; }
+.database-assistant-answer:has(.assistant-operation-title) p { margin: 0; }
+.database-assistant-answer .assistant-routes { margin-top: 10px; }
+.assistant-queue .assistant-confirm {
+  background: #164f79;
+  color: white;
+  padding: 7px 12px;
+  border-radius: 8px;
+}
+.assistant-queue .assistant-confirm[data-destructive=true] { background: #a33238; }
+.assistant-queue .assistant-confirm:hover { color: white; filter: brightness(.9); }
+@media (max-height: 620px) {
+  .assistant-shortcuts { flex-wrap: nowrap; overflow-x: auto; }
+  .assistant-shortcuts button { flex: none; white-space: nowrap; }
+  .database-assistant-messages { padding: 8px 12px; }
+  .database-assistant-form textarea { height: 32px; }
+}
+.assistant-filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 84px;
+  overflow-y: auto;
+  padding: 8px 14px;
+  border-bottom: 1px solid #dce7ef;
+}
+.assistant-filter-tags button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: #deedf8;
+  color: #204b70;
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.assistant-filter-tags button:last-child { background: transparent; }
+.assistant-filter-tags button:hover { background: #f5e6c8; }
+.assistant-search-result > strong { display: block; margin-top: 8px; color: #155b74; }

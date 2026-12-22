@@ -21,10 +21,12 @@ function chebiTarget(compound: StructureSearchCompoundHit): string | null {
 }
 
 export function StructureSearchDrawer({
+  guide,
   open,
   onClose,
   onTransferChebi,
 }: {
+  guide?: React.ReactNode
   open: boolean
   onClose: () => void
   /** Continue to the library search using the matched compound's ChEBI accession. */
@@ -218,6 +220,7 @@ export function StructureSearchDrawer({
           </button>
         </div>
 
+        {guide}
         <div className="structure-drawer-body">
           {status && (
             <div className={`structure-drawer-status ${error || editorFailed ? 'is-error' : ''}`} role="status">{t(status)}</div>

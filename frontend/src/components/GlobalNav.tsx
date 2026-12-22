@@ -29,6 +29,7 @@ const PRIMARY = [
 ] as const
 
 export function GlobalNav({
+  dialogRequest,
   view,
   onNavigate,
   searchSet,
@@ -41,6 +42,7 @@ export function GlobalNav({
   theme,
   onToggleTheme,
 }: {
+  dialogRequest?: { name: 'workspace' | 'shortcuts' }
   view: NavView
   onNavigate: (next: NavView) => void
   searchSet: string[]
@@ -57,6 +59,11 @@ export function GlobalNav({
   const { lang, setLang } = useLang()
   const help = useRef<HTMLDialogElement>(null)
   const workspace = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!dialogRequest) return
+    const dialog = dialogRequest.name === 'workspace' ? workspace : help
+    dialog.current?.showModal()
+  }, [dialogRequest])
   const zh = lang === 'zh'
   const shortcuts = [
     ['/', zh ? '聚焦搜索框' : 'Focus search'],

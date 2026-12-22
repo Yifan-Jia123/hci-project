@@ -931,6 +931,46 @@ export async function loadEnzymeDetail(enzymeId: string): Promise<EnzymeDetailDa
   return request<EnzymeDetailData>(`/enzymes/${encodeURIComponent(enzymeId)}`)
 }
 
+export type AssistantGraph = {
+  tracing?: boolean
+  detailOpen?: boolean
+  pickerOpen?: boolean
+  zoomedStep?: boolean
+  routeCount?: number
+  routeQuery?: string
+  routeNumber?: number
+  checked?: string[]
+  checkedCount?: number
+  node?: string
+  route?: string
+  step?: number
+  steps?: number
+  total?: number
+  routes?: string[]
+}
+
+export type AssistantLibrary = {
+  applied: import('./lib/assistantSearch').LibraryFilters
+  blastOrganisms?: string[]
+  failed: boolean
+  page: number
+  total: number
+  filters: string
+  visibleIds: string[]
+  checked: string[]
+  checkedCount: number
+}
+
+export type AssistantContext = {
+  library?: AssistantLibrary
+  page: 'home' | 'search' | 'enzyme' | 'downloads'
+  query?: string
+  graph?: AssistantGraph
+  savedRoute?: string
+  queueCount: number
+  queue: string[]
+}
+
 export type AssistantReply = {
   answer: string
   mode: 'ai' | 'database'
@@ -942,15 +982,22 @@ export type AssistantReply = {
 }
 
 export async function askDatabaseAssistant(body: {
+  context: AssistantContext
+  history: { question: string; answer: string; references: { kind: string; id: string }[] }[]
   question: string
   enzymeId?: string
   sourceTypes: string[]
   language: 'zh' | 'en'
 }): Promise<AssistantReply> {
+  const { graph, library } = body.context
   return request<AssistantReply>('/assistant/ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, context: {
+      ...body.context,
+      graph: graph && { ...graph, checked: graph.checked?.slice(0, 20) },
+      library: library && { ...library, applied: undefined, blastOrganisms: undefined, checked: library.checked.slice(0, 20) },
+    } }),
   })
 }
 

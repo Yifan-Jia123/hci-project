@@ -1,11 +1,12 @@
 import type { FeedbackNotice } from '../components/OperationFeedback'
+import type { LibraryFilters } from '../lib/assistantSearch'
 import { ResultPagination } from '../components/ResultPagination'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { isString, isStringArray, useCachedState } from '../lib/browserCache'
 import { ArrowUpRight, Check, ListPlus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { NodeLinkSpin } from '../components/GraphLoader'
 import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
-import type { BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
+import type { AssistantLibrary, BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
 import { reviewStatusLabel, sourceLabel, sourceOptions } from '../lib/sourceLabels'
 import type { Entity } from '../types'
 import { useLang, useT } from '../lib/i18n'
@@ -81,7 +82,7 @@ function entityField(label: string, rawValue: string | number | null | undefined
   return { label, value: String(rawValue) }
 }
 
-function rowToEntity(row: TableEnzymeRow): Entity {
+export function rowToEntity(row: TableEnzymeRow): Entity {
   const ecs = presentEcNumbers(row)
   return {
     id: row.enzymeId,
@@ -204,6 +205,9 @@ function cardFallbackRow(hit: BlastHit): TableEnzymeRow {
 export function SearchResultsPage({
   hidden,
   onOpenAssistant,
+  onAssistantLibrary,
+  requestedFilters,
+  onFiltersApplied,
   query,
   setQuery,
   onOpenGraph,
@@ -222,6 +226,9 @@ export function SearchResultsPage({
 }: {
   hidden: boolean
   onOpenAssistant: () => void
+  onAssistantLibrary: (library?: AssistantLibrary) => void
+  requestedFilters?: LibraryFilters
+  onFiltersApplied: (filters: undefined) => void
   query: string
   setQuery: (value: string) => void
   onOpenGraph: (query: string) => void
@@ -326,15 +333,21 @@ export function SearchResultsPage({
   }, [])
 
   // Entering/leaving a BLAST session resets the client-side filters.
-  useEffect(() => {
-    if (previousBlastId.current === blastSession?.id) return
+  useLayoutEffect(() => {
+    const changed = previousBlastId.current !== blastSession?.id
     previousBlastId.current = blastSession?.id
-    setSelectedSources([])
-    setSelectedOrganisms([])
+    if (!changed && !requestedFilters) return
+    const ec = requestedFilters?.ec.join(', ') ?? ''
+    setSelectedSources(requestedFilters?.sources ?? [])
+    setSelectedOrganisms(requestedFilters?.organisms ?? [])
     setOrganismQuery('')
-    setEcText('')
-    setEcCommitted('')
-  }, [blastSession?.id])
+    setEcText(ec)
+    setEcCommitted(ec)
+    if (requestedFilters) {
+      setPage(1)
+      onFiltersApplied(undefined)
+    }
+  }, [blastSession?.id, requestedFilters, onFiltersApplied])
 
   // The EC box commits on its own schedule — see EC_DEBOUNCE_MS.
   useEffect(() => {
@@ -654,6 +667,23 @@ export function SearchResultsPage({
   const shownCount = displayedRows.length
   const total = blastMode ? shownCount : payload?.total ?? 0
   const renderedRows = blastMode ? displayedRows.slice(offset, offset + pageSize) : displayedRows
+  const visibleIds = renderedRows.slice(0, 20).map(row => row.enzymeId).join(',')
+  useEffect(() => {
+    if (hidden || loading || blastLoading || requestedFilters || (!blastMode && ecCommitted !== ecText)) {
+      onAssistantLibrary(undefined)
+      return
+    }
+    onAssistantLibrary({
+      page, total,
+      applied: { sources: selectedSources, organisms: selectedOrganisms, ec: ecRequestPrefixes },
+      blastOrganisms: blastRows ? [...new Set(blastRows.map(organismOptionKey))] : undefined,
+      failed: Boolean(blastMode ? blastRowsError : error),
+      filters: [...selectedSources, ...selectedOrganisms, ecCommitted].filter(Boolean).join(', ').slice(0, 500),
+      visibleIds: visibleIds ? visibleIds.split(',') : [],
+      checked: [...batchSelection.values()].map(row => row.enzymeId),
+      checkedCount: batchSelection.size,
+    })
+  }, [hidden, loading, blastLoading, blastRows, blastRowsError, blastMode, error, requestedFilters, page, total, visibleIds, selectedSources, selectedOrganisms, ecText, ecCommitted, ecRequestPrefixes, batchSelection, onAssistantLibrary])
 
   useEffect(() => {
     if (!selectedResultKey) return

@@ -24,6 +24,7 @@
   "organisms": [
     { "english": "Mus musculus", "zh": "小鼠", "aliases": [] },
     { "english": "Homo sapiens", "zh": "人", "aliases": ["人类"] },
+    { "english": "Panax ginseng", "zh": "人参", "aliases": ["亚洲人参"] },
     { "english": "Escherichia coli", "zh": "大肠杆菌", "aliases": ["大肠埃希菌"] },
     { "english": "Saccharomyces cerevisiae", "zh": "酿酒酵母", "aliases": [] },
     { "english": "Arabidopsis thaliana", "zh": "拟南芥", "aliases": [] },

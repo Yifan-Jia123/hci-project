@@ -12,6 +12,39 @@ const query = '柠檬烯'
 const species = 'Arabidopsis thaliana'
 let browser
 
+test('assistant dock preserves the draft and gives the page its own space', async t => {
+  const page = await newPage(t, 1440)
+  await page.goto('/downloads')
+  const open = page.locator('.database-assistant-trigger')
+  await open.click()
+  const input = page.locator('.database-assistant textarea')
+  await input.fill('查看待下载清单')
+  await input.press('Control+Enter')
+  await page.locator('.assistant-queue').waitFor()
+  await input.fill('unfinished draft')
+  await page.locator('.assistant-mode-switch').click()
+  const grip = page.locator('.assistant-resizer')
+  await grip.press('ArrowLeft')
+  const panel = page.locator('.database-assistant-panel')
+  const box = await panel.boundingBox()
+  assert.equal(box.width, 406)
+  assert.equal(box.y + box.height, 844)
+  assert.equal((await page.locator('.main-area').boundingBox()).width, box.x)
+  await page.setViewportSize({ width: 800, height: 844 })
+  await grip.waitFor({ state: 'detached' })
+  assert.equal((await page.locator('.main-area').boundingBox()).width, 800)
+  await page.setViewportSize({ width: 1440, height: 844 })
+  await grip.waitFor()
+  assert.equal(await input.inputValue(), 'unfinished draft')
+  assert.equal(await page.locator('.assistant-queue').count(), 1)
+  await page.reload()
+  await open.click()
+  await grip.waitFor()
+  assert.equal((await panel.boundingBox()).width, 406)
+  await page.locator('.assistant-mode-switch').click()
+  assert.equal((await page.locator('.main-area').boundingBox()).width, 1440)
+})
+
 test('graph search and selection retain the star gradient without a heavy ring', async t => {
   const page = await newPage(t, 1440)
   const graph = {

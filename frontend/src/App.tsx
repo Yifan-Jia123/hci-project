@@ -1,16 +1,20 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { entities, filterOptions, graphEdges, graphNodes } from './data'
-import type { BlastPayload, BlastSession } from './api'
+import type { AssistantGraph, AssistantLibrary, BlastPayload, BlastSession } from './api'
 import { BlastDrawer } from './components/BlastDrawer'
 import { GlobalNav } from './components/GlobalNav'
-import { AtlasTour } from './components/AtlasTour'
+import { AtlasTour, DrawerGuide } from './components/AtlasTour'
+import type { HelpDestination, ToolGuide, TourTarget } from './lib/assistantHelp'
 import { useFeedback, type FeedbackNotice } from './components/OperationFeedback'
 import { StructureSearchDrawer } from './components/StructureSearchDrawer'
 import { DatabaseAssistant } from './components/DatabaseAssistant'
-import { useT } from './lib/i18n'
+import type { PathCommand, PathResult, PathTask } from './lib/assistantPathway'
+import type { LibraryFilters } from './lib/assistantSearch'
+import { useLang, useT } from './lib/i18n'
 import { GraphLoaderFallback } from './components/GraphLoader'
 import { DownloadsPage } from './pages/DownloadsPage'
-import { SearchResultsPage } from './pages/SearchResultsPage'
+import { rowToEntity, SearchResultsPage } from './pages/SearchResultsPage'
+import { searchTableEnzymesByIds } from './api'
 import { getExternalRecordUrl, isExportableKind, looksLikeProteinSequence, matchesFilters } from './lib/entities'
 import type { FilterState, SearchKind, View } from './lib/entities'
 import type { Entity } from './types'
@@ -28,6 +32,7 @@ type QueueEntry = string | Entity
 type QueueSnapshot = { ids: string[]; entities: Record<string, Entity> }
 
 function App() {
+  const { lang } = useLang()
   const t = useT()
   const notify = useFeedback()
   const [queueAction, setQueueAction] = useState<FeedbackNotice['action']>()
@@ -68,15 +73,16 @@ function App() {
   const sameResults = view === 'home' && lastLibrary && (lastLibrary.blast
     ? !route.mapSearch
     : route.mapSearch?.mode !== 'pathway' && (route.mapSearch?.query ?? '') === (lastLibrary.query ?? ''))
-  const library = view === 'search' ? route : view === 'enzyme' || sameResults ? lastLibrary
+  const library = view === 'search' ? route : view === 'enzyme' || sameResults || tourOrigin?.view === 'enzyme' ? lastLibrary
     : view === 'home' && tourOrigin?.view === 'search' ? tourOrigin : null
   useEffect(() => {
-    if (route.view !== 'enzyme' && !sameResults) setLastLibrary(route.view === 'search' ? route : null)
-  }, [route, sameResults])
+    if (route.view !== 'enzyme' && !sameResults && !tourOrigin) setLastLibrary(route.view === 'search' ? route : null)
+  }, [route, sameResults, tourOrigin])
   const [cachedQuery, setQuery] = useCachedState('query', '', isString)
   const query = view === 'search' ? route.query ?? '' : cachedQuery
   const [searchKind, setSearchKind] = useCachedState<SearchKind>('searchKind', 'all', (value): value is SearchKind => isString(value) && ['all', 'compound', 'enzyme', 'reaction', 'pathway'].includes(value))
   const selectedId = route.enzymeId ?? null
+  const enzymeRoute = view === 'enzyme' ? route : view === 'home' && tourOrigin?.view === 'enzyme' ? tourOrigin : null
   const [selectedSpecies, setSelectedSpecies] = useCachedState('species', filterOptions.species[0], isString)
   const [selectedClass, setSelectedClass] = useCachedState('compoundClass', filterOptions.classes[0], isString)
   const [selectedFamily, setSelectedFamily] = useCachedState('enzymeFamily', filterOptions.families[0], isString)
@@ -103,18 +109,44 @@ function App() {
   const [structureOpen, setStructureOpen] = useState(false)
   const [structureVisited, setStructureVisited] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [preferDock, setPreferDock] = useCachedState('assistant.docked', false, (v): v is boolean => typeof v === 'boolean')
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
+  useEffect(() => {
+    const resize = () => setViewportWidth(window.innerWidth)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  const dockLimit = Math.min(560, viewportWidth - 780)
+  const docked = preferDock && dockLimit >= 320 && assistantOpen && !blastOpen && !structureOpen
+  const [pathTask, setPathTask] = useState<PathTask | null>(null)
+  const [mainGraph, setMainGraph] = useState<AssistantGraph>({})
+  const [assistantLibrary, setAssistantLibrary] = useState<AssistantLibrary>()
+  const [requestedFilters, setRequestedFilters] = useState<LibraryFilters>()
+  const [temporaryGraph, setTemporaryGraph] = useState<AssistantGraph>({})
   const [tourRequest, setTourRequest] = useState(0)
+  const [tourStart, setTourStart] = useState<TourTarget>()
+  const [assistantTool, setAssistantTool] = useState<{ tool: ToolGuide; guided: boolean }>()
+  const [dialogRequest, setDialogRequest] = useState<{ name: 'workspace' | 'shortcuts' }>()
+  useEffect(() => {
+    if (!blastOpen && !structureOpen && assistantTool) {
+      setAssistantTool(undefined)
+      setAssistantOpen(true)
+    }
+  }, [blastOpen, structureOpen, assistantTool])
   useEffect(() => {
     if (view !== 'home' || blastOpen || structureOpen || assistantOpen) {
+      if (tourStart && view === tourOrigin?.view && !blastOpen && !structureOpen) setAssistantOpen(true)
+      setTourStart(undefined)
       setTourRequest(0)
       setTourOrigin(null)
     }
-  }, [view, blastOpen, structureOpen, assistantOpen])
+  }, [view, blastOpen, structureOpen, assistantOpen, tourStart, tourOrigin])
 
-  const startTour = () => {
+  const startTour = (target?: TourTarget) => {
+    setTourStart(target)
+    setAssistantOpen(false)
     if (view !== 'home') {
       setTourOrigin(route)
-      setAssistantOpen(false)
       navigate({ view: 'home' })
     }
     setTourRequest(current => current + 1)
@@ -125,6 +157,7 @@ function App() {
       if (!goBack()) navigate(tourOrigin, true)
     } else {
       setTourRequest(0)
+      if (tourStart) setAssistantOpen(true)
     }
   }
   /** Last completed BLAST run, shown through the keyword-search table/map result views. */
@@ -240,7 +273,7 @@ function App() {
       const name = queuedEntitiesById[target]?.name || getEntity(target)?.name || target
       changeQueue(next, { message: 'Removed from download list: {name}', params: { name } }, { message: 'Added to download list: {name}', params: { name } })
     } else {
-      changeQueue(next, { message: 'Removed {count} from the download list', params: { count: ids.size } }, { message: 'Added {count} to the download list', params: { count: ids.size } })
+      return changeQueue(next, { message: 'Removed {count} from the download list', params: { count: ids.size } }, { message: 'Added {count} to the download list', params: { count: ids.size } })
     }
   }
 
@@ -331,6 +364,28 @@ function App() {
     setBlastOpen(true)
   }
 
+  const openStructure = () => {
+    setStructureVisited(true)
+    setStructureOpen(true)
+  }
+
+  const openHelp = (target: HelpDestination | TourTarget, guided: boolean) => {
+    if (target === 'blast' || target === 'structure') {
+      setAssistantTool({ tool: target, guided })
+      setAssistantOpen(false)
+      if (target === 'blast') openBlast()
+      else openStructure()
+    } else if (target === 'workspace' || target === 'shortcuts') {
+      setDialogRequest({ name: target })
+    } else if (target === 'library' || (target === 'downloads' && !guided)) {
+      const next = target === 'library' ? 'search' : 'downloads'
+      if (!docked) setAssistantOpen(false)
+      if (next !== view) goTo(next)
+    } else {
+      startTour(target)
+    }
+  }
+
   const closeBlast = () => {
     setBlastOpen(false)
   }
@@ -399,7 +454,7 @@ function App() {
   const returnToPathway = () => {
     if (!savedPathway) return
     setAutoBlastScope(null)
-    setAssistantOpen(false)
+    if (!docked) setAssistantOpen(false)
     setMapSearchNonce(savedPathway.nonce)
     navigate({ view: 'home', mapSearch: savedPathway.spec })
   }
@@ -439,6 +494,32 @@ function App() {
     }
     runMapSearch({ mode: trimmed ? 'enzyme' : 'pathway', query: trimmed, start: '', end: '', via: [] })
   }
+
+  const runAssistantPath = (command: PathCommand) => new Promise<PathResult>(resolve => {
+    const task: PathTask = { command, finish: result => {
+      setPathTask(current => current === task ? null : current)
+      resolve(result)
+    } }
+    setPathTask(task)
+    if (command.kind === 'search') {
+      if (mainGraph.step && mainGraph.checkedCount) {
+        task.finish({ text: lang === 'zh' ? '请先保存通路中勾选的酶，再开始新检索。' : 'Save your pathway selections before a new search.' })
+        return
+      }
+      exitBlastSession()
+      runMapSearch({ mode: 'pathway', query: '', start: command.start, end: command.end, via: command.via })
+    } else if (savedPathway && !showingPathway) {
+      setMapSearchNonce(savedPathway.nonce)
+      navigate({ view: 'home', mapSearch: savedPathway.spec })
+    }
+  })
+  useEffect(() => {
+    if (!pathTask) return
+    const cancel = () => pathTask.finish({ text: lang === 'zh' ? '通路检索中断，请重试。' : 'Pathway search interrupted. Please try again.' })
+    if (view !== 'home') { cancel(); return }
+    const timer = window.setTimeout(cancel, 45000)
+    return () => window.clearTimeout(timer)
+  }, [pathTask, view, lang])
 
   const clearFilters = () => {
     setQuery('')
@@ -492,6 +573,7 @@ function App() {
     <div className={`app-shell ${view === 'home' || view === 'search' ? 'home-shell' : ''}`}>
       {/* 全局导航：所有页面共用这一条，页面自己的顶栏只剩「这一页做什么」。 */}
       <GlobalNav
+        dialogRequest={dialogRequest}
         view={view}
         onReturnPathway={view === 'home' && savedPathway && !showingPathway ? returnToPathway : undefined}
         onNavigate={(next) => goTo(next)}
@@ -499,16 +581,13 @@ function App() {
         onSearchSetChange={handleSearchSetChange}
         queueCount={queueCount}
         onOpenBlast={openBlast}
-        onOpenStructure={() => {
-          setStructureVisited(true)
-          setStructureOpen(true)
-        }}
+        onOpenStructure={openStructure}
         onOpenTour={view === 'home' || view === 'search' || view === 'downloads' ? startTour : undefined}
         theme={theme}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
       />
       {view === 'home' && !blastOpen && !structureOpen && !assistantOpen && (
-        <AtlasTour key={tourRequest} replay={tourRequest > 0} onExit={exitTour}
+        <AtlasTour key={tourRequest} replay={tourRequest > 0} startAt={tourStart} onExit={exitTour}
           auto={!mapSearch && !autoBlastScope} />
       )}
 
@@ -539,6 +618,8 @@ function App() {
               mapSearch={parked ? undefined : mapSearch}
               mapSearchNonce={parked ? savedPathway?.nonce : mapSearchNonce}
               onPathwayReady={setSavedPathway}
+              onAssistantGraph={slot === 'main' ? setMainGraph : setTemporaryGraph}
+              pathTask={parked ? null : pathTask}
               onMapSearch={runMapSearch}
               blastSession={blastSession}
               autoBlastScope={parked ? null : autoBlastScope}
@@ -552,24 +633,29 @@ function App() {
 
         </Suspense>
 
-        {view === 'enzyme' && (
+        {enzymeRoute && (
+          <div style={{ display: view === 'enzyme' ? 'contents' : 'none' }}>
           <Suspense fallback={<p role="status">{t('Loading enzyme detail...')}</p>}>
             <EnzymeDetailView
-              key={selectedId}
-              enzymeId={selectedId}
-              showReferences={route.references}
+              key={enzymeRoute.enzymeId}
+              enzymeId={enzymeRoute.enzymeId ?? null}
+              showReferences={enzymeRoute.references}
               onBack={goHomeFromBack}
               onOpenLibrary={() => openLibrarySearch('')}
               onToggleQueue={toggleQueue}
               isQueued={(id) => queuedIds.has(id)}
             />
           </Suspense>
+          </div>
         )}
 
         {library && (
           <SearchResultsPage
             hidden={view !== 'search'}
             onOpenAssistant={() => setAssistantOpen(true)}
+            onAssistantLibrary={setAssistantLibrary}
+            requestedFilters={requestedFilters}
+            onFiltersApplied={setRequestedFilters}
             query={library.query ?? ''}
             setQuery={openLibrarySearch}
             onOpenGraph={openMapSearch}
@@ -611,6 +697,7 @@ function App() {
       </main>
 
       <BlastDrawer
+        guide={blastOpen && assistantTool?.tool === 'blast' && assistantTool.guided && <DrawerGuide tool="blast" onExit={closeBlast} />}
         open={blastOpen}
         onClose={closeBlast}
         onOpenDownloads={() => goFromBlast('downloads')}
@@ -625,6 +712,7 @@ function App() {
 
       {/* 结构检索抽屉：原来四个页面各开一份，现在全局一份。 */}
       {structureVisited && <StructureSearchDrawer
+        guide={structureOpen && assistantTool?.tool === 'structure' && assistantTool.guided && <DrawerGuide tool="structure" onExit={() => setStructureOpen(false)} />}
         open={structureOpen}
         onClose={() => setStructureOpen(false)}
         onTransferChebi={(chebiId) => {
@@ -633,8 +721,38 @@ function App() {
         }}
       />}
       <DatabaseAssistant
+        onHelp={openHelp}
+        onFilter={(term, filters) => {
+          setRequestedFilters(filters)
+          if (view !== 'search' || term !== (route.blast ? 'BLAST' : query)) openLibrarySearch(term)
+        }}
+        docked={docked}
+        dockLimit={dockLimit}
+        onDockChange={setPreferDock}
+        onReturnPathway={returnToPathway}
+        runPath={runAssistantPath}
+        key={JSON.stringify(searchSet)}
+        queue={{
+          items: downloadedItems,
+          resolve: async ids => (await searchTableEnzymesByIds(ids)).items.map(rowToEntity),
+          action: queueAction,
+          add: queueEntities,
+          remove: removeFromQueue,
+          open: () => goTo('downloads'),
+        }}
+        context={{
+          page: view,
+          library: view === 'search' ? assistantLibrary : undefined,
+          query: (view === 'search' ? (route.blast ? 'BLAST' : query) : mapSearch?.query)?.slice(0, 160),
+          graph: view === 'home' ? (temporaryMap ? temporaryGraph : mainGraph) : undefined,
+          savedRoute: savedPathway && !showingPathway
+            ? mainGraph.route || [savedPathway.spec.start, ...savedPathway.spec.via, savedPathway.spec.end].join(' → ').slice(0, 500)
+            : undefined,
+          queueCount,
+          queue: downloadedItems.slice(0, 20).map(item => (item.id + ' · ' + item.name).slice(0, 160)),
+        }}
         enzymeId={view === 'enzyme' ? selectedId ?? undefined : undefined}
-        hidden={view === 'downloads' || blastOpen || structureOpen}
+        hidden={blastOpen || structureOpen}
         floating={view !== 'search'}
         open={assistantOpen}
         setOpen={setAssistantOpen}

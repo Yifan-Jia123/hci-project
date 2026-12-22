@@ -1,7 +1,8 @@
 import { CompoundGraphHome } from '../graphExperience'
-import type { BlastSession } from '../api'
+import type { AssistantGraph, BlastSession } from '../api'
 import type { Entity } from '../types'
 import type { MapSearchRoute } from '../lib/routes'
+import type { PathTask } from '../lib/assistantPathway'
 
 export function HomePage({
   hidden,
@@ -23,6 +24,8 @@ export function HomePage({
   mapSearch,
   mapSearchNonce,
   onPathwayReady,
+  onAssistantGraph,
+  pathTask,
   onMapSearch,
   blastSession,
   autoBlastScope,
@@ -55,6 +58,8 @@ export function HomePage({
   /** 同一个规格再提交一次时递增; 只由它触发重跑。 */
   mapSearchNonce?: number
   onPathwayReady: (value: { spec: MapSearchRoute; nonce: number } | null) => void
+  onAssistantGraph: (graph: AssistantGraph) => void
+  pathTask: PathTask | null
   /** 地图请求把一次检索写进 URL (App 负责导航, 地图只消费结果)。 */
   onMapSearch?: (spec: MapSearchRoute | null) => void
   /** Last completed BLAST run; lets the map render the hit enzymes as a scope subgraph. */
@@ -83,6 +88,8 @@ export function HomePage({
       mapSearch={mapSearch}
       mapSearchNonce={mapSearchNonce}
       onPathwayReady={onPathwayReady}
+      onAssistantGraph={onAssistantGraph}
+      pathTask={pathTask}
       onMapSearch={onMapSearch}
       blastSession={blastSession}
       autoBlastScope={autoBlastScope}

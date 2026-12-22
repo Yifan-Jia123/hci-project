@@ -54,12 +54,14 @@ import {
   type HomeGraphEdgeGroup,
   type HomeGraphEdgeGroupItem,
   type HomePathwayCard,
+  type AssistantGraph,
 } from './api'
 
 import { fileNameFromUrl, saveFile } from './lib/saveFile'
 import { reviewStatusLabel, sourceLabel, sourceOptionsFromUnits } from './lib/sourceLabels'
 import type { Entity, EntityKind, PathwayEnzymeChoice, PathwayQueueStep } from './types'
 import type { MapSearchRoute } from './lib/routes'
+import type { PathTask } from './lib/assistantPathway'
 import { useLang, useT } from './lib/i18n'
 import { GraphLoader, NodeLinkSpin } from './components/GraphLoader'
 import { displayName, normalizeLookup, type DisplayOrder, compoundSearchNames, organismMatches } from './lib/chineseNames'
@@ -575,6 +577,8 @@ export function CompoundGraphHome({
   mapSearch,
   mapSearchNonce,
   onPathwayReady,
+  onAssistantGraph,
+  pathTask,
   onMapSearch,
   blastSession,
   autoBlastScope,
@@ -610,6 +614,8 @@ export function CompoundGraphHome({
   /** 同一个规格被再次提交时递增 —— 只靠它发现「同一个词又按了一次回车」。 */
   mapSearchNonce?: number
   onPathwayReady: (value: { spec: MapSearchRoute; nonce: number } | null) => void
+  onAssistantGraph: (graph: AssistantGraph) => void
+  pathTask: PathTask | null
   /** 把一次检索交给 App 写进 URL; 本组件只消费回流的 `mapSearch`。 */
   onMapSearch?: (spec: MapSearchRoute | null) => void
   /** Last completed BLAST run (for scoping the map to its hit enzymes). */
@@ -651,6 +657,9 @@ export function CompoundGraphHome({
   const [searchMode, setSearchMode] = useState<'enzyme' | 'pathway'>('enzyme')
   const [pathwaySession, setPathwaySession] = useState<PathwaySessionData | null>(null)
   const [selectedPathwayId, setSelectedPathwayId] = useState<string | null>(null)
+  const [assistantFocus, setAssistantFocus] = useState<{ card: HomePathwayCard; step?: number } | null>(null)
+  const beforeStep = useRef<{ camera: Point; zoom: number } | null>(null)
+  const restoreStep = useRef(false)
   const [pathwaySearchLoading, setPathwaySearchLoading] = useState(false)
   /** Soft business errors surfaced into the composer (SAME_COMPOUND & friends). */
   const [pathwayError, setPathwayError] = useState<string | null>(null)
@@ -748,6 +757,7 @@ export function CompoundGraphHome({
    *  candidate list and the map's expanded-edge fan-out. */
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerStepIndex, setPickerStepIndex] = useState(0)
+  const [assistantSelection, setAssistantSelection] = useState<string[]>([])
   const [pickerGroupEdges, setPickerGroupEdges] = useState<Record<string, HomeGraphEdge[]>>({})
   const [pickerGroupLoading, setPickerGroupLoading] = useState<string[]>([])
   const pickerGroupRequestedRef = useRef<Set<string>>(new Set())
@@ -890,7 +900,7 @@ export function CompoundGraphHome({
   const expansionKeysRef = useRef<Set<string>>(new Set())
   const expandingRef = useRef(false)
   const prevFiltersActiveRef = useRef(false)
-  const browseSnapshotRef = useRef<{ graph: HomeGraphData; positions: Record<string, Point>; camera: Point } | null>(null)
+  const browseSnapshotRef = useRef<{ graph: HomeGraphData; positions: Record<string, Point>; camera: Point; zoom: number } | null>(null)
   /** The pathway card that was selected when 连星 began, so Cancel can restore it. */
   const preTraceRef = useRef<{ card: HomePathwayCard | null; id: string | null }>({ card: null, id: null })
   /** Handle for the auto-dismissing 连星 hint message timer. */
@@ -1090,6 +1100,27 @@ export function CompoundGraphHome({
   const depthById = useMemo(() => buildMapDepths(viewModel.nodes, viewModel.pairs), [viewModel])
   const selectedPair = viewModel.pairs.find((pair) => pair.key === selectedPairKey) ?? null
   const selectedNode = viewModel.nodes.find((node) => node.compoundId === selectedNodeId) ?? null
+  const assistantNode = selectedNode && (selectedNode.compoundId + ' · ' + selectedNode.name).slice(0, 160)
+  useEffect(() => {
+    const card = pathwayDetail?.card ?? pathwaySession?.cards.find(item => item.pathwayId === selectedPathwayId) ?? activePathway
+    onAssistantGraph({
+      tracing: !!traceChain,
+      detailOpen: !!pathwayDetail,
+      pickerOpen,
+      zoomedStep: !!assistantFocus?.step,
+      routeCount: pathwaySession?.cards.length,
+      routeQuery: pathwaySession?.query,
+      routeNumber: card && pathwaySession ? pathwaySession.cards.indexOf(card) + 1 : undefined,
+      node: assistantNode ?? undefined,
+      checked: pickerOpen ? assistantSelection : undefined,
+      checkedCount: pickerOpen ? assistantSelection.length : undefined,
+      route: card?.summary.slice(0, 500),
+      steps: card?.stepCount,
+      step: pickerOpen ? pickerStepIndex + 1 : assistantFocus?.step,
+      total: pathwaySession?.total,
+      routes: pathwaySession?.cards.slice(0, 5).map(item => item.summary.slice(0, 500)),
+    })
+  }, [assistantNode, activePathway, pathwayDetail, pathwaySession, selectedPathwayId, pickerOpen, pickerStepIndex, assistantSelection, assistantFocus, traceChain, onAssistantGraph])
   const groupItemMap = useMemo(() => {
     const map = new Map<string, HomeGraphEdgeGroupItem[]>()
     graph?.edgeGroups.forEach((group) => {
@@ -1325,7 +1356,11 @@ export function CompoundGraphHome({
     const fit = () => {
       const box = svg.getBoundingClientRect()
       if (box.width <= 0 || box.height <= 0) return
-      const points = Object.values(positionsRef.current)
+      const ids = assistantFocus?.card.compoundIds
+      const step = assistantFocus?.step
+      const points = ids
+        ? (step ? ids.slice(step - 1, step + 1) : ids).map(id => positionsRef.current[id]).filter(Boolean)
+        : Object.values(positionsRef.current)
       if (points.length === 0) return
       const unit = Math.min(box.width / HOME_VIEWBOX_WIDTH, box.height / HOME_VIEWBOX_HEIGHT)
       if (!unit) return
@@ -1337,6 +1372,8 @@ export function CompoundGraphHome({
       let top = box.top
       let bottom = box.bottom
       const sidebar = page?.querySelector<HTMLElement>('.graph-filter-sidebar:not(.is-collapsed)')
+      const assistant = document.querySelector('.database-assistant:not(.is-docked) .database-assistant-panel')?.getBoundingClientRect()
+      if (assistant && assistant.left > box.left + box.width * 0.45) right = Math.min(right, assistant.left - 14)
       if (sidebar) {
         const rect = sidebar.getBoundingClientRect()
         if (rect.width > 0 && rect.right > left && rect.right < box.left + box.width * 0.55) {
@@ -1379,6 +1416,15 @@ export function CompoundGraphHome({
       const bounds = [box.width, box.height, left, right, top, bottom].join(',')
       if (bounds === lastBounds) return
       lastBounds = bounds
+      if (restoreStep.current && beforeStep.current) {
+        cameraRef.current = beforeStep.current.camera
+        zoomScaleRef.current = beforeStep.current.zoom
+        setCamera(cameraRef.current)
+        setZoomScale(zoomScaleRef.current)
+        beforeStep.current = null
+        restoreStep.current = false
+        return
+      }
       const xs = points.map((point) => point.x)
       const ys = points.map((point) => point.y)
       // Reserve room for the labels drawn under each node (up to 16 chars wide).
@@ -1388,7 +1434,7 @@ export function CompoundGraphHome({
       const worldBottom = Math.max(...ys) + 14
       const worldWidth = Math.max(1, worldRight - worldLeft)
       const worldHeight = Math.max(1, worldBottom - worldTop)
-      const zoom = Math.max(0.16, Math.min(HOME_INITIAL_ZOOM,
+      const zoom = Math.max(0.16, Math.min(step ? HOME_INITIAL_ZOOM * 2 : HOME_INITIAL_ZOOM,
         (right - left) / (unit * worldWidth),
         (bottom - top) / (unit * worldHeight)))
       zoomScaleRef.current = zoom
@@ -1411,7 +1457,7 @@ export function CompoundGraphHome({
     ].filter((element): element is HTMLElement => Boolean(element))
     targets.forEach((element) => observer.observe(element))
     return () => observer.disconnect()
-  }, [pathwayFitActive, pathwaySession, detailOpen, pathwayDetail?.card.pathwayId, filtersOpen])
+  }, [pathwayFitActive, pathwaySession, detailOpen, pathwayDetail?.card.pathwayId, filtersOpen, assistantFocus])
   /** Build a synthetic pathway card for a chain the user traced by clicking, so
    *  the traced route can be highlighted and returned exactly like a server card.
    *  Steps resolve against the session union graph's real pair/edge ids. */
@@ -2329,6 +2375,9 @@ export function CompoundGraphHome({
    *  map, hand the browse graph back. Keeps ``searchMode`` untouched so the
    *  caller decides which system owns the surface next. */
   const clearPathwayResults = () => {
+    setAssistantFocus(null)
+    beforeStep.current = null
+    restoreStep.current = false
     stopTrace()
     if (pathwaySession) {
       restoreBrowseGraph()
@@ -2374,6 +2423,8 @@ export function CompoundGraphHome({
       setPositions(snapshot.positions)
       setCamera(snapshot.camera)
       cameraRef.current = snapshot.camera
+      zoomScaleRef.current = snapshot.zoom
+      setZoomScale(snapshot.zoom)
     }
   }
 
@@ -2466,7 +2517,7 @@ export function CompoundGraphHome({
         return
       }
       if (!browseSnapshotRef.current) {
-        browseSnapshotRef.current = { graph: currentGraph, positions: positionsRef.current, camera: cameraRef.current }
+        browseSnapshotRef.current = { graph: currentGraph, positions: positionsRef.current, camera: cameraRef.current, zoom: zoomScaleRef.current }
       }
       clearPairSelection()
       // Keep the returned neighbourhood compact: the layout above is sized for
@@ -2544,7 +2595,7 @@ export function CompoundGraphHome({
         return
       }
       if (!browseSnapshotRef.current) {
-        browseSnapshotRef.current = { graph: currentGraph, positions: positionsRef.current, camera: cameraRef.current }
+        browseSnapshotRef.current = { graph: currentGraph, positions: positionsRef.current, camera: cameraRef.current, zoom: zoomScaleRef.current }
       }
       clearPairSelection()
       const layout = createHomeLayout(scopeGraph)
@@ -2650,7 +2701,7 @@ export function CompoundGraphHome({
       // 的是交给服务端的 token(`CHEBI:60374`). 有草稿时以 composer 为准, 否则会把
       // 好名字换成 token。空草稿只出现在深链 / 分享链接 / 新标签页。
       const draft = pathwayDraftRef.current
-      if (!draft.start.text && !draft.end.text && draft.vias.length === 0) {
+      if (pathTask?.command.kind === 'search' || (!draft.start.text && !draft.end.text && draft.vias.length === 0)) {
         pathwayDraftRef.current = {
           start: { id: null, text: mapSearch.start },
           end: { id: null, text: mapSearch.end },
@@ -2704,6 +2755,8 @@ export function CompoundGraphHome({
   /** Single-select one returned pathway card: clear any node/pair popover so the
    *  results list is the only floating panel, then highlight its chain on the map. */
   const selectPathwayCard = (card: HomePathwayCard) => {
+    setAssistantFocus(null)
+    beforeStep.current = null
     // Choosing a returned row is an explicit exit from 连星: stop tracing and
     // highlight the picked card instead of the in-progress chain.
     if (traceChain) stopTrace()
@@ -2730,6 +2783,8 @@ export function CompoundGraphHome({
    *  snapshot of the union-results view so "返回结果" restores it exactly. */
   const openPathwayDetail = (card: HomePathwayCard) => {
     if (!pathwaySession) return
+    setAssistantFocus(null)
+    beforeStep.current = null
     // Opening a route detail is an explicit exit from 连星.
     if (traceChain) stopTrace()
     const chainGraph = buildPathwayChainGraph(card, pathwaySession.graph)
@@ -2884,6 +2939,7 @@ export function CompoundGraphHome({
    *  Soft business errors (unknown compound / same endpoints / bad range) surface
    *  under the composer rather than replacing the map. */
   const runPathwaySearch = async (payload: PathwayComposerPayload) => {
+    const task = pathTask?.command.kind === 'search' ? pathTask : null
     setSearchMode('pathway')
     clearPathwayResults()
     // 提交一条新链即作废旧的保存态; 成功时下面会重新登记, 失败则不留失效按钮。
@@ -2914,6 +2970,7 @@ export function CompoundGraphHome({
       })
       if (mapSearchIsStale(seq)) return
       if (res.items.length === 0) {
+        task?.finish({ text: zh ? '当前检索范围内未找到符合条件的通路。' : 'No matching pathway in the current scope.' })
         setNoResult(true)
         setNoResultMessage({
           reverse: { startCompoundId: payload.endCompoundId, endCompoundId: payload.startCompoundId, viaCompoundIds: [...payload.viaCompoundIds].reverse() },
@@ -2923,7 +2980,7 @@ export function CompoundGraphHome({
         return
       }
       if (!browseSnapshotRef.current) {
-        browseSnapshotRef.current = { graph: currentGraph, positions: positionsRef.current, camera: cameraRef.current }
+        browseSnapshotRef.current = { graph: currentGraph, positions: positionsRef.current, camera: cameraRef.current, zoom: zoomScaleRef.current }
       }
       clearPairSelection()
       const layoutPositions = pathwayUnionPositions(res.items)
@@ -2943,13 +3000,105 @@ export function CompoundGraphHome({
       // highlighted pathway; clicking any row switches the highlight.
       const first = res.items[0]
       if (first) selectPathwayCard(first)
+      if (task) {
+        setAssistantFocus({ card: first })
+        task.finish({
+          text: zh ? `返回 ${res.items.length} 条通路，已高亮第 1 条（${first.stepCount} 步）。` : `Returned ${res.items.length} routes. Highlighted route 1 (${first.stepCount} steps).`,
+          routes: res.items.map(card => card.summary), active: 1, query: queryLabel,
+        })
+      }
     } catch (err) {
       if (mapSearchIsStale(seq)) return
+      task?.finish({ state: 'error', text: err instanceof Error ? err.message : (zh ? '通路检索失败。' : 'Pathway search failed.') })
       setPathwayError(err instanceof Error ? err.message : 'Unable to search pathway.')
     } finally {
       if (!mapSearchIsStale(seq)) setPathwaySearchLoading(false)
     }
   }
+
+  // Commands operate on the same ordered cards and camera as the map controls.
+  useEffect(() => {
+    if (!pathTask || hidden) return
+    const { command, finish } = pathTask
+    const say = (cn: string, en: string) => finish({ text: zh ? cn : en })
+    const done = (cn: string, en: string) => finish({ state: 'done', text: zh ? cn : en })
+    if (error || (!loading && graph && !graph.nodes.length)) return say('图谱加载失败，请重试。', 'Unable to load the graph.')
+    if (command.kind === 'search') return // completed by runPathwaySearch
+    if (!pathwaySession) return say('请先检索一条通路，告诉我起点和终点。', 'Search for a pathway first.')
+    const cards = pathwaySession.cards
+    const card = pathwayDetail?.card ?? activePathway
+    if (command.kind === 'cancelTrace' || (command.kind === 'restore' && traceChain)) {
+      if (!traceChain) return say('当前没有正在追踪的通路。', 'Tracing is not active.')
+      cancelTrace()
+      return done('已退出追踪。', 'Tracing stopped.')
+    }
+    if (traceChain) return say('请先完成或取消追踪。', 'Finish or cancel tracing first.')
+    if (pickerOpen && command.kind !== 'step' && command.kind !== 'restore') {
+      return say('请先关闭酶选择面板，以免丢失勾选。', 'Close the enzyme picker first to protect your selection.')
+    }
+    if (command.kind === 'select') {
+      const next = cards[command.number - 1]
+      if (!next) return say(`当前只有 ${cards.length} 条候选通路。`, `Only ${cards.length} routes available.`)
+      if (pathwayDetail) closePathwayDetail()
+      selectPathwayCard(next)
+      setAssistantFocus({ card: next })
+      return finish({
+        text: zh ? `已高亮第 ${command.number} 条通路（${next.stepCount} 步）。` : `Highlighted route ${command.number} (${next.stepCount} steps).`,
+        routes: cards.map(item => item.summary), active: command.number, query: pathwaySession.query,
+      })
+    }
+    if (command.kind === 'clear') {
+      if (pathwayDetail) closePathwayDetail()
+      clearPairSelection()
+      setSelectedPathwayId(null)
+      setActivePathway(null)
+      setAssistantFocus(null)
+      beforeStep.current = null
+      return done('已取消高亮，保留候选通路。', 'Highlight cleared. Routes retained.')
+    }
+    if (command.kind === 'back' || (command.kind === 'restore' && !beforeStep.current && pathwayDetail && !pickerOpen)) {
+      if (!pathwayDetail) return say('当前已在通路结果页。', 'Already showing the results.')
+      closePathwayDetail()
+      return done('已返回通路结果。', 'Returned to results.')
+    }
+    if (command.kind === 'restore') {
+      if (beforeStep.current) {
+        restoreStep.current = true
+        setAssistantFocus(null)
+        return done('已恢复放大前的视野。', 'Restored the previous view.')
+      }
+      if (pickerOpen) return say('请先关闭酶选择面板。', 'Close the enzyme picker first.')
+      onPathwayReady(null)
+      onMapSearch?.(null)
+      return done('已退出通路检索，返回浏览图。', 'Returned to the browsing graph.')
+    }
+    if (command.kind === 'trace') {
+      if (pathwayDetail) closePathwayDetail()
+      beginTrace()
+      return done('已开始追踪，请在图中点击相邻节点。', 'Tracing started. Pick a neighbouring node.')
+    }
+    if (!card) return say('请先选择一条通路。', 'Select a route first.')
+    if (command.kind === 'detail') {
+      if (!pathwayDetail) openPathwayDetail(card)
+      return done('正在查看当前通路详情。', 'Showing pathway details.')
+    }
+    if (command.kind === 'step') {
+      const n = command.number
+      if (!Number.isInteger(n) || n < 1 || n >= card.compoundIds.length)
+        return say(`当前通路共 ${card.stepCount} 步。`, `This route has ${card.stepCount} steps.`)
+      beforeStep.current ??= { camera: { ...cameraRef.current }, zoom: zoomScaleRef.current }
+      if (pickerOpen) setPickerActiveStep(n - 1)
+      setAssistantFocus({ card, step: n })
+      const pair = card.compoundIds.slice(n - 1, n + 1).join(' → ')
+      done(`已定位第 ${n} 步，${pair}`, `Focused step ${n}, ${pair}`)
+    }
+  }, [pathTask, hidden, error, loading])
+
+  const focusedChain = assistantFocus && assistantFocus.card === activePathway && !traceChain
+    ? assistantFocus.card.compoundIds : undefined
+  const focusedStep = focusedChain && assistantFocus?.step
+    ? focusedChain.slice(assistantFocus.step - 1, assistantFocus.step + 1) : undefined
+  const focusedPair = focusedStep && canonicalCompoundPairKey(focusedStep[0], focusedStep[1])
 
   const compoundImageUrl = (compound: HomeGraphCompound) => {
     const chebiId = compound.chebiId || compound.compoundId
@@ -3785,6 +3934,7 @@ export function CompoundGraphHome({
                   const pairActive = selectedPairKey === pair.key
                   const tracePath = Boolean(traceChain && pathwayPair)
                   const traceMuted = Boolean(traceChain && !pathwayPair)
+                  const mutePair = focusedPair ? pair.key !== focusedPair : focusedChain && !pathwayPair
                   const showPairLabel = pairActive || highlightedPair || pathwayPair || (!traceChain && zoomScale >= 1.8)
                   const collapsedStroke = (pairActive ? 2.2 : highlightedPair ? 2.6 : pathwayPair ? 1.7 : 0.85) * edgeThickness
                   // In a scoped result, expanding a composite can surface background
@@ -3810,7 +3960,7 @@ export function CompoundGraphHome({
                     })
                   }
                   return (
-                    <g key={pair.key} className={`home-map-edge-group${distant ? ' is-distant' : ''}${tracePath ? ' trace-path' : ''}${traceMuted ? ' trace-muted' : ''}`} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
+                    <g key={pair.key} className={`home-map-edge-group${mutePair ? ' assistant-muted' : ''}${distant ? ' is-distant' : ''}${tracePath ? ' trace-path' : ''}${traceMuted ? ' trace-muted' : ''}`} ref={(element) => { if (element) edgeElementsRef.current.set(pair.key, element); else edgeElementsRef.current.delete(pair.key) }}>
                       {!isExpanded && <title>{zh ? '点击展开查看反应方向' : 'Click to see reaction directions'}</title>}
                       {!isExpanded && (
                         <>
@@ -3901,7 +4051,7 @@ export function CompoundGraphHome({
                   const displayNodeSize = nodeSize * (emphasized ? 1.07 : neighbor ? 1.04 : 1)
                   const showNodeLabel = !traceMuted && (traceCurrent || traceReachable || visibleLabelIds.has(node.compoundId))
                   return (
-                    <g key={node.compoundId} style={starStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${traceMuted ? 'trace-muted' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
+                    <g key={node.compoundId} style={starStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${focusedChain && !(focusedStep ?? focusedChain).includes(node.compoundId) ? 'assistant-muted' : ''} ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${traceMuted ? 'trace-muted' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
                       <circle
                         className="home-map-node-dot"
                         role="button" tabIndex={-1} aria-label={node.name}
@@ -4280,6 +4430,7 @@ export function CompoundGraphHome({
 
         {pickerOpen && pathwayDetail && detailSteps.length > 0 && (
           <PathwayEnzymePickerDrawer
+            onSelection={setAssistantSelection}
             card={pathwayDetail.card}
             steps={detailSteps}
             activeStepIndex={pickerStepIndex}
@@ -7086,6 +7237,7 @@ function pathwayEnzymeEntityId(cardId: string, perStep: Array<{ step: number; en
  * label when present. Candidates deliberately ignore the map's filter sidebar.
  * ------------------------------------------------------------------------- */
 function PathwayEnzymePickerDrawer({
+  onSelection,
   card,
   steps,
   activeStepIndex,
@@ -7098,6 +7250,7 @@ function PathwayEnzymePickerDrawer({
 }: {
   card: HomePathwayCard
   steps: PathwayDetailStep[]
+  onSelection: (ids: string[]) => void
   activeStepIndex: number
   onActiveStepChange: (index: number) => void
   groupEdges: Record<string, HomeGraphEdge[]>
@@ -7109,6 +7262,9 @@ function PathwayEnzymePickerDrawer({
   const t = useT()
   /** enzymeId list per 1-based step number (multi-select, freely revisitable). */
   const [selection, setSelection] = useState<Record<number, string[]>>({})
+  useEffect(() => {
+    onSelection(Object.values(selection).flat())
+  }, [selection, onSelection])
 
   const candidatesFor = (step: PathwayDetailStep): PathwayEnzymeChoice[] => {
     if (step.groupId) return dedupeEnzymeChoices(groupEdges[step.groupId] ?? [])

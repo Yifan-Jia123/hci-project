@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Compass } from 'lucide-react'
 import { readCache, writeCache } from '../lib/browserCache'
 import { useLang } from '../lib/i18n'
+import { articleFor, type ToolGuide, type TourTarget } from '../lib/assistantHelp'
 import '../styles/atlas-tour.css'
 
 const steps = [
@@ -32,11 +33,11 @@ const steps = [
   },
 ]
 
-export function AtlasTour({ replay, auto, onExit }: { replay: boolean; auto: boolean; onExit: () => void }) {
+export function AtlasTour({ replay, auto, onExit, startAt }: { replay: boolean; auto: boolean; onExit: () => void; startAt?: TourTarget }) {
   const { lang } = useLang()
   const zh = lang === 'zh'
   const [step, setStep] = useState(() => {
-    if (replay) return 0
+    if (replay) return Math.max(0, steps.findIndex(item => item.target === startAt))
     const seen = readCache<boolean>('atlasTourSeen', false, (value): value is boolean => typeof value === 'boolean')
     return auto && !seen ? -1 : null
   })
@@ -45,13 +46,15 @@ export function AtlasTour({ replay, auto, onExit }: { replay: boolean; auto: boo
     if (step === null || ready) return
     const observer = new MutationObserver(check)
     function check() {
-      if (!document.querySelector('.home-live-map')) return
+      if (!document.querySelector('.home-map-page:not(.map-hidden) .home-live-map')) return
       observer.disconnect()
       setReady(true)
     }
     observer.observe(document.querySelector('.main-area') ?? document.body, { childList: true, subtree: true })
     check()
-    return () => observer.disconnect()
+    // Keep a manual walkthrough dismissible even if the graph request fails.
+    const timer = replay ? window.setTimeout(() => setReady(true), 1500) : undefined
+    return () => { observer.disconnect(); window.clearTimeout(timer) }
   }, [step, ready])
 
   const visible = ready && step !== null && (step >= 0 || auto)
@@ -97,4 +100,25 @@ export function AtlasTour({ replay, auto, onExit }: { replay: boolean; auto: boo
       </div>
     </section>
   )
+}
+
+export function DrawerGuide({ tool, onExit }: { tool: ToolGuide; onExit: () => void }) {
+  const { lang } = useLang()
+  const zh = lang === 'zh'
+  const [index, setIndex] = useState(0)
+  const article = articleFor(tool)
+  const last = index === article.steps.length - 1
+  return <section className="drawer-guide" data-step={index} aria-label={zh ? '操作引导' : 'Walkthrough'}>
+    <div aria-live="polite">
+      <strong><Compass size={16} />{article.title[zh ? 0 : 1]} · {index + 1} / {article.steps.length}</strong>
+      <p>{article.steps[index][zh ? 0 : 1]}</p>
+    </div>
+    <div className="atlas-tour-actions">
+      {!last && <button type="button" onClick={onExit}>{zh ? '退出引导' : 'Exit guide'}</button>}
+      {index > 0 && <button type="button" onClick={() => setIndex(index - 1)}>{zh ? '上一步' : 'Back'}</button>}
+      <button type="button" onClick={last ? onExit : () => setIndex(index + 1)}>
+        {last ? (zh ? '完成' : 'Finish') : (zh ? '下一步' : 'Next')}
+      </button>
+    </div>
+  </section>
 }

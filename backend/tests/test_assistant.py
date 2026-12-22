@@ -1,4 +1,7 @@
+import json
 import unittest
+
+import httpx
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -55,3 +58,95 @@ class DatabaseAssistantTests(unittest.IsolatedAsyncioTestCase):
     def test_explicit_lookup_does_not_use_current_record(self):
         self.assertFalse(assistant.asks_about_record("查找 ENZ000744 的物种", self.detail.enzyme_id))
         self.assertFalse(assistant.asks_about_record("搜索反应名称", self.detail.enzyme_id))
+
+    async def test_followup_reloads_displayed_reference(self):
+        request = assistant.AskRequest(
+            question="第二个的物种呢？",
+            context={"page": "search", "query": "Sample"},
+            history=[{"question": "查找 Sample", "answer": "two", "references": [
+                {"kind": "enzyme", "id": "ENZ000001"}, {"kind": "enzyme", "id": "ENZ000982"},
+            ]}],
+        )
+        with (
+            patch.object(assistant, "load_enzyme_detail", AsyncMock(return_value=self.detail)) as load,
+            patch.object(assistant, "model_answer", AsyncMock(return_value=None)) as model,
+        ):
+            result = (await assistant.ask_assistant(request, db=None)).data
+        load.assert_awaited_once_with(None, "ENZ000982")
+        self.assertIn("Panax ginseng", result["answer"])
+        facts = model.await_args.args[1]
+        self.assertEqual(facts["workspace"]["query"], "Sample")
+        self.assertEqual(facts["recentTurns"][0]["answer"], "two")
+        request.question = "第三个呢？"
+        self.assertIsNone(assistant.followup_reference(request))
+        request.question = "查找 ENZ000123"
+        self.assertIsNone(assistant.followup_reference(request))
+        request.context.library = assistant.LibrarySnapshot(
+            page=2, total=50, visibleIds=["A", "B"], checked=["C", "D"], checkedCount=2,
+        )
+        request.question = "当前页第二条的物种呢？"
+        self.assertEqual(assistant.followup_reference(request).id, "B")
+        request.question = "勾选的第二个呢？"
+        self.assertEqual(assistant.followup_reference(request).id, "D")
+
+
+class ModelTests(unittest.IsolatedAsyncioTestCase):
+    async def call_model(self, responses, base="https://api.deepseek.com/", model="deepseek-flash", context=None):
+        self.requests = []
+
+        def handle(request):
+            self.requests.append(request)
+            return responses.pop(0)
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+        with (
+            patch.multiple(assistant.settings, assistant_api_key="test", assistant_base_url=base, assistant_model=model),
+            patch.object(assistant.httpx, "AsyncClient", return_value=client),
+        ):
+            return await assistant.model_answer("你好", {"enzymeTotal": 2}, "zh", context)
+
+    async def test_read_only_tools(self):
+        context = assistant.Workspace(page="downloads", queueCount=1, queue=["ENZ000982"])
+        fn = {"name": "read_workspace", "arguments": '{"section":"queue"}'}
+        calls = [{"type": "function", "function": fn, "id": "call_1"}]
+        tool = {"finish_reason": "tool_calls", "message": {"tool_calls": calls}}
+        final = {"finish_reason": "stop", "message": {"content": "[grounded]\n1 item"}}
+        responses = [httpx.Response(200, json={"choices": [choice]}) for choice in (tool, final)]
+        self.assertEqual(await self.call_model(responses, context=context), ("1 item", True))
+        first, second = [json.loads(r.content) for r in self.requests]
+        self.assertIn("tools", first)
+        self.assertNotIn("tools", second)
+        result = second["messages"][-1]
+        self.assertEqual(result["tool_call_id"], "call_1")
+        self.assertEqual(json.loads(result["content"])["items"], context.queue)
+        fn["name"] = "clear_queue"
+        with self.assertRaises(ValueError):
+            assistant.workspace_results(calls, context)
+
+    async def test_deepseek_retry_and_grounding(self):
+        responses = [
+            httpx.Response(200, json={"choices": [{"finish_reason": reason, "message": {"content": text}}]})
+            for reason, text in [("length", "partial"), ("stop", "[grounded]\n两条记录")]
+        ]
+        self.assertEqual(await self.call_model(responses), ("两条记录", True))
+        request = self.requests[-1]
+        self.assertEqual(str(request.url), "https://api.deepseek.com/chat/completions")
+        self.assertEqual(request.headers["Authorization"], "Bearer test")
+        body = json.loads(request.content)
+        self.assertEqual(body["model"], "deepseek-flash")
+        self.assertEqual(body["thinking"]["type"], "disabled")
+        self.assertEqual(body["max_tokens"], 8192)
+        self.assertEqual(json.loads(body["messages"][1]["content"])["facts"]["enzymeTotal"], 2)
+
+    async def test_deepseek_fallback(self):
+        for response in [httpx.Response(401), httpx.Response(200, json={"choices": []})]:
+            with self.assertLogs(assistant.logger, level="WARNING"):
+                self.assertIsNone(await self.call_model([response]))
+
+    async def test_openai_responses(self):
+        part = {"type": "output_text", "text": "[knowledge]\nHello"}
+        response = httpx.Response(200, json={"output": [{"content": [part]}]})
+        result = await self.call_model([response], "https://api.openai.com/v1", "gpt-4.1-mini")
+        self.assertEqual(result, ("Hello", False))
+        self.assertEqual(self.requests[0].url.path, "/v1/responses")
+        self.assertIn("input", json.loads(self.requests[0].content))
