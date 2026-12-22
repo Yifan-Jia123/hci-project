@@ -33,6 +33,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Dict, Iterable, List, Optional, Tuple
+from uuid import uuid4
 
 from openpyxl import Workbook
 from sqlalchemy import select
@@ -766,7 +767,9 @@ async def generate_file(
         raise DownloadError("Pick at least one column to export.")
 
     os.makedirs(DOWNLOADS_DIR, exist_ok=True)
-    filename = _suggested_filename(download_type, resolved_format)
+    # A history link must still point to the same export after concurrent builds.
+    stem, ext = os.path.splitext(_suggested_filename(download_type, resolved_format))
+    filename = f"{stem}_{uuid4().hex[:12]}{ext}"
     filepath = os.path.join(DOWNLOADS_DIR, filename)
 
     if download_type == "pathway":

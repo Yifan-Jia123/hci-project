@@ -54,8 +54,10 @@ export function readCache<Value>(key: string, fallback: Value, validate: (value:
 export function writeCache(key: string, value: unknown) {
   try {
     localStorage.setItem(prefix + key, JSON.stringify(value))
+    return true
   } catch {
     console.warn('Browser cache unavailable; changes are kept only for this session.')
+    return false
   }
 }
 

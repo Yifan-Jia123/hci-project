@@ -96,6 +96,7 @@ def _resolve_within_downloads(filename: str) -> Optional[str]:
     return candidate
 
 
+@router.head("/downloads/{filename:path}", include_in_schema=False)
 @router.get("/downloads/{filename:path}")
 async def serve_download(filename: str):
     filepath = _resolve_within_downloads(filename)

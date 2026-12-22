@@ -1,5 +1,6 @@
 import type { FeedbackNotice } from '../components/OperationFeedback'
 import { ResultPagination, useLocalPagination } from '../components/ResultPagination'
+import { DownloadHistory, ExportTemplates, exportTemplateName } from '../components/DownloadTools'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -121,6 +122,7 @@ export function DownloadsPage({
   downloadedItems,
   removeFromQueue,
   clearCategory,
+  restoreQueue,
   queueAction,
   onOpenEntity,
   queueCount,
@@ -135,6 +137,7 @@ export function DownloadsPage({
   removeFromQueue: (target: string | string[]) => void
   queueAction?: FeedbackNotice['action']
   clearCategory: (kind: 'enzyme' | 'pathway') => void
+  restoreQueue: (entries: Entity[], mode: 'replace' | 'add') => void
   /** The entity itself, not its id: see the call site for why. */
   onOpenEntity: (entity: Entity) => void
   /** For the home-style top bar: the queue badge, the brand button and the
@@ -155,6 +158,7 @@ export function DownloadsPage({
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [formats, setFormats] = useState<Record<Tab, string>>({ enzymes: 'csv', pathways: 'zip' })
   const [fields, setFields] = useState<string[]>([])
+  const [pathwayFields, setPathwayFields] = useState<string[]>([])
   /** FASTA's pick is kept apart from the general one: the two offer different
    *  fields, so switching format back and forth must not rewrite the other's. */
   const [fastaFields, setFastaFields] = useState<string[]>(FASTA_HEADER_FIELDS)
@@ -193,6 +197,7 @@ export function DownloadsPage({
         if (cancelled) return
         setCatalog(next)
         setFields(next.defaultFields)
+        setPathwayFields(next.defaultFields)
         // The four FASTA header fields, minus any the catalog does not offer —
         // the picker must never be able to arm a field the backend will ignore.
         const offered = new Set(next.groups.flatMap((group) => group.fields.map((f) => f.key)))
@@ -251,7 +256,7 @@ export function DownloadsPage({
   // FASTA is only ever offered for enzymes, so the restricted picker cannot be
   // armed while the pathway archive is being set up.
   const isFasta = format === 'fasta'
-  const activeFields = isFasta ? fastaFields : fields
+  const activeFields = isFasta ? fastaFields : activeTab === 'pathways' ? pathwayFields : fields
 
   const labelByKey = useMemo(() => {
     const map = new Map<string, string>()
@@ -300,6 +305,7 @@ export function DownloadsPage({
   const setPick = (next: string[] | ((current: string[]) => string[])) => {
     setResult(null)
     if (isFasta) setFastaFields(next)
+    else if (activeTab === 'pathways') setPathwayFields(next)
     else setFields(next)
   }
 
@@ -313,7 +319,8 @@ export function DownloadsPage({
     setBusy(true)
     setResult(null)
     try {
-      const payload: DownloadResult = await createDownload(request)
+      const queue = activeTab === 'pathways' ? [...pathwayItems, ...enzymeItems] : enzymeItems
+      const payload: DownloadResult = await createDownload(request, queue, exportTemplateName(request))
       const fileName = fileNameFromUrl(payload.fileUrl)
       saveFile(payload.fileUrl, fileName)
       const unknown = payload.unknownFields.length
@@ -343,8 +350,25 @@ export function DownloadsPage({
       <div className="content-wrap downloads-page">
       <section className="downloads-shell">
         <aside className="downloads-sidebar section-panel">
-          <div className="panel-header">
+          <div className="panel-header download-template-header">
             <h2>{t("Export setup")}</h2>
+            <ExportTemplates
+              key={activeTab}
+              type={PAGE[activeTab]}
+              format={format}
+              fields={activeFields}
+              labels={labelByKey}
+              supported={preset => tabFormats.some(option => option.key === preset.format)
+                && preset.fields.every(key => labelByKey.has(key)
+                  && (preset.format !== 'fasta' || FASTA_HEADER_FIELDS.includes(key)))}
+              onSelect={preset => {
+                setResult(null)
+                setFormats(current => ({ ...current, [activeTab]: preset.format }))
+                if (preset.format === 'fasta') setFastaFields(preset.fields)
+                else if (activeTab === 'pathways') setPathwayFields(preset.fields)
+                else setFields(preset.fields)
+              }}
+            />
           </div>
 
           <div className="downloads-option-group">
@@ -519,6 +543,13 @@ export function DownloadsPage({
               {t("Pathways")} <span>{pathwayItems.length}</span>
             </button>
             <div className="downloads-list-actions">
+              <DownloadHistory describeStats={describeStats} queueCount={queueCount}
+                onRestore={(entries, mode, type) => {
+                  restoreQueue(entries, mode)
+                  setActiveTab(type === 'enzyme' ? 'enzymes' : 'pathways')
+                  setResult(null)
+                  setZipHelpOpen(false)
+                }} />
               {queueAction && (
                 <button
                   type="button"

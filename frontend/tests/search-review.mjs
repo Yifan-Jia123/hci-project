@@ -1167,6 +1167,205 @@ test('unknown direction remains a candidate on the line and route card', async t
 })
 
 
+test('named export templates restore the format and fields independently for enzymes and pathways', async t => {
+  const page = await newPage(t, 1366)
+  const button = name => page.getByRole('button', { name, exact: true })
+  const save = button('保存模板')
+  const templates = button('应用模板')
+  const input = page.getByPlaceholder('模板名称')
+  const fields = page.locator('.downloads-field-item input')
+  await page.goto('/downloads')
+  await button('FASTA').click()
+  await fields.first().uncheck()
+  await save.click()
+  await input.fill('   ')
+  assert.ok(await button('保存').isDisabled())
+  await input.fill('我的序列')
+  await button('保存').click()
+  await fields.first().check()
+  await page.locator('.downloads-tab').last().click()
+  await templates.click()
+  assert.equal(await button('应用').count(), 0)
+  await page.keyboard.press('Escape')
+  await save.click()
+  await input.fill('我的通路')
+  await button('保存').click()
+  await page.reload()
+  await button('CSV').waitFor()
+  await templates.click()
+  await button('应用').click()
+  assert.equal(await button('FASTA').getAttribute('aria-pressed'), 'true')
+  assert.equal(await fields.first().isChecked(), false)
+  assert.equal(await fields.nth(1).isChecked(), true)
+  await button('TSV').click()
+  await save.click()
+  await input.fill('我的序列')
+  await button('覆盖模板').click()
+  await templates.click()
+  assert.equal(await button('应用').count(), 1)
+  page.once('dialog', dialog => dialog.accept())
+  await button('删除模板“我的序列”').click()
+  await page.getByText('暂无模板。').waitFor()
+})
+
+test('named export templates prevent duplicate settings and allow renaming without changing fields', async t => {
+  const page = await newPage(t, 390)
+  const button = name => page.getByRole('button', { name, exact: true })
+  const save = button('保存模板')
+  const apply = button('应用模板')
+  const confirm = button('保存')
+  const input = page.getByPlaceholder('模板名称')
+  const active = page.locator('.download-template-selected')
+  const row = name => page.locator('.download-tool-list article').filter({ hasText: name })
+  await page.goto('/downloads')
+  await button('CSV').waitFor()
+  await save.click()
+  await input.fill('默认列')
+  await confirm.click()
+  assert.ok(await save.isDisabled())
+  await button('TSV').click()
+  assert.ok(await save.isEnabled())
+  await save.click()
+  await input.fill('制表符')
+  await confirm.click()
+  await button('CSV').click()
+  assert.equal(await active.innerText(), '默认列')
+  assert.ok(await save.isDisabled())
+  await apply.click()
+  await row('默认列').getByText('重命名').click()
+  assert.equal(await input.inputValue(), '默认列')
+  assert.ok(await confirm.isDisabled())
+  await input.fill('   ')
+  assert.ok(await confirm.isDisabled())
+  await input.fill(' 制表符 ')
+  assert.ok(await confirm.isDisabled())
+  await page.locator('dialog [role=alert]').waitFor()
+  await input.fill(' 常用列 ')
+  await confirm.click()
+  await row('常用列').waitFor()
+  assert.equal(await row('默认列').count(), 0)
+  await page.keyboard.press('Escape')
+  assert.equal(await active.innerText(), '常用列')
+  assert.ok(await save.isDisabled())
+  await page.reload()
+  await active.waitFor()
+  assert.equal(await active.innerText(), '常用列')
+  assert.ok(await save.isDisabled())
+  await page.locator('.downloads-field-item input').first().click()
+  assert.ok(await save.isEnabled())
+  await apply.click()
+  await row('常用列').getByText('应用', { exact: true }).click()
+  assert.ok(await save.isDisabled())
+  await apply.click()
+  page.once('dialog', dialog => dialog.accept())
+  await button('删除模板“常用列”').click()
+  await page.keyboard.press('Escape')
+  assert.ok(await save.isEnabled())
+})
+
+test('download history keeps successful files, retries original links and clears separately from the queue', async t => {
+  const page = await newPage(t)
+  const button = name => page.getByRole('button', { name, exact: true })
+  await page.addInitScript(() => {
+    const record = { id: 'sample', name: 'Sample', kind: 'enzyme', subtitle: '', description: '', fields: [], tags: [], related: [] }
+    localStorage.setItem('terpene-atlas:v1:queuedEntities', JSON.stringify({ sample: record }))
+    localStorage.setItem('terpene-atlas:v1:downloadedIds', '["sample"]')
+  })
+  let builds = 0
+  let expired = false
+  await page.route('**/download/files', route => {
+    if (++builds === 1) return route.fulfill({ status: 400, json: { detail: 'Test error' } })
+    return route.fulfill({ json: { success: true, data: {
+      fileUrl: '/api/v1/downloads/sample.csv', status: 'ready', stats: { enzyme_rows: 1 }, unknownFields: [],
+    } } })
+  })
+  await page.route('**/downloads/sample.csv', route => route.fulfill({
+    status: expired ? 404 : 200, contentType: 'text/csv', body: 'sample',
+  }))
+  await page.goto('/downloads')
+  const submit = page.locator('.download-submit-pill')
+  await submit.click()
+  await page.getByText('Test error').waitFor()
+  await button('下载历史').click()
+  await page.getByText('暂无下载记录。').waitFor()
+  await page.keyboard.press('Escape')
+  await Promise.all([page.waitForEvent('download'), submit.click()])
+  await page.reload()
+  await button('下载历史').click()
+  const [download] = await Promise.all([page.waitForEvent('download'), button('再次下载').click()])
+  assert.equal(download.suggestedFilename(), 'sample.csv')
+  assert.equal(builds, 2)
+  expired = true
+  await button('再次下载').click()
+  await page.getByText('文件已失效，请重新导出。').waitFor()
+  page.once('dialog', dialog => dialog.accept())
+  await button('清空历史').click()
+  await page.getByText('暂无下载记录。').waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.download-row-enzyme').count(), 1)
+})
+
+test('download history merges or replaces exported items and supports undo across both categories', async t => {
+  const page = await newPage(t, 1366)
+  const button = name => page.getByRole('button', { name, exact: true })
+  const tabs = page.locator('.downloads-tab')
+  const submit = page.locator('.download-submit-pill')
+  await page.addInitScript(() => {
+    if (localStorage.getItem('terpene-atlas:v1:queuedEntities')) return
+    const base = { subtitle: '', description: '', tags: [], fields: [], related: [] }
+    const records = {
+      e: { ...base, id: 'e', kind: 'enzyme', name: 'Enzyme A' },
+      p: { ...base, id: 'p', kind: 'pathway', name: 'Route A', pathway: {
+        startId: 'a', endId: 'b', compoundIds: ['a', 'b'], compoundNames: ['A', 'B'], stepCount: 1,
+        enzymesByStep: [{ step: 1, sourceId: 'a', sourceName: 'A', targetId: 'b', targetName: 'B',
+          enzymes: [{ enzymeId: 'picked', name: 'Selected enzyme' }] }],
+      } },
+    }
+    localStorage.setItem('terpene-atlas:v1:queuedEntities', JSON.stringify(records))
+    localStorage.setItem('terpene-atlas:v1:downloadedIds', JSON.stringify(Object.keys(records)))
+  })
+  await page.route('**/download/files', route => {
+    const { downloadType, format } = route.request().postDataJSON()
+    return route.fulfill({ json: { success: true, data: {
+      status: 'ready', fileUrl: '/api/v1/downloads/' + downloadType + '.' + format,
+      stats: { enzyme_rows: 1 }, unknownFields: [],
+    } } })
+  })
+  await page.route('**/api/v1/downloads/*', route => route.fulfill({ body: 'export' }))
+  await page.goto('/downloads')
+  await Promise.all([page.waitForEvent('download'), submit.click()])
+  await tabs.last().click()
+  await Promise.all([page.waitForEvent('download'), submit.click()])
+  await button('清空当前分类').click()
+  await page.reload()
+  await button('下载历史').click()
+  await button('加入下载队列').first().click()
+  await page.locator('.downloads-pw-enzyme-chip').getByText('Selected enzyme').waitFor()
+  assert.match(await tabs.first().innerText(), /1/)
+  await button('下载历史').click()
+  page.once('dialog', dialog => dialog.dismiss())
+  await button('覆盖下载队列').last().click()
+  await page.locator('dialog[open]').waitFor()
+  page.once('dialog', dialog => dialog.accept())
+  await button('覆盖下载队列').last().click()
+  await page.locator('.download-row-enzyme').waitFor()
+  assert.match(await tabs.last().innerText(), /0/)
+  await page.locator('.downloads-list-actions').getByText('撤销', { exact: true }).click()
+  assert.match(await tabs.last().innerText(), /1/)
+  await button('下载历史').click()
+  await button('清空历史').click({ trial: true })
+  page.once('dialog', dialog => dialog.accept())
+  await button('清空历史').click()
+  await page.getByText('暂无下载记录。').waitFor()
+  assert.equal(await page.evaluate(() => new Promise(resolve => {
+    const open = indexedDB.open('terpene-atlas-downloads')
+    open.onsuccess = () => {
+      const count = open.result.transaction('queues').objectStore('queues').count()
+      count.onsuccess = () => { open.result.close(); resolve(count.result) }
+    }
+  })), 0)
+})
+
 test('queue paginates enzymes and routes independently and exports the entire category', async t => {
   const page = await newPage(t, 1366)
   const requests = []

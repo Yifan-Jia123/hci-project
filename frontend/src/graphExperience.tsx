@@ -4845,7 +4845,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
     if (!detail) return
     setDownloadState('loading')
     try {
-      const payload = await createEnzymeDownload(detail.enzymeId, detail.primaryName)
+      const payload = await createEnzymeDownload(detail)
       if (payload.fileUrl) {
         // Not `window.open`: this runs after an await, so the popup is outside
         // the click's user activation and a normal browser blocks it — the
