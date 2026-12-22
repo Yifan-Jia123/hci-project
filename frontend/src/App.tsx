@@ -294,6 +294,16 @@ function App() {
     )
   }
 
+  const restoreQueue = (entries: Entity[], mode: 'replace' | 'add') => {
+    if (mode === 'add') return queueEntities(entries)
+    const ids = entries.map(entry => entry.id)
+    changeQueue(
+      { ids, entities: Object.fromEntries(entries.map(entry => [entry.id, entry])) },
+      { message: 'Replaced the download queue with {count} items from history', params: { count: ids.length } },
+      { message: 'Restored the previous download queue' },
+    )
+  }
+
   const clearCategory = (kind: 'enzyme' | 'pathway') => {
     removeFromQueue(downloadedItems.filter(item => item.kind === kind).map(item => item.id), kind)
   }
@@ -587,6 +597,7 @@ function App() {
             downloadedItems={downloadedItems}
             removeFromQueue={removeFromQueue}
             clearCategory={clearCategory}
+            restoreQueue={restoreQueue}
             queueAction={queueAction}
             onOpenEntity={(entity) => goTo('enzyme', entity.id)}
             queueCount={queueCount}

@@ -1,4 +1,5 @@
 import type { Entity, EntityKind, GraphEdge, GraphNode } from './types'
+import { recordDownload } from './lib/downloadHistory'
 
 const API_PREFIX = '/api/v1'
 
@@ -1064,8 +1065,10 @@ async function postDownload<T>(path: string, body: DownloadRequest): Promise<T> 
 }
 
 /** Build an export and return its URL. */
-export async function createDownload(body: DownloadRequest): Promise<DownloadResult> {
-  return postDownload<DownloadResult>('/download/files', body)
+export async function createDownload(body: DownloadRequest, queue: Entity[], templateName?: string): Promise<DownloadResult> {
+  const result = await postDownload<DownloadResult>('/download/files', body)
+  if (result.status === 'ready') await recordDownload(body, result, queue, templateName)
+  return result
 }
 
 /** Count what the setup would write, so the page can say what a download is
@@ -1075,21 +1078,21 @@ export async function previewDownload(body: DownloadRequest): Promise<DownloadPr
   return postDownload<DownloadPreview>('/download/preview', body)
 }
 
-export function createEnzymeDownload(enzymeId: string, label: string) {
-  return createEnzymeBatchDownload([{ enzymeId, label }])
+export function createEnzymeDownload(detail: EnzymeDetailData) {
+  return createEnzymeBatchDownload([enzymeDetailQueueEntity(detail)])
 }
 
-export function createEnzymeBatchDownload(enzymes: { enzymeId: string; label: string }[]): Promise<DownloadResult> {
+export function createEnzymeBatchDownload(enzymes: Entity[]): Promise<DownloadResult> {
   return createDownload({
     downloadType: 'enzyme',
-    items: enzymes.map(({ enzymeId, label }) => ({ entityType: 'enzyme', entityId: enzymeId, displayLabel: label })),
+    items: enzymes.map(({ id, name }) => ({ entityType: 'enzyme', entityId: id, displayLabel: name })),
     fields: [
       'databaseCode', 'primaryName', 'uniprotId', 'organismName',
       'ecNumber', 'reactionEquation', 'direction', 'reactionSmiles',
       'geneName', 'genbankId', 'doi', 'pubmedId',
     ],
     format: 'csv',
-  })
+  }, enzymes)
 }
 
 export async function searchStructureByInchikey(inchikey: string): Promise<StructureSearchResult> {

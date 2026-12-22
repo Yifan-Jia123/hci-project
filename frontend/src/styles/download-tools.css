@@ -1,0 +1,129 @@
+.download-template-trigger,
+.download-dialog button,
+.download-dialog input {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--celestial-line);
+  border-radius: 7px;
+  background: var(--queue-surface);
+  color: var(--celestial-ink);
+  font: inherit;
+  font-size: 13px;
+  min-height: 34px;
+}
+
+.download-template-trigger {
+  min-width: 0;
+  font-weight: 700;
+}
+
+.download-template-header.panel-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.download-template-selected {
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--celestial-muted);
+}
+.download-template-selected svg { vertical-align: middle; margin-right: 4px; }
+.download-template-buttons {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.download-template-trigger svg { flex: none; }
+.download-template-trigger:enabled:hover,
+.download-dialog button:enabled:hover { border-color: currentColor; }
+.download-template-trigger:disabled,
+.download-dialog button:disabled { opacity: .5; cursor: not-allowed; }
+
+.download-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(620px, 94vw);
+  max-width: 94vw;
+  max-height: 88dvh;
+  margin: auto;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--celestial-line);
+  background: var(--celestial-paper);
+  color: var(--celestial-ink);
+  box-shadow: 0 22px 70px #030a1e55;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.download-dialog::backdrop { background: #02091999; backdrop-filter: blur(5px); }
+.download-dialog-body {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  gap: 16px;
+  max-height: 87dvh;
+}
+.download-dialog-body > :not(.download-tool-list) { flex-shrink: 0; }
+.download-dialog-body > header,
+.download-dialog-heading,
+.download-tool-list article,
+.download-template-form,
+.download-tool-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.download-dialog-body > header { font-size: 20px; }
+.download-dialog form { display: grid; gap: 10px; }
+.download-dialog label { font-weight: 700; }
+.download-dialog p { margin: 0; font-size: 13px; color: var(--celestial-muted); }
+.download-dialog form p { max-height: 14dvh; overflow-y: auto; }
+.download-dialog small { color: var(--celestial-muted); }
+.download-dialog input { min-width: 0; flex: 1; }
+.download-dialog input::placeholder { color: var(--celestial-muted); }
+.download-dialog .download-primary {
+  background: var(--celestial-gold);
+  color: var(--celestial-navy);
+  font-weight: 700;
+}
+
+.download-tool-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.download-tool-list > p { padding: 28px 0; text-align: center; }
+.download-tool-list article { border-top: 1px solid var(--celestial-line); padding: 14px 0; }
+.download-tool-list article > div:first-child { display: grid; gap: 4px; min-width: 0; }
+.download-tool-actions { flex-shrink: 0; }
+.download-history-list article { flex-direction: column; align-items: stretch; gap: 12px; }
+.download-history-list .download-tool-actions { justify-content: start; flex-wrap: wrap; }
+.download-history-list .download-tool-actions button:last-child { margin-left: auto; }
+.download-dialog [role="alert"] { color: var(--coral); }
+
+@media (max-width: 1120px) {
+  .app-shell:not(.home-shell) .downloads-tabbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .downloads-list-actions { grid-column: 1 / -1; flex-wrap: wrap; justify-content: end; }
+}
+
+@media (max-width: 600px) {
+  .download-dialog-body { padding: 14px; gap: 12px; }
+  .download-tool-list article { flex-direction: column; align-items: stretch; }
+  .download-tool-actions { justify-content: end; }
+  .downloads-list-actions { justify-content: center; }
+  .download-dialog-heading { flex-wrap: wrap; }
+  .download-history-list .download-tool-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .download-history-list .download-tool-actions button { padding-inline: 5px; }
+}
