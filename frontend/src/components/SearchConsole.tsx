@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ClipboardEvent, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import { Dna, Hexagon, Route, Search, X } from 'lucide-react'
 import { useLang, useT } from '../lib/i18n'
+import { SearchDropdown } from './SearchDropdown'
 
 type PageMode = 'enzyme' | 'pathway'
 type Tool = 'blast' | 'structure'
@@ -25,16 +26,8 @@ function SearchModes({ mode, onSelect }: { mode: Mode; onSelect: (next: Mode) =>
   ] as const
 
   return (
-    <div className="home-search-modes" role="group" aria-label={zh ? '检索方式' : 'Search mode'}>
-      {options.map(([value, Icon, label, title]) => (
-        <button key={value} type="button" className={mode === value ? 'is-active' : ''}
-          aria-pressed={mode === value} title={title} aria-label={title}
-          aria-haspopup={value === 'blast' || value === 'structure' ? 'dialog' : undefined}
-          onClick={() => onSelect(value)}>
-          <Icon size={16} aria-hidden="true" />{label}
-        </button>
-      ))}
-    </div>
+    <SearchDropdown className="home-search-modes" label={zh ? '检索方式' : 'Search mode'}
+      value={mode} options={options} onSelect={onSelect} />
   )
 }
 

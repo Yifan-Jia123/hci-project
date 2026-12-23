@@ -18,8 +18,8 @@ const steps = [
   },
   {
     target: 'search',
-    zh: ['选择检索方式', '输入名称或编号查找记录。查通路可填写起点和终点，查同源序列选 BLAST，画分子或输入 SMILES 选「结构」。'],
-    en: ['Choose a search mode', 'Enter a name or ID, or choose Pathway for two endpoints, BLAST for a protein sequence, or Structure to draw a molecule or enter SMILES.'],
+    zh: ['选择检索方式', '点搜索栏左侧的「关键词」可切换到通路、BLAST 或结构检索。用右侧的视图菜单切换图谱、列表和卡片。'],
+    en: ['Choose a search mode', 'Open the Text menu on the left to choose Pathway, BLAST or Structure. Use the view menu on the right to switch between Graph, List and Cards.'],
   },
   {
     target: 'filters',

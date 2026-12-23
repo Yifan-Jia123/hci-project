@@ -88,15 +88,7 @@
 @media (max-width: 600px) {
   .search-tool-panel { border-radius: 18px; }
   .search-tool-header { gap: 4px; justify-content: space-between; }
-  .search-tool-header .home-search-modes + h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .search-tool-header .home-search-modes { max-width: 330px; }
-  .search-tool-header .home-search-modes button { font-size: 13px; padding-inline: 6px; }
+  .search-tool-header .home-search-modes + h2 { font-size: 13px; padding-left: 9px; }
   .blast-drawer .blast-query-card, .structure-drawer .structure-drawer-body { padding: 12px; }
   .blast-drawer .blast-query-input, .structure-notation input { font-size: 16px; }
   .blast-drawer .blast-query-buttons, .structure-drawer-actions { gap: 6px; flex-wrap: wrap; }
