@@ -1,3 +1,4 @@
+import type { SearchToolRequest } from '../components/SearchConsole'
 import { CompoundGraphHome } from '../graphExperience'
 import type { AssistantGraph, BlastSession } from '../api'
 import type { Entity } from '../types'
@@ -15,7 +16,7 @@ export function HomePage({
   onOpenSearch,
   onOpenDownloads,
   onOpenEnzyme,
-  onOpenBlast,
+  onOpenTool,
   onOpenBlastTable,
   onToggleQueue,
   onQueueMany,
@@ -46,7 +47,7 @@ export function HomePage({
   onOpenSearch: (query?: string) => void
   onOpenDownloads: () => void
   onOpenEnzyme: (id: string) => void
-  onOpenBlast: () => void
+  onOpenTool: (request: SearchToolRequest) => void
   onOpenBlastTable: () => void
   onToggleQueue: (entry: string | Entity) => void
   /** 批量入队（合并抽屉的「Queue all」）。 */
@@ -79,7 +80,7 @@ export function HomePage({
       onOpenSearch={onOpenSearch}
       onOpenDownloads={onOpenDownloads}
       onOpenEnzyme={onOpenEnzyme}
-      onOpenBlast={onOpenBlast}
+      onOpenTool={onOpenTool}
       onOpenBlastTable={onOpenBlastTable}
       onToggleQueue={onToggleQueue}
       onQueueMany={onQueueMany}

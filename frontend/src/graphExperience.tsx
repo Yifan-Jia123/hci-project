@@ -1,3 +1,4 @@
+import { SearchConsole, type SearchToolRequest } from './components/SearchConsole'
 import { graphFocus } from './lib/graphFocus'
 import { ResultPagination, useLocalPagination } from './components/ResultPagination'
 import { GraphExportDialog } from './components/GraphExportDialog'
@@ -576,7 +577,7 @@ export function CompoundGraphHome({
   resetNonce,
   onOpenSearch,
   onOpenEnzyme,
-  onOpenBlast,
+  onOpenTool,
   onOpenBlastTable,
   onToggleQueue,
   isQueued,
@@ -604,7 +605,7 @@ export function CompoundGraphHome({
   onOpenSearch: (query?: string) => void
   onOpenDownloads: () => void
   onOpenEnzyme: (enzymeId: string) => void
-  onOpenBlast: () => void
+  onOpenTool: (request: SearchToolRequest) => void
   onOpenBlastTable: () => void
   onToggleQueue: (entry: string | Entity) => void
   /** 批量入队（合并抽屉的「Queue all」）。逐条调 `onToggleQueue` 是 O(n²)。 */
@@ -2701,8 +2702,9 @@ export function CompoundGraphHome({
     const key = mapSearchKey(mapSearch)
     const nonce = mapSearchNonce ?? 0
     if (appliedMapSearchRef.current?.key === key && appliedMapSearchRef.current.nonce === nonce) return
-    // 图还没就绪就先不消费 —— 但**不要**记已处理, 等图谱到位后这次仍要跑。
-    if (loading || mapExpanding || !graph || graph.nodes.length === 0) return
+    // Opening an empty pathway form needs no graph data. Actual searches wait for the graph.
+    const composing = mapSearch?.mode === 'pathway' && !mapSearch.start && !mapSearch.end && !mapSearch.via.length
+    if (!composing && (loading || mapExpanding || !graph || graph.nodes.length === 0)) return
     appliedMapSearchRef.current = { key, nonce }
     setMapSearchTransitioning(false)
     if (mapSearch === null) {
@@ -2712,7 +2714,7 @@ export function CompoundGraphHome({
     // Pathway mode has no query to run — it opens the composer, which is where
     // a chain is actually described (start / waypoints / end).
     if (mapSearch.mode === 'pathway') {
-      if (!mapSearch.start && !mapSearch.end && mapSearch.via.length === 0) {
+      if (composing) {
         // 只有 `?mode=pathway`: 打开描述新链的输入框。以前靠地图被卸载来得到一个空
         // composer；地图常驻之后不清的话，从酶详情页点「Pathway」回来会看到上一次的
         // 结果列表加一个折叠的启动器, 而不是用来描述新链的输入框。
@@ -3132,7 +3134,7 @@ export function CompoundGraphHome({
     if (chebiId?.startsWith('CHEBI:')) return `/api/v1/assets/compounds/${encodeURIComponent(chebiId)}/structure.svg?v=4`
     return compound.structureImageUrl || null
   }
-  const searchPlaceholder = t('Enter enzyme, compound, species or ID (e.g. limonene)')
+  const searchPlaceholder = zh ? '酶名、化合物、物种或编号' : 'Name or ID'
 
   const pathwayFocus = !traceChain && (detailOpen || Boolean(pathwaySession))
   const searchAnchor = scopeSearch?.kind === 'compound' ? searchAnchorIds.values().next().value : null
@@ -3395,146 +3397,119 @@ export function CompoundGraphHome({
         <header className="graph-top-nav page-toolbar home-search-header">
           <div ref={searchBandRef} className={`home-search-band${composerOpen ? '' : ' is-collapsed'}`}>
             {composerOpen ? (
-              <div className={`home-search-console is-${searchMode}`}>
-                <div className="home-search-toolbar">
-                  <div className="home-search-modes" role="group" aria-label={t("Map search mode")}>
-                    <span className="home-search-mode-thumb" aria-hidden="true" />
-                    <button
-                      type="button"
-                      className={searchMode === 'enzyme' ? 'is-active' : ''}
-                      aria-pressed={searchMode === 'enzyme'}
-                      onClick={() => switchSearchMode('enzyme')}
-                      title={t("Search compounds and enzymes by keyword / BLAST")}
-                    >
-                      {t("Enzyme search")}
-                    </button>
-                    <button
-                      type="button"
-                      className={searchMode === 'pathway' ? 'is-active' : ''}
-                      aria-pressed={searchMode === 'pathway'}
-                      onClick={() => switchSearchMode('pathway')}
-                      title={t("Find compound chains from a start through optional waypoints to an end")}
-                    >
-                      {t("Pathway search")}
-                    </button>
-                  </div>
-                  <div className="home-search-toolbar-right">
-                    <ResultViewSwitch view="graph" onRecords={() => {
-                      if (blastScope || blastLoading || autoBlastScope) onOpenBlastTable()
-                      else onOpenSearch(searchValue.trim())
-                    }} />
-                  </div>
-                </div>
-                <div className="home-search-body" key={searchMode}>
-                  {searchMode === 'enzyme' ? (
-                    <div className="home-search-field">
-                      <input
-                        className="home-search-input"
-                        aria-label={t("Search the enzyme library")}
-                        value={searchValue}
-                        onFocus={() => setSearchFocused(true)}
-                        onBlur={(event) => {
-                          if (!event.currentTarget.closest('.home-search-field')?.contains(event.relatedTarget)) setSearchFocused(false)
-                        }}
-                        onChange={(event) => {
-                          setSearchValue(event.target.value)
+              <SearchConsole mode={searchMode} onModeChange={switchSearchMode} onOpenTool={onOpenTool}
+                views={<ResultViewSwitch view="graph" onRecords={() => {
+                  if (blastScope || blastLoading || autoBlastScope) onOpenBlastTable()
+                  else onOpenSearch(searchValue.trim())
+                }} />}>
+                {searchMode === 'enzyme' ? (
+                  <div className="home-search-field">
+                    <input
+                      className="home-search-input"
+                      aria-label={t("Search the enzyme library")}
+                      value={searchValue}
+                      onFocus={() => setSearchFocused(true)}
+                      onBlur={(event) => {
+                        if (!event.currentTarget.closest('.home-search-field')?.contains(event.relatedTarget)) setSearchFocused(false)
+                      }}
+                      onChange={(event) => {
+                        setSearchValue(event.target.value)
+                        setSearchFocused(true)
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                          event.preventDefault()
                           setSearchFocused(true)
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.nativeEvent.isComposing || event.keyCode === 229) return
-                          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                            event.preventDefault()
-                            setSearchFocused(true)
-                            const count = visibleSearchSuggestions.length
-                            if (count) setActiveSuggestion((activeSuggestion + (event.key === 'ArrowDown' ? 1 : -1) + count) % count)
-                          }
-                          if (event.key === 'Enter') {
-                            const item = visibleSearchSuggestions[activeSuggestion]
-                            if (searchFocused && item) void handleSearchSuggestionSelect(item)
-                            else void handleSearchSubmit()
-                          }
-                          if (event.key === 'Escape') setSearchFocused(false)
-                        }}
-                        placeholder={searchPlaceholder}
-                      />
-                      <button className="home-search-go" type="button" onClick={() => void handleSearchSubmit()} title={t("Search")}>
-                        <Search size={17} />
-                        <span>{t("Search")}</span>
-                      </button>
-                      {showSearchSuggestions && (
-                        <div className="home-search-suggestions" onPointerDown={(event) => event.preventDefault()}>
-                          <div className="home-search-filter-row">
-                            {homeSearchFilters.map((filter) => (
-                              <button
-                                key={filter.id}
-                                type="button"
-                                className={searchFilter === filter.id ? 'is-active' : ''}
-                                onClick={() => setSearchFilter(filter.id)}
-                              >
-                                {filter.id === 'all' ? (zh ? '全部' : 'All') : kindLabels[filter.id]}
-                              </button>
-                            ))}
-                          </div>
-                          <div className="home-search-result-list">
-                            {!trimmedSearchValue ? (
-                              <div className="atlas-history">
-                                <strong>{zh ? '最近搜索' : 'Recent searches'}</strong>
-                                <button onClick={() => remember('')}>{zh ? '清空' : 'Clear'}</button>
-                                {history.map((query) => <button key={query} onClick={() => { setSearchValue(query); void handleSearchSubmit(query) }}>{query}</button>)}
-                              </div>
-                            ) : visibleSearchSuggestions.map((item, index) => (
-                              <div key={item.id}>
-                                {visibleSearchSuggestions[index - 1]?.kind !== item.kind && <div className="atlas-kind">{kindLabels[item.kind]}</div>}
-                                <button type="button" className={index === activeSuggestion ? 'is-current' : ''}
-                                  ref={(element) => { if (element && index === activeSuggestion) element.scrollIntoView({ block: 'nearest' }) }}
-                                  onClick={() => void handleSearchSuggestionSelect(item)}>
-                                  <span>
-                                    <strong>{item.kind === 'compound' ? displayName(item.title, displayOrder) : item.title}</strong>
-                                    <small>{item.subtitle}</small>
-                                  </span>
-                                </button>
-                              </div>
-                            ))}
-                            {trimmedSearchValue && librarySearchLoading && <div className="home-search-empty" role="status">{zh ? '正在检索…' : 'Searching…'}</div>}
-                            {spellingHint && !librarySearchLoading && (
-                              <button onClick={() => setSearchValue(spellingHint)}>{zh ? '你是否想找 ' : 'Did you mean '}{spellingHint}?</button>
-                            )}
-                            {suggestionError && <button onClick={() => setRetrySuggestions((n) => n + 1)}>{zh ? '部分联想加载失败，点击重试' : 'Suggestions unavailable. Retry'}</button>}
-                            {trimmedSearchValue && !librarySearchLoading && !suggestionError && !visibleSearchSuggestions.length && (
-                              <div className="home-search-empty">{zh ? '此类别暂无匹配，请尝试其他类别、英文名或数据库编号。' : 'Try a different category, alias or database ID.'}</div>
-                            )}
-                            {trimmedSearchValue && <button type="button" onClick={() => void handleSearchSubmit()}>{zh ? '搜索全部结果' : 'Search all results'}</button>}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <PathwaySearchComposer
-                      busy={pathwaySearchLoading}
-                      externalError={pathwayError}
-                      initialDraft={pathwayDraftRef.current}
-                      onDraftChange={(draft) => {
-                        pathwayDraftRef.current = draft
-                      }}
-                      onRun={(payload) => {
-                        // 先写入 URL, 再由 `mapSearch` 回流触发 `runPathwaySearch`。
-                        if (onMapSearch) {
-                          onMapSearch({
-                            mode: 'pathway',
-                            query: '',
-                            start: payload.startCompoundId,
-                            end: payload.endCompoundId,
-                            via: payload.viaCompoundIds,
-                          })
-                          return
+                          const count = visibleSearchSuggestions.length
+                          if (count) setActiveSuggestion((activeSuggestion + (event.key === 'ArrowDown' ? 1 : -1) + count) % count)
                         }
-                        void runPathwaySearch(payload)
+                        if (event.key === 'Enter') {
+                          const item = visibleSearchSuggestions[activeSuggestion]
+                          if (searchFocused && item) void handleSearchSuggestionSelect(item)
+                          else void handleSearchSubmit()
+                        }
+                        if (event.key === 'Escape') setSearchFocused(false)
                       }}
-                      onDismissError={() => setPathwayError(null)}
+                      placeholder={searchPlaceholder}
                     />
-                  )}
-                </div>
-              </div>
+                    <button className="home-search-go" type="button" onClick={() => void handleSearchSubmit()} title={t("Search")} aria-label={t("Search")}>
+                      <Search size={17} />
+                      <span>{t("Search")}</span>
+                    </button>
+                    {showSearchSuggestions && (
+                      <div className="home-search-suggestions" onPointerDown={(event) => event.preventDefault()}>
+                        <div className="home-search-filter-row">
+                          {homeSearchFilters.map((filter) => (
+                            <button
+                              key={filter.id}
+                              type="button"
+                              className={searchFilter === filter.id ? 'is-active' : ''}
+                              onClick={() => setSearchFilter(filter.id)}
+                            >
+                              {filter.id === 'all' ? (zh ? '全部' : 'All') : kindLabels[filter.id]}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="home-search-result-list">
+                          {!trimmedSearchValue ? (
+                            <div className="atlas-history">
+                              <strong>{zh ? '最近搜索' : 'Recent searches'}</strong>
+                              <button onClick={() => remember('')}>{zh ? '清空' : 'Clear'}</button>
+                              {history.map((query) => <button key={query} onClick={() => { setSearchValue(query); void handleSearchSubmit(query) }}>{query}</button>)}
+                            </div>
+                          ) : visibleSearchSuggestions.map((item, index) => (
+                            <div key={item.id}>
+                              {visibleSearchSuggestions[index - 1]?.kind !== item.kind && <div className="atlas-kind">{kindLabels[item.kind]}</div>}
+                              <button type="button" className={index === activeSuggestion ? 'is-current' : ''}
+                                ref={(element) => { if (element && index === activeSuggestion) element.scrollIntoView({ block: 'nearest' }) }}
+                                onClick={() => void handleSearchSuggestionSelect(item)}>
+                                <span>
+                                  <strong>{item.kind === 'compound' ? displayName(item.title, displayOrder) : item.title}</strong>
+                                  <small>{item.subtitle}</small>
+                                </span>
+                              </button>
+                            </div>
+                          ))}
+                          {trimmedSearchValue && librarySearchLoading && <div className="home-search-empty" role="status">{zh ? '正在检索…' : 'Searching…'}</div>}
+                          {spellingHint && !librarySearchLoading && (
+                            <button onClick={() => setSearchValue(spellingHint)}>{zh ? '你是否想找 ' : 'Did you mean '}{spellingHint}?</button>
+                          )}
+                          {suggestionError && <button onClick={() => setRetrySuggestions((n) => n + 1)}>{zh ? '部分联想加载失败，点击重试' : 'Suggestions unavailable. Retry'}</button>}
+                          {trimmedSearchValue && !librarySearchLoading && !suggestionError && !visibleSearchSuggestions.length && (
+                            <div className="home-search-empty">{zh ? '此类别暂无匹配，请尝试其他类别、英文名或数据库编号。' : 'Try a different category, alias or database ID.'}</div>
+                          )}
+                          {trimmedSearchValue && <button type="button" onClick={() => void handleSearchSubmit()}>{zh ? '搜索全部结果' : 'Search all results'}</button>}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <PathwaySearchComposer
+                    busy={pathwaySearchLoading}
+                    externalError={pathwayError}
+                    initialDraft={pathwayDraftRef.current}
+                    onDraftChange={(draft) => {
+                      pathwayDraftRef.current = draft
+                    }}
+                    onRun={(payload) => {
+                      // 先写入 URL, 再由 `mapSearch` 回流触发 `runPathwaySearch`。
+                      if (onMapSearch) {
+                        onMapSearch({
+                          mode: 'pathway',
+                          query: '',
+                          start: payload.startCompoundId,
+                          end: payload.endCompoundId,
+                          via: payload.viaCompoundIds,
+                        })
+                        return
+                      }
+                      void runPathwaySearch(payload)
+                    }}
+                    onDismissError={() => setPathwayError(null)}
+                  />
+                )}
+              </SearchConsole>
             ) : (
               <button
                 type="button"
@@ -3862,7 +3837,7 @@ export function CompoundGraphHome({
         )}
         {loadingFullMap && <div role="status" className="home-map-feedback map-expanding-feedback"><NodeLinkSpin size="sm" /> {zh ? '正在加载全节点图…' : 'Loading all nodes…'}</div>}
         {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><NodeLinkSpin size="sm" /> {zh ? '正在扩展图谱…' : 'Expanding map…'}</div>}
-        {pendingMapSearch && !loading && <div className="home-map-feedback map-search-transition" role="status"><NodeLinkSpin size="sm" /> {t('Updating map…')}</div>}
+        {pendingMapSearch && !loading && !error && <div className="home-map-feedback map-search-transition" role="status"><NodeLinkSpin size="sm" /> {t('Updating map…')}</div>}
         {searchFeedback && !loading && !error && (
           <div className={`home-search-feedback ${searchFeedback.error ? 'is-error' : ''}`} role={searchFeedback.error ? 'alert' : 'status'}>{searchFeedback.text}</div>
         )}

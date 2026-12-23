@@ -1,6 +1,7 @@
 import { LayoutGrid, List, Network } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 import { useWorkspace } from '../lib/workspace'
+import { SearchDropdown } from './SearchDropdown'
 
 export type ResultView = 'cards' | 'table'
 
@@ -24,19 +25,7 @@ export function ResultViewSwitch(props: Props) {
     }
   }
   return (
-    <div className="home-result-modes search-result-view-switch" role="group" aria-label={zh ? '结果视图' : 'Result view'}>
-      <div className="search-result-view-buttons">
-        {options.map(([value, Icon, label]) => {
-          const title = zh ? label + '视图' : label + ' view'
-          return (
-            <button key={value} type="button" className={props.view === value ? 'is-active' : ''}
-              aria-pressed={props.view === value} aria-label={title} title={title} onClick={() => switchTo(value)}>
-              <Icon size={14} aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
+    <SearchDropdown className="home-result-modes search-result-view-switch"
+      label={zh ? '结果视图' : 'Result view'} value={props.view} options={options} onSelect={switchTo} />
   )
 }

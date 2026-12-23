@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { ArrowUpRight, Check, Download, ExternalLink, FlaskConical, ListPlus, Loader2, ScanSearch, X } from 'lucide-react'
 import { NodeLinkSpin } from './GraphLoader'
 import { loadBlastSubjects, loadEnzymeDetail, runBlastSearch } from '../api'
@@ -10,7 +9,7 @@ import '../styles/blast.css'
 import { useLang, useT } from '../lib/i18n'
 
 /**
- * Slide-out BLAST drawer (mirrors the Structure-search drawer).
+ * BLAST editor in the shared search panel.
  *
  * Paste a protein/FASTA sequence and run a local NCBI BLAST+ search against the
  * enzyme library. The library is enzyme sequences plus the true isoform
@@ -94,7 +93,7 @@ function localizeBlastError(message: string, zh: boolean): string {
 export function BlastDrawer({
   guide,
   open,
-  onClose,
+  initialText,
   onOpenDownloads,
   onOpenEnzyme,
   onToggleQueue,
@@ -105,7 +104,7 @@ export function BlastDrawer({
 }: {
   guide?: React.ReactNode
   open: boolean
-  onClose: () => void
+  initialText?: string
   onOpenDownloads: () => void
   onOpenEnzyme: (enzymeId: string) => void
   onToggleQueue: (entry: string | Entity) => void
@@ -124,7 +123,6 @@ export function BlastDrawer({
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [payload, setPayload] = useState<BlastPayload | null>(null)
-  const [loadedOnce, setLoadedOnce] = useState(false)
   /** 当前搜索集下的真实主体条数。null = 还没问到 —— **不显示上一个搜索集的数**。 */
   const [subjectCount, setSubjectCount] = useState<number | null>(null)
 
@@ -152,50 +150,41 @@ export function BlastDrawer({
   }, [open, searchSetKey])
 
   useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+    if (!initialText) return
+    setDraft(initialText)
+    setPayload(null)
+    setError(null)
+  }, [initialText])
 
   // Keep the box editable while browsing results for a different query.
-  const invalidReason = useMemo(() => {
-    const compact = compactProtein(draft)
-    if (draft.trim() && compact.length < MIN_AA) {
-      return t('Sequence too short ({count} aa) — need at least {min} residues.', { count: compact.length, min: MIN_AA })
-    }
-    return null
-  }, [draft, t])
+  const length = useMemo(() => compactProtein(draft).length, [draft])
+  const invalidReason = draft.trim() && length < MIN_AA
+    ? t('Sequence too short ({count} aa) — need at least {min} residues.', { count: length, min: MIN_AA })
+    : null
 
   const loadExample = async () => {
     setError(null)
     try {
       const detail = await loadEnzymeDetail('ENZ000097')
       setDraft(detail.sequence || '')
-      setLoadedOnce(true)
     } catch {
       setError(t('Could not load an example sequence.'))
     }
   }
 
   const runSearch = async () => {
+    if (running) return
     const seq = draft.trim()
     if (!seq) {
       setError(t('Paste a protein sequence first.'))
       return
     }
-    if (compactProtein(seq).length < MIN_AA) {
-      setError(invalidReason || t('Sequence too short.'))
-      return
-    }
+    if (invalidReason) return
     setRunning(true)
     setError(null)
     try {
       const result = await runBlastSearch({ sequence: seq, eValueThreshold: threshold, maxResults: 100, sourceTypes: searchSet })
       setPayload(result)
-      setLoadedOnce(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('BLAST search failed.'))
       setPayload(null)
@@ -207,268 +196,226 @@ export function BlastDrawer({
   const hits = payload?.hits ?? []
   const hitCount = hits.length
 
-  return createPortal(
-    <div className={`blast-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open} inert={!open}>
-      <div className="blast-drawer-backdrop" onClick={onClose} />
-      <aside className="blast-drawer" role="dialog" aria-modal="true" aria-label={t("BLAST homolog search")}>
-        <div className="blast-drawer-head">
-          <div className="blast-drawer-title">
-            <span className="blast-drawer-icon">
-              <ScanSearch size={17} />
-            </span>
-            <div>
-              <h2>{t("BLAST homolog search")}</h2>
-            </div>
+  return (
+    <section className="blast-drawer" hidden={!open}>
+      {guide}
+      <div className="blast-query-card">
+        <div className="blast-query-head">
+          <div className="blast-query-title">
+            <strong>{zh ? '蛋白质序列' : 'Protein sequence'}</strong>
+            <span>{draft.trim() ? `${length} aa` : 'FASTA'}</span>
           </div>
-          <button className="blast-drawer-close" type="button" onClick={onClose} title={t("Close")}>
-            <X size={18} />
-          </button>
-        </div>
-
-        {guide}
-        <div className="blast-query-card">
-          <div className="blast-query-head">
-            <div className="blast-query-title">
-              <strong>{t("Paste a protein sequence")}</strong>
-            </div>
-            {/* 搜索集变 → 这个数跟着变（后端与建库共用谓词，见 loadBlastSubjects）。
-                问不到时显示 "…"：宁可不说，也不说一个不属于当前搜索集的数。 */}
-            <span className="blast-pool-chip" title={t("Sequences BLAST will search in the current search set")}>
-              {subjectCount === null ? '…' : t('{count} subjects', { count: subjectCount.toLocaleString() })}
-            </span>
-          </div>
-
-          <textarea
-            className="blast-query-input"
-            rows={6}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void runSearch()
-            }}
-            placeholder={t('e.g.\n\n>putative terpene synthase\nMS… (paste the whole protein)')}
-            aria-label={t("Protein sequence to search")}
-            spellCheck={false}
-          />
-
-          <div className="blast-query-actions">
-            <div className="blast-threshold" role="group" aria-label={t("E-value threshold")}>
-              <span className="blast-threshold-label">{t("E-value ≤")}</span>
-              {THRESHOLDS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={threshold === option.value ? 'on' : ''}
-                  onClick={() => setThreshold(option.value)}
-                >
-                  {t(option.label)}
-                </button>
-              ))}
-            </div>
-            <div className="blast-query-buttons">
-              {draft.trim() && (
-                <button type="button" className="blast-clear" onClick={() => { setDraft(''); setPayload(null); setError(null) }} title={t("Clear query")}>
-                  <X size={13} />
-                  {t("Clear")}
-                </button>
-              )}
-              <button type="button" className="blast-example" onClick={() => void loadExample()} title={t("Fill the box with a library enzyme sequence")}>
-                <FlaskConical size={14} />
-                {t("Example")}
-              </button>
-              <button type="button" className="blast-run" onClick={() => void runSearch()} disabled={running || !draft.trim()}>
-                {running ? <Loader2 size={15} className="spin" /> : <ScanSearch size={15} />}
-                {running ? t('Searching…') : t('Run BLAST')}
-              </button>
-            </div>
-          </div>
-          {invalidReason && <p className="blast-query-error">{invalidReason}</p>}
-        </div>
-
-        <div className="blast-drawer-scroll">
-          {error && !running && (
-            <div className="blast-error-panel">
-              <X size={16} />
-              <span>{t(localizeBlastError(error, zh))}</span>
-            </div>
-          )}
-
-          {running && (
-            <div className="blast-feedback">
-              <NodeLinkSpin size="sm" />
-              {subjectCount === null
-                ? t('Aligning against the enzyme subject library…')
-                : t('Aligning against {count} enzyme subjects…', { count: subjectCount.toLocaleString() })}
-            </div>
-          )}
-
-          {!running && payload && hitCount === 0 && (
-            <div className="blast-empty-panel">
-              <ScanSearch size={22} />
-              <h3>{t("No significant hits")}</h3>
-              <p>{t('Nothing matched above the E-value threshold (≤ {threshold}). Try a looser threshold or a longer sequence.', { threshold: thresholdLabel(threshold) })}</p>
-            </div>
-          )}
-
-          {!running && payload && hitCount > 0 && (
-            <div className="blast-results">
-              <div className="blast-result-summary">
-                <span>
-                  {t('Query {length} aa · searched {subjects} subjects · threshold ≤ {threshold}', {
-                    length: payload.queryLength,
-                    subjects: payload.searchedSubjects,
-                    threshold: thresholdLabel(payload.threshold),
-                  })}
-                </span>
-                <strong>{t(hitCount === 1 ? '{count} hit' : '{count} hits', { count: hitCount })}</strong>
-              </div>
-
-              {/* 搜索集把库改小了 → E-value 的统计语境跟着变。同一个序列在 1,535 条里
-                  会比在 95,899 条里"看起来更显著"，这不是 bug，但很容易被误读成
-                  「在全库里也这么显著」，所以必须写出来。 */}
-              {searchSet.length > 0 && (
-                <p className="blast-scope-note" role="note">
-                  {zh ? (
-                    <>
-                      仅在 <strong>{searchSet.map((source) => t(sourceLabel(source))).join('、')}</strong> 检索集内搜索 ——
-                      数据库更小，E-values 会显得更显著。切换到 <em>{t("All sources")}</em> 可对比。
-                    </>
-                  ) : (
-                    <>
-                      Searched inside the <strong>{searchSet.map((source) => t(sourceLabel(source))).join(', ')}</strong> search set only —
-                      E-values look stronger on a smaller database. Switch the search set to <em>{t("All sources")}</em> to compare.
-                    </>
-                  )}
-                </p>
-              )}
-
-              <div className="blast-view-bar">
-                <div className="blast-view-copy">
-                  <strong>{t("Review in the library results")}</strong>
-                  <span>{t('Shown with the same table / map views as a keyword search — the filters work there too.')}</span>
-                </div>
-                <div className="blast-view-actions">
-                  <button type="button" className="blast-view-action" onClick={() => onOpenResults(payload, 'table')}>
-                    {t("Table results")} <ArrowUpRight size={13} />
-                  </button>
-                  <button type="button" className="blast-view-action map" onClick={() => onOpenResults(payload, 'map')}>
-                    {t("View on map")} <ArrowUpRight size={13} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="blast-hit-list">
-                {hits.map((hit, index) => {
-                  const queued = isQueued(hit.enzymeId)
-                  const card = hit.card
-                  return (
-                    <article key={`${hit.enzymeId}:${hit.isoformId || 'canonical'}`} className={`blast-hit ${hit.subjectType === 'isoform' ? 'isoform' : ''}`}>
-                      <div className="blast-hit-title-row">
-                        <span className="blast-hit-rank">{index + 1}</span>
-                        <h3 title={card?.primaryName || hit.enzymeId}>{card?.primaryName || hit.enzymeId}</h3>
-                        {hit.subjectType === 'isoform' ? (
-                          <span className="blast-subject-tag isoform" title={t('Isoform variant {id}', { id: hit.isoformId ?? '' })}>
-                            {t('isoform {id} · {length} aa', { id: hit.isoformId ?? '', length: hit.subjectLength })}
-                          </span>
-                        ) : (
-                          <span className="blast-subject-tag canonical">{t('canonical')}</span>
-                        )}
-                      </div>
-                      <div className="blast-hit-idrow">
-                        {card?.uniprotId ? (
-                          <a className="blast-hit-uniprot" href={`https://www.uniprot.org/uniprotkb/${card.uniprotId}`} target="_blank" rel="noreferrer" title={t('Open {name} on UniProt', { name: card.uniprotId })}>
-                            <span className="blast-hit-uniprot-key">UniProt</span>
-                            <strong>{card.uniprotId}</strong>
-                            <ExternalLink size={11} />
-                          </a>
-                        ) : (
-                          <span className="blast-hit-uniprot is-missing" title={t("No UniProt entry in the library")}>
-                            <span className="blast-hit-uniprot-key">{t("Library")}</span>
-                            <strong>{card?.databaseCode || hit.enzymeId}</strong>
-                          </span>
-                        )}
-                        {card?.geneName && <span className="blast-hit-gene"><small>{t('gene')}</small> {card.geneName}</span>}
-                      </div>
-                      <p className="blast-hit-meta">
-                        {[card?.organismName].filter(Boolean).join(' · ') || hit.enzymeId}
-                      </p>
-                      <div className="blast-hit-stats">
-                        <span title={t("Percent identity")}><strong>{hit.identity.toFixed(1)}%</strong> {t('identity')}</span>
-                        <span title={t("Query coverage")}><strong>{hit.queryCover.toFixed(0)}%</strong> {t('query cover')}</span>
-                        <span title={t("Alignment length")}><strong>{hit.alignmentLength}</strong> {t('aligned aa')}</span>
-                        <span title={t("E-value")}><strong>{hit.eValue.toExponential(2)}</strong> E-value</span>
-                        <span title={t("Bit score")}><strong>{hit.bitscore.toFixed(1)}</strong> {t('bitscore')}</span>
-                      </div>
-                      <div className="blast-hit-actions">
-                        {card?.sourceType && (
-                          <span className={`search-table-source-tag ${card.sourceType}`}>{t(sourceLabel(card.sourceType))}</span>
-                        )}
-                        <button
-                          type="button"
-                          className={`blast-queue ${queued ? 'checked' : ''}`}
-                          onClick={() => onToggleQueue(queued ? hit.enzymeId : hitToEntity(hit))}
-                          aria-pressed={queued}
-                          title={queued ? t('Remove from download list') : t('Add to download list')}
-                        >
-                          {queued ? <Check size={15} /> : <ListPlus size={16} />}
-                        </button>
-                        <button type="button" className="blast-open-link" onClick={() => onOpenEnzyme(hit.enzymeId)}>
-                          {t('Open detail')} <ArrowUpRight size={13} />
-                        </button>
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {!running && !payload && !error && (
-            <div className="blast-drawer-idle">
-              <h3>{t("Sequence search against the enzyme library")}</h3>
-              {zh ? (
-                <p>
-                  粘贴蛋白质序列并点击 <strong>{t("Run BLAST")}</strong>。本地 NCBI BLASTp 会在当前检索集的{' '}
-                  <strong>
-                    {subjectCount === null ? '酶序列' : `${subjectCount.toLocaleString()} 条酶序列`}
-                  </strong>{' '}
-                  中进行比对，并按 E-value 列出最佳命中。
-                </p>
-              ) : (
-                <p>
-                  Paste a protein and hit <strong>{t("Run BLAST")}</strong>. The local NCBI BLASTp aligns it against{' '}
-                  <strong>
-                    {subjectCount === null
-                      ? 'the enzyme sequences'
-                      : `${subjectCount.toLocaleString()} enzyme sequences`}
-                  </strong>{' '}
-                  in the current search set, then lists the top hits by E-value.
-                </p>
-              )}
-              <button type="button" className="blast-example-inline" onClick={() => void loadExample()}>
-                <FlaskConical size={14} />
-                {t("Try a library sequence")}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="blast-drawer-footer">
-          <span className="blast-drawer-footer-copy">
-            {loadedOnce || payload
-              ? queueCount > 0
-                ? t(queueCount === 1 ? '{count} enzyme in the download list' : '{count} enzymes in the download list', { count: queueCount })
-                : t('Download list is empty')
-              : t('No enzymes selected yet')}
+          <span className="blast-pool-chip" title={t("Sequences BLAST will search in the current search set")}>
+            {subjectCount === null ? (zh ? '当前检索集' : 'Current search set') : t('{count} subjects', { count: subjectCount.toLocaleString() })}
           </span>
-          <button className="blast-drawer-download" type="button" onClick={onOpenDownloads} title={t("Open download list")}>
-            <Download size={14} />
-            <span>{t("Downloading table")}</span>
-            {queueCount > 0 && <span className="download-list-badge">{queueCount}</span>}
-          </button>
         </div>
-      </aside>
-    </div>,
-    document.body,
+
+        <textarea
+          className="blast-query-input"
+          rows={5}
+          data-tool-input=""
+          value={draft}
+          aria-invalid={!!invalidReason}
+          aria-describedby={invalidReason ? 'blast-query-error' : undefined}
+          onChange={(event) => { setDraft(event.target.value); setError(null) }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault()
+              if (draft.trim() && !invalidReason) void runSearch()
+            }
+          }}
+          placeholder={zh ? `粘贴序列或 FASTA，至少 ${MIN_AA} 个氨基酸` : `Paste a sequence or FASTA (at least ${MIN_AA} residues)`}
+          aria-label={t("Protein sequence to search")}
+          spellCheck={false}
+        />
+
+        <div className="blast-query-actions">
+          <div className="blast-threshold" role="group" aria-label={t("E-value threshold")}>
+            <span className="blast-threshold-label">{t("E-value ≤")}</span>
+            {THRESHOLDS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={threshold === option.value}
+                className={threshold === option.value ? 'on' : ''}
+                onClick={() => setThreshold(option.value)}
+              >
+                {t(option.label)}
+              </button>
+            ))}
+          </div>
+          <div className="blast-query-buttons">
+            {draft.trim() && (
+              <button type="button" className="blast-clear" onClick={() => { setDraft(''); setPayload(null); setError(null) }} title={t("Clear query")}>
+                <X size={13} />
+                {t("Clear")}
+              </button>
+            )}
+            <button type="button" className="blast-example" onClick={() => void loadExample()} title={t("Fill the box with a library enzyme sequence")}>
+              <FlaskConical size={14} />
+              {t("Example")}
+            </button>
+            <button type="button" className="blast-run" onClick={() => void runSearch()} disabled={running || !draft.trim() || !!invalidReason}>
+              {running ? <Loader2 size={15} className="spin" /> : <ScanSearch size={15} />}
+              {running ? t('Searching…') : t('Run BLAST')}
+            </button>
+          </div>
+        </div>
+        {invalidReason && <p id="blast-query-error" className="blast-query-error" role="status">{invalidReason}</p>}
+      </div>
+
+      {(error || running || payload) && <div className="blast-drawer-scroll">
+        {error && !running && (
+          <div className="blast-error-panel">
+            <X size={16} />
+            <span>{t(localizeBlastError(error, zh))}</span>
+          </div>
+        )}
+
+        {running && (
+          <div className="blast-feedback">
+            <NodeLinkSpin size="sm" />
+            {subjectCount === null
+              ? t('Aligning against the enzyme subject library…')
+              : t('Aligning against {count} enzyme subjects…', { count: subjectCount.toLocaleString() })}
+          </div>
+        )}
+
+        {!running && payload && hitCount === 0 && (
+          <div className="blast-empty-panel">
+            <ScanSearch size={22} />
+            <h3>{t("No significant hits")}</h3>
+            <p>{t('Nothing matched above the E-value threshold (≤ {threshold}). Try a looser threshold or a longer sequence.', { threshold: thresholdLabel(threshold) })}</p>
+          </div>
+        )}
+
+        {!running && payload && hitCount > 0 && (
+          <div className="blast-results">
+            <div className="blast-result-summary">
+              <span>
+                {t('Query {length} aa · searched {subjects} subjects · threshold ≤ {threshold}', {
+                  length: payload.queryLength,
+                  subjects: payload.searchedSubjects,
+                  threshold: thresholdLabel(payload.threshold),
+                })}
+              </span>
+              <strong>{t(hitCount === 1 ? '{count} hit' : '{count} hits', { count: hitCount })}</strong>
+            </div>
+
+            {/* 搜索集把库改小了 → E-value 的统计语境跟着变。同一个序列在 1,535 条里
+                会比在 95,899 条里"看起来更显著"，这不是 bug，但很容易被误读成
+                「在全库里也这么显著」，所以必须写出来。 */}
+            {searchSet.length > 0 && (
+              <p className="blast-scope-note" role="note">
+                {zh ? (
+                  <>
+                    仅在 <strong>{searchSet.map((source) => t(sourceLabel(source))).join('、')}</strong> 检索集内搜索 ——
+                    数据库更小，E-values 会显得更显著。切换到 <em>{t("All sources")}</em> 可对比。
+                  </>
+                ) : (
+                  <>
+                    Searched inside the <strong>{searchSet.map((source) => t(sourceLabel(source))).join(', ')}</strong> search set only —
+                    E-values look stronger on a smaller database. Switch the search set to <em>{t("All sources")}</em> to compare.
+                  </>
+                )}
+              </p>
+            )}
+
+            <div className="blast-view-bar">
+              <div className="blast-view-copy">
+                <strong>{t("Review in the library results")}</strong>
+                <span>{t('Shown with the same table / map views as a keyword search — the filters work there too.')}</span>
+              </div>
+              <div className="blast-view-actions">
+                <button type="button" className="blast-view-action" onClick={() => onOpenResults(payload, 'table')}>
+                  {t("Table results")} <ArrowUpRight size={13} />
+                </button>
+                <button type="button" className="blast-view-action map" onClick={() => onOpenResults(payload, 'map')}>
+                  {t("View on map")} <ArrowUpRight size={13} />
+                </button>
+              </div>
+            </div>
+
+            <div className="blast-hit-list">
+              {hits.map((hit, index) => {
+                const queued = isQueued(hit.enzymeId)
+                const card = hit.card
+                return (
+                  <article key={`${hit.enzymeId}:${hit.isoformId || 'canonical'}`} className={`blast-hit ${hit.subjectType === 'isoform' ? 'isoform' : ''}`}>
+                    <div className="blast-hit-title-row">
+                      <span className="blast-hit-rank">{index + 1}</span>
+                      <h3 title={card?.primaryName || hit.enzymeId}>{card?.primaryName || hit.enzymeId}</h3>
+                      {hit.subjectType === 'isoform' ? (
+                        <span className="blast-subject-tag isoform" title={t('Isoform variant {id}', { id: hit.isoformId ?? '' })}>
+                          {t('isoform {id} · {length} aa', { id: hit.isoformId ?? '', length: hit.subjectLength })}
+                        </span>
+                      ) : (
+                        <span className="blast-subject-tag canonical">{t('canonical')}</span>
+                      )}
+                    </div>
+                    <div className="blast-hit-idrow">
+                      {card?.uniprotId ? (
+                        <a className="blast-hit-uniprot" href={`https://www.uniprot.org/uniprotkb/${card.uniprotId}`} target="_blank" rel="noreferrer" title={t('Open {name} on UniProt', { name: card.uniprotId })}>
+                          <span className="blast-hit-uniprot-key">UniProt</span>
+                          <strong>{card.uniprotId}</strong>
+                          <ExternalLink size={11} />
+                        </a>
+                      ) : (
+                        <span className="blast-hit-uniprot is-missing" title={t("No UniProt entry in the library")}>
+                          <span className="blast-hit-uniprot-key">{t("Library")}</span>
+                          <strong>{card?.databaseCode || hit.enzymeId}</strong>
+                        </span>
+                      )}
+                      {card?.geneName && <span className="blast-hit-gene"><small>{t('gene')}</small> {card.geneName}</span>}
+                    </div>
+                    <p className="blast-hit-meta">
+                      {[card?.organismName].filter(Boolean).join(' · ') || hit.enzymeId}
+                    </p>
+                    <div className="blast-hit-stats">
+                      <span title={t("Percent identity")}><strong>{hit.identity.toFixed(1)}%</strong> {t('identity')}</span>
+                      <span title={t("Query coverage")}><strong>{hit.queryCover.toFixed(0)}%</strong> {t('query cover')}</span>
+                      <span title={t("Alignment length")}><strong>{hit.alignmentLength}</strong> {t('aligned aa')}</span>
+                      <span title={t("E-value")}><strong>{hit.eValue.toExponential(2)}</strong> E-value</span>
+                      <span title={t("Bit score")}><strong>{hit.bitscore.toFixed(1)}</strong> {t('bitscore')}</span>
+                    </div>
+                    <div className="blast-hit-actions">
+                      {card?.sourceType && (
+                        <span className={`search-table-source-tag ${card.sourceType}`}>{t(sourceLabel(card.sourceType))}</span>
+                      )}
+                      <button
+                        type="button"
+                        className={`blast-queue ${queued ? 'checked' : ''}`}
+                        onClick={() => onToggleQueue(queued ? hit.enzymeId : hitToEntity(hit))}
+                        aria-pressed={queued}
+                        title={queued ? t('Remove from download list') : t('Add to download list')}
+                      >
+                        {queued ? <Check size={15} /> : <ListPlus size={16} />}
+                      </button>
+                      <button type="button" className="blast-open-link" onClick={() => onOpenEnzyme(hit.enzymeId)}>
+                        {t('Open detail')} <ArrowUpRight size={13} />
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+      </div>}
+
+      {hitCount > 0 && <div className="blast-drawer-footer">
+        <span className="blast-drawer-footer-copy">
+          {queueCount > 0
+            ? t(queueCount === 1 ? '{count} enzyme in the download list' : '{count} enzymes in the download list', { count: queueCount })
+            : t('Download list is empty')}
+        </span>
+        <button className="blast-drawer-download" type="button" onClick={onOpenDownloads} title={t("Open download list")}>
+          <Download size={14} />
+          <span>{t("Downloading table")}</span>
+          {queueCount > 0 && <span className="download-list-badge">{queueCount}</span>}
+        </button>
+      </div>}
+    </section>
   )
 }

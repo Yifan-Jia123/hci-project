@@ -15,8 +15,8 @@ export const topics = {
     match: /结构检索|结构搜索|画结构|结构编辑器|ketcher|smiles|structure search/i,
     title: ['结构检索', 'Structure search'], open: 'structure', tour: 'structure',
     steps: [
-      ['在「工具」中打开「结构检索」，在编辑器中绘制结构，或点击「载入示例」。', 'Open Structure search from Tools. Draw a structure or load the example.'],
-      ['等编辑器就绪，点击「检索数据库」。', 'When the editor is ready, choose Search database.'],
+      ['在搜索栏左侧的下拉菜单选「结构检索」，输入 SMILES 或 InChIKey，也可以绘制结构或载入示例。', 'Choose Structure search from the search mode menu. Enter SMILES or an InChIKey, draw a molecule or load the example.'],
+      ['按回车提交文本，或绘制完成后点击「检索数据库」。', 'Press Enter for text, or choose Search database after drawing.'],
       ['在匹配结果中查看化合物。有 ChEBI 编号时，可点击「检索相关酶」进入检索库。', 'Review matched compounds. For a ChEBI match, use Find related enzymes to open the library.'],
     ],
   },
@@ -24,7 +24,7 @@ export const topics = {
     match: /blast|同源检索|同源搜索|序列检索|序列搜索|homolog search|sequence search/i,
     title: ['BLAST 同源检索', 'BLAST homolog search'], open: 'blast', tour: 'blast',
     steps: [
-      ['从「工具」打开 BLAST 同源检索，确认顶部检索集。', 'Open BLAST homolog search from Tools and check the current search set.'],
+      ['在搜索栏左侧的下拉菜单选「BLAST 同源检索」。也可以将带标题的 FASTA 直接粘贴到关键词框。', 'Choose BLAST homolog search from the search mode menu or paste a FASTA entry with a header into the keyword field.'],
       ['输入区支持蛋白质序列或 FASTA，也可以点击「示例」。', 'The input accepts a protein sequence or FASTA. An Example button is available.'],
       ['点击「运行 BLAST」。有命中时，可以在列表或图谱中查看结果。', 'Select Run BLAST. View available hits in the table or on the map.'],
     ],
@@ -59,7 +59,7 @@ export const topics = {
     match: /通路|连星|追踪|路径检索|pathway|trace a route/i,
     title: ['通路检索与追踪', 'Pathway search and tracing'], tour: 'search',
     steps: [
-      ['在图谱顶部切换到通路检索，填写起点和终点。也可以在助手输入「从 A 到 B 的通路」，用化合物名或编号替换 A 和 B。', 'Choose pathway search on the map and enter both endpoints. Or ask for a pathway from A to B using compound names or IDs.'],
+      ['在搜索栏左侧的下拉菜单选「通路检索」，填写起点和终点。也可以在助手输入「从 A 到 B 的通路」，用化合物名或编号替换 A 和 B。', 'Choose pathway search on the map and enter both endpoints. Or ask for a pathway from A to B using compound names or IDs.'],
       ['第一条候选通路会自动高亮。发送「换成第二条」切换，或「放大第一步」定位。', 'The first route is highlighted automatically. Try “Show route 2” or “Focus step 1”.'],
       ['追踪模式下逐个点击相邻节点。发送「取消追踪」回到原来的选择。', 'In trace mode, click adjacent nodes. Use “Cancel trace” to restore your selection.'],
     ],
