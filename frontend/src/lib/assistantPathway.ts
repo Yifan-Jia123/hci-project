@@ -1,4 +1,5 @@
 export type PathCommand =
+  | { kind: 'locate'; query: string }
   | { kind: 'search'; start: string; end: string; via: string[] }
   | { kind: 'select' | 'step'; number: number }
   | { kind: 'detail' | 'clear' | 'restore' | 'trace' | 'cancelTrace' | 'back' }
@@ -14,6 +15,31 @@ function ordinal(value: string) {
     return (digit(tens) || 1) * 10 + digit(ones)
   }
   return digit(value)
+}
+
+type Lookup = { searchQuery: string; references: { kind: 'enzyme' | 'compound'; id: string }[] }
+
+// Keep the original query so the map can resolve Chinese aliases and compound
+// families. The first reference may be an enzyme even for a compound query.
+export function locateCommand(text: string, previous?: Lookup): PathCommand | undefined {
+  const q = text.trim().replace(/[。！!？?]+$/, '')
+  if (/不要|不用|别再|^别|取消|清除|怎么|如何|为什么|如果|通路|路径|清单|下载|don't|do not|\b(how|why|route|pathway|queue)\b/i.test(q)) return
+  const request = q.replace(/^(?:请|帮我|给我|麻烦|把|将|\s)+/, '')
+  const target = request.match(/^(?:在|到)?(?:图谱|地图|图)[上中里]?(?:把|将)?(?:标出来?|标注|高亮(?:显示)?|显示|定位到?)(.*)$/)?.[1]
+    ?? request.match(/^(.+?)(?:在|到)(?:图谱|地图|图)[上中里]?(?:标出来?|标注|高亮(?:显示)?|显示|定位)$/)?.[1]
+    ?? request.match(/^(?:标出来?|高亮(?:显示)?|标注)(.*?)(?:在图谱?上)?$/)?.[1]
+    ?? request.match(/^(它|这个|它们|ENZ\d+|CHEBI:\d+)(?:标出来|高亮显示)$/i)?.[1]
+    ?? request.match(/^(?:show|mark|highlight|locate)\s+(.+?)\s+on (?:the )?(?:map|graph)$/i)?.[1]
+  if (target === undefined) return
+  let query = target.trim().replace(/(?:一下|吧|好吗|可以吗)$/, '').trim()
+  const nth = query.match(/^第\s*([一二三四五六七八九十\d]+)\s*(?:个|条)?\s*(酶|化合物|结果)?$/)
+  if (nth) {
+    const kind = nth[2] === '酶' ? 'enzyme' : nth[2] === '化合物' ? 'compound' : null
+    query = previous?.references.filter(r => !kind || r.kind === kind)[ordinal(nth[1]) - 1]?.id ?? ''
+  } else if (/^(?:它|这个|它们|刚才的结果|上面的结果|it|this|them)?$/i.test(query)) {
+    query = previous?.searchQuery.trim() || (previous?.references.length === 1 ? previous.references[0].id : '')
+  }
+  return { kind: 'locate', query }
 }
 
 // Recognise navigation only from the user's message, never generated prose.

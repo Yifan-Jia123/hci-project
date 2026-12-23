@@ -335,6 +335,11 @@ body .database-assistant.is-docked {
   font-weight: 700;
 }
 
+.database-assistant-references ~ .database-assistant-search {
+  display: flex;
+  width: fit-content;
+}
+
 .database-assistant-loading,
 .database-assistant-error {
   display: flex;

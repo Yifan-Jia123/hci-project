@@ -11,7 +11,7 @@ import catalog from '../../../backend/app/data/chinese_names.json'
 import { matchingOrganisms, mergeFilters, parseSearch, type LibraryFilters, type SearchPlan } from '../lib/assistantSearch'
 import { organismLabel } from '../lib/chineseNames'
 import { sourceLabel } from '../lib/sourceLabels'
-import { pathCommand, type PathCommand, type PathResult } from '../lib/assistantPathway'
+import { locateCommand, pathCommand, type PathCommand, type PathResult } from '../lib/assistantPathway'
 import type { AssistantContext, AssistantReply } from '../api'
 import { useLang, translate } from '../lib/i18n'
 
@@ -183,9 +183,12 @@ export function DatabaseAssistant({
         }
         return
       }
-      const command = action ?? pathCommand(question)
+      const lookup = messages.slice().reverse().find(message => message.reply)?.reply
+      const command = action ?? pathCommand(question) ?? locateCommand(question, lookup)
       if (command) {
-        const path = command.kind !== 'search' && context.page !== 'home' && !context.savedRoute
+        const path = command.kind === 'locate' && !command.query
+          ? { text: zh ? '请告诉我要标出的名称或编号，也可以点击检索结果下方的图谱按钮。' : 'Specify a name or ID, or use the map button below a search result.' }
+          : command.kind !== 'locate' && command.kind !== 'search' && context.page !== 'home' && !context.savedRoute
           ? { text: zh ? '请先提供通路起点和终点。' : 'Specify a start and end compound first.' }
           : await runPath(command)
         setMessages(current => [...current.slice(0, -1), { question, path }])
@@ -393,7 +396,7 @@ export function DatabaseAssistant({
                       : (zh ? '当前列表共 ' + library.total + ' 条记录' : library.total + ' records in the current list')}</strong>}
                 </div>}
                 {message.path && <div className="database-assistant-answer assistant-path" role="status">
-                  <OperationTitle title={zh ? '通路图谱' : 'Pathway map'} state={message.path.state ?? (message.path.active ? 'done' : 'info')} />
+                  <OperationTitle title={zh ? '图谱操作' : 'Map action'} state={message.path.state ?? (message.path.active ? 'done' : 'info')} />
                   <p>{message.path.text}</p>
                   {message.path.routes && graph && graph.routeQuery === message.path.query && index === messages.length - 1 && (
                     <>
@@ -457,6 +460,13 @@ export function DatabaseAssistant({
                     {message.reply.searchQuery && (
                       <button className="database-assistant-search" type="button" onClick={() => onSearch(message.reply!.searchQuery)}>
                         {lang === 'zh' ? '在检索页查看完整结果' : 'View full search results'} <ArrowRight size={14} />
+                      </button>
+                    )}
+                    {message.reply.searchQuery && message.reply.references.length > 0 && (
+                      <button className="database-assistant-search" type="button" disabled={busy}
+                        onClick={() => void ask(zh ? '在图谱上标出' + message.reply!.searchQuery : 'Show ' + message.reply!.searchQuery + ' on the map',
+                          { kind: 'locate', query: message.reply!.searchQuery })}>
+                        {zh ? '在图谱上标出' : 'Show on map'} <ArrowRight size={14} />
                       </button>
                     )}
                     {message.reply.pathway && (

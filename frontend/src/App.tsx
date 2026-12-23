@@ -516,7 +516,9 @@ function App() {
       resolve(result)
     } }
     setPathTask(task)
-    if (command.kind === 'search') {
+    if (command.kind === 'locate') {
+      openMapSearch(command.query)
+    } else if (command.kind === 'search') {
       if (mainGraph.step && mainGraph.checkedCount) {
         task.finish({ text: lang === 'zh' ? '请先保存通路中勾选的酶，再开始新检索。' : 'Save your pathway selections before a new search.' })
         return
@@ -530,7 +532,7 @@ function App() {
   })
   useEffect(() => {
     if (!pathTask) return
-    const cancel = () => pathTask.finish({ text: lang === 'zh' ? '通路检索中断，请重试。' : 'Pathway search interrupted. Please try again.' })
+    const cancel = () => pathTask.finish({ state: 'error', text: lang === 'zh' ? '图谱操作中断，请重试。' : 'Map action interrupted. Please try again.' })
     if (view !== 'home') { cancel(); return }
     const timer = window.setTimeout(cancel, 45000)
     return () => window.clearTimeout(timer)

@@ -2497,6 +2497,10 @@ export function CompoundGraphHome({
   const mapSearchIsStale = (seq: number) => mapSearchSeqRef.current !== seq
 
   const runMapEnzymeSearch = async (query: string) => {
+    const task = pathTask?.command.kind === 'locate' && pathTask.command.query === query ? pathTask : null
+    const report = (found: boolean) => task?.finish(found
+      ? { state: 'done', text: zh ? '已在图谱上高亮「' + query + '」的匹配结果。' : 'Highlighted matches for ' + query + ' on the map.' }
+      : { state: 'error', text: zh ? '当前范围内没有可标出的「' + query + '」节点或反应，请检查名称或数据来源。' : 'No nodes or reactions to highlight for ' + query + ' in this scope.' })
     // An enzyme keyword run owns the surface: leave pathway mode, drop any
     // pathway session, then fall back to the browse graph before showing the new result.
     setSearchMode('enzyme')
@@ -2520,6 +2524,7 @@ export function CompoundGraphHome({
       const kind = scope.kind
       const emptyGraph = scope.graph.nodes.length === 0 && scope.graph.edgeGroups.length === 0
       if (kind === 'none' || emptyGraph) {
+        report(false)
         setScopeSearch(null)
         setNoResult(true)
         setNoResultMessage({
@@ -2565,6 +2570,7 @@ export function CompoundGraphHome({
         const anchors = new Set(scope.anchorIds.filter((id) => scope.graph.nodes.some((node) => node.compoundId === id)))
         setHighlightedNodeIds(anchors)
         setSearchAnchorIds(anchors.size ? anchors : new Set([focusId]))
+        report(anchors.size > 0)
         setHighlightedEdgeIds(new Set())
         setHighlightedEdgeGroupIds(new Set())
       } else {
@@ -2575,10 +2581,12 @@ export function CompoundGraphHome({
         setHighlightedEdgeIds(new Set(hitEdges.map((edge) => edge.edgeId)))
         setHighlightedEdgeGroupIds(new Set(hitGroups.map((group) => group.edgeGroupId)))
         setHighlightedNodeIds(new Set([...hitEdges, ...hitGroups].flatMap((edge) => [edge.sourceCompoundId, edge.targetCompoundId])))
+        report(hitEdges.length > 0 || hitGroups.length > 0)
       }
     } catch (err) {
       if (mapSearchIsStale(seq)) return
       console.error('[map] enzyme search failed', err)
+      task?.finish({ state: 'error', text: zh ? '图谱检索失败，请重试。' : 'Map search failed. Please retry.' })
       setMapSearchFeedbackError(t('Map search failed'))
     } finally {
       if (!mapSearchIsStale(seq)) setEnzymeSearchLoading(false)
@@ -3042,7 +3050,7 @@ export function CompoundGraphHome({
     const say = (cn: string, en: string) => finish({ text: zh ? cn : en })
     const done = (cn: string, en: string) => finish({ state: 'done', text: zh ? cn : en })
     if (error || (!loading && graph && !graph.nodes.length)) return say('图谱加载失败，请重试。', 'Unable to load the graph.')
-    if (command.kind === 'search') return // completed by runPathwaySearch
+    if (command.kind === 'search' || command.kind === 'locate') return // completed by the map search
     if (!pathwaySession) return say('请先检索一条通路，告诉我起点和终点。', 'Search for a pathway first.')
     const cards = pathwaySession.cards
     const card = pathwayDetail?.card ?? activePathway

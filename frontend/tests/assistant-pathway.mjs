@@ -1,6 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pathCommand } from '../src/lib/assistantPathway.ts'
+import { locateCommand, pathCommand } from '../src/lib/assistantPathway.ts'
+
+test('map follow-up reuses the query even when enzymes precede compound hits', () => {
+  const reply = { searchQuery: '柠檬烯', references: [
+    { kind: 'enzyme', id: 'ENZ000030' },
+    { kind: 'compound', id: 'CHEBI:15384' },
+    { kind: 'compound', id: 'CHEBI:17219' },
+  ] }
+  for (const text of ['给我在图谱上标出来', '把它在图上标出来', '帮我在图谱上标出柠檬烯', 'Show it on the map']) {
+    assert.equal(pathCommand(text), undefined)
+    assert.deepEqual(locateCommand(text, reply), { kind: 'locate', query: '柠檬烯' })
+  }
+  assert.equal(locateCommand('高亮第二个化合物', reply).query, 'CHEBI:17219')
+  assert.equal(locateCommand('在图上标出第一个酶', reply).query, 'ENZ000030')
+  assert.equal(locateCommand('标出CHEBI:15384', reply).query, 'CHEBI:15384')
+  assert.equal(locateCommand('高亮第三个化合物', reply).query, '')
+  assert.equal(locateCommand('给我在图谱上标出来').query, '')
+  for (const text of ['如何在图上标出来', '不要高亮', '高亮第二条通路', '取消高亮', '加入清单']) {
+    assert.equal(locateCommand(text, reply), undefined)
+  }
+})
 
 test('pathway endpoints come from explicit user input', () => {
   assert.deepEqual(pathCommand('帮我从 A 经过 B 到 C 的通路在图上标出来'), {

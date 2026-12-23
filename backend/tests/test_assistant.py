@@ -59,6 +59,29 @@ class DatabaseAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(assistant.asks_about_record("查找 ENZ000744 的物种", self.detail.enzyme_id))
         self.assertFalse(assistant.asks_about_record("搜索反应名称", self.detail.enzyme_id))
 
+    async def test_fresh_lookup_ignores_previous_map_request(self):
+        refusal = "我无法把条目标到图谱上——工作区是只读的，图谱当前已勾选数为 0、队列为空，我也不会声称做过任何修改。"
+        request = assistant.AskRequest(
+            question="柠檬烯", context={"page": "home"},
+            history=[{"question": "给我在图谱上标出来", "answer": refusal, "references": []}],
+        )
+        compound = SimpleNamespace(compound_id="CHEBI:15384", name="limonene")
+        enzyme = SimpleNamespace(enzyme_id="ENZ000030", primary_name="Limonene synthase",
+                                 organism_name="Coffea arabica", ec_numbers=[])
+        with (
+            patch.object(assistant, "search_enzyme_table", AsyncMock(return_value=([enzyme], 48))),
+            patch.object(assistant, "suggest_displayable_compounds", AsyncMock(return_value=[compound])),
+            patch.object(assistant, "model_answer", AsyncMock(return_value=(refusal, True))) as model,
+        ):
+            result = (await assistant.ask_assistant(request, db=None)).data
+        facts = model.await_args.args[1]
+        self.assertNotIn("workspace", facts)
+        self.assertNotIn("recentTurns", facts)
+        self.assertIsNone(model.await_args.args[3])
+        self.assertEqual(result["mode"], "database")
+        self.assertIn("48", result["answer"])
+        self.assertNotIn("只读", result["answer"])
+
     async def test_followup_reloads_displayed_reference(self):
         request = assistant.AskRequest(
             question="第二个的物种呢？",
@@ -122,6 +145,12 @@ class ModelTests(unittest.IsolatedAsyncioTestCase):
         fn["name"] = "clear_queue"
         with self.assertRaises(ValueError):
             assistant.workspace_results(calls, context)
+
+    async def test_inline_markers_are_private(self):
+        for tag, expected in [("grounded", True), ("knowledge", False)]:
+            choice = {"finish_reason": "stop", "message": {"content": f"[{tag}] 柠檬烯"}}
+            response = httpx.Response(200, json={"choices": [choice]})
+            self.assertEqual(await self.call_model([response]), ("柠檬烯", expected))
 
     async def test_deepseek_retry_and_grounding(self):
         responses = [
