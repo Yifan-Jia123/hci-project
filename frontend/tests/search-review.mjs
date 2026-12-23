@@ -140,12 +140,15 @@ test('map controls clear the sidebar and expanded details fit the available spac
   const graphRequests = []
   page.on('request', r => { if (r.url().includes('/api/v1/graph?')) graphRequests.push(r.url()) })
   await page.goto('/')
+  await page.locator('.atlas-tour').getByRole('button', { name: '跳过' }).click()
   const controls = page.locator('.mapping-pill > button')
   const menu = page.locator('.control-home-menu')
   const legend = page.locator('.flow-legend')
   const sidebar = await page.locator('.graph-filter-sidebar').boundingBox()
   const before = await legend.boundingBox()
   await controls.click()
+  // The native popover opens before React positions it in the toggle handler.
+  await page.locator('.mapping-pill > button[aria-expanded="true"]').waitFor()
   await menu.waitFor()
   const popup = await menu.boundingBox()
   assert.ok(popup.x >= sidebar.x + sidebar.width && popup.y + popup.height <= 768)
@@ -202,7 +205,7 @@ test('map controls clear the sidebar and expanded details fit the available spac
   await assistant.click()
   const panel = await page.locator('.database-assistant-panel').boundingBox()
   assert.ok(panel.x >= 0 && panel.x + panel.width < drawerLeft)
-  await page.locator('.database-assistant-header button').click()
+  await page.locator('.database-assistant-header').getByRole('button', { name: '关闭助手' }).click()
 
   await page.setViewportSize({ width: 390, height: 844 })
   await assistant.waitFor({ state: 'hidden' })
@@ -293,16 +296,16 @@ test('search library reuses the graph search console', async t => {
   await page.goto('/search')
   const input = page.locator('.search-table-search-bar input.home-search-input')
   await input.waitFor()
-  assert.deepEqual(await page.locator('.home-search-modes button').allInnerTexts(), ['酶检索', '通路检索'])
+  assert.deepEqual(await page.locator('.home-search-modes button').allInnerTexts(), ['关键词', '通路', 'BLAST', '结构'])
   assert.deepEqual(await page.locator('.home-result-modes button').allInnerTexts(), ['图谱', '列表', '卡片'])
-  assert.equal(await input.getAttribute('placeholder'), '输入酶名、化合物、物种或编号，例如 柠檬烯')
+  assert.equal(await input.getAttribute('placeholder'), '酶名、化合物、物种或编号')
   await settleSearchConsole(page)
   const consoleBox = await page.locator('.home-search-console').boundingBox()
   const bandBox = await page.locator('.home-search-band').boundingBox()
   const go = page.locator('.home-search-go')
-  assert.ok(consoleBox.width >= 840 && consoleBox.height === 56)
+  assert.ok(consoleBox.width >= 740 && consoleBox.width <= 800 && consoleBox.height === 50)
   assert.ok(bandBox.height <= 90)
-  assert.ok((await go.boundingBox()).height >= 42 && (await go.boundingBox()).height <= 46)
+  assert.equal((await go.boundingBox()).height, 38)
   assert.equal(await go.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(242, 195, 93)')
   const field = page.locator('.search-table-search-bar')
   assert.equal(await field.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(248, 241, 226)')
@@ -700,8 +703,8 @@ test('homepage search console switches modes in place and remembers both drafts'
   await inputLocator.waitFor()
   await page.locator('.home-map-node-dot').first().waitFor()
   const modeButtons = page.locator('.home-search-modes button')
-  assert.deepEqual(await modeButtons.allInnerTexts(), ['酶检索', '通路检索'])
-  assert.equal(await inputLocator.getAttribute('placeholder'), '输入酶名、化合物、物种或编号，例如 柠檬烯')
+  assert.deepEqual(await modeButtons.allInnerTexts(), ['关键词', '通路', 'BLAST', '结构'])
+  assert.equal(await inputLocator.getAttribute('placeholder'), '酶名、化合物、物种或编号')
 
   await settleSearchConsole(page)
   const fieldBox = await page.locator('.home-search-field').boundingBox()
@@ -713,16 +716,16 @@ test('homepage search console switches modes in place and remembers both drafts'
   const nav = page.locator('.global-nav')
   assert.equal(await nav.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(248, 241, 226)')
   assert.equal(await header.evaluate(el => getComputedStyle(el).pointerEvents), 'none')
-  assert.ok(consoleBox.width >= 840 && consoleBox.height === 56)
+  assert.ok(consoleBox.width >= 740 && consoleBox.width <= 800 && consoleBox.height === 50)
   assert.ok(Math.abs(consoleBox.x + consoleBox.width / 2 - 720) <= 2)
   assert.ok(consoleBox.y >= (await nav.boundingBox()).height + 16)
   assert.ok(bandBox.height <= 90)
-  assert.ok(fieldBox.width >= 600 && fieldBox.height >= 44)
+  assert.ok(fieldBox.width >= 420 && fieldBox.height >= 40)
   assert.ok(resultBox.width >= 100 && resultBox.x >= consoleBox.x + consoleBox.width)
   assert.ok(modeBox.x + modeBox.width <= resultBox.x, 'Mode toggle overlaps result toggle')
   assert.ok(Math.abs((modeBox.y + modeBox.height / 2) - (resultBox.y + resultBox.height / 2)) <= 3)
   assert.ok(fieldBox.x >= modeBox.x + modeBox.width && Math.abs(fieldBox.y - modeBox.y) < 3)
-  assert.ok(goBox.height >= 42 && goBox.height <= 46)
+  assert.equal(goBox.height, 38)
   assert.ok(goBox.y > consoleBox.y && goBox.y + goBox.height < consoleBox.y + consoleBox.height)
   assert.ok(fieldBox.x + fieldBox.width - (goBox.x + goBox.width) <= 8)
 
@@ -731,7 +734,7 @@ test('homepage search console switches modes in place and remembers both drafts'
     const field = getComputedStyle(el.closest('.home-search-field'))
     return { fontSize: input.fontSize, radius: field.borderRadius, background: field.backgroundColor }
   })
-  assert.equal(fieldStyle.fontSize, '16px')
+  assert.equal(fieldStyle.fontSize, '15px')
   assert.equal(fieldStyle.radius, '27px')
   assert.equal(fieldStyle.background, 'rgb(255, 247, 229)')
   assert.equal(await page.locator('.home-search-go').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(242, 195, 93)')
@@ -751,7 +754,7 @@ test('homepage search console switches modes in place and remembers both drafts'
   assert.equal(await page.locator('.home-pathway-composer, .pw-composer-title, .pw-composer-launcher').count(), 0)
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.home-result-modes')).visibility === 'hidden')
   const pathwayBand = await bandLocator.boundingBox()
-  assert.ok(pathwayBand.height >= 105 && pathwayBand.height <= 130, 'Pathway band height ' + pathwayBand.height)
+  assert.ok(pathwayBand.height >= 145 && pathwayBand.height <= 175, 'Pathway band height ' + pathwayBand.height)
   const run = form.locator('.pw-run')
   assert.ok(await run.isDisabled())
   const startInput = form.locator('.pw-slot-input').nth(0)
@@ -809,6 +812,7 @@ test('homepage search console stacks pathway inputs on mobile and stays within n
   await page.goto('/')
   const inputLocator = page.locator('.home-search-input')
   await inputLocator.waitFor()
+  await settleSearchConsole(page)
   const fieldBox = await page.locator('.home-search-field').boundingBox()
   assert.ok(fieldBox.width <= 390 - 24 + 1 && fieldBox.width >= 390 - 24 - 2)
   assert.ok((await page.locator('.home-search-go').boundingBox()).height >= 44)
@@ -892,7 +896,78 @@ test('homepage pathway search collapses the mobile form into a compact summary',
   assert.equal(await form.locator('.pw-slot-input').nth(1).inputValue(), 'variecolin')
 })
 
-test('tool drawers share the navy and gold theme and structure editor follows the language', async t => {
+test('search bar keeps tool drafts, passes pasted input to the right editor and opens results', async t => {
+  const page = await newPage(t, 1440)
+  const submissions = []
+  const key = 'AAAAAAAAAAAAAA-BBBBBBBBBB-C'
+  const sequence = '>test fixture\nXXXXXXXXXXXXXXXXXXXX'
+  const hit = { enzymeId: 'BL0', subjectType: 'canonical', subjectLength: 20, eValue: 0, identity: 100,
+    queryCover: 100, alignmentLength: 20, bitscore: 20 }
+  const row = { enzymeId: 'BL0', primaryName: 'Test record', sourceTypes: [], ecNumbers: [], reactionCount: 0 }
+  await page.route('**/api/v1/**', route => {
+    const req = route.request()
+    const url = new URL(req.url())
+    let data = { items: [], total: 0 }
+    if (url.pathname.endsWith('/graph')) data = { nodes: [], edges: [], edgeGroups: [] }
+    if (url.pathname.endsWith('/suggest')) data = []
+    if (url.pathname.endsWith('/blast/subjects')) data = { subjects: 1 }
+    if (url.pathname.endsWith('/blast/search')) {
+      submissions.push(req.postDataJSON().sequence)
+      data = { hits: [hit], queryLength: 20, searchedSubjects: 1, threshold: 1e-5 }
+    }
+    if (url.pathname.endsWith('/by-ids')) data = { items: [row], total: 1 }
+    if (url.pathname.endsWith('/ketcher/search')) {
+      submissions.push(url.searchParams.get('inchikey'))
+      data = { compounds: [{ compoundId: 'CHEBI:1234', name: 'Test compound' }] }
+    }
+    return route.fulfill({ json: { success: true, data } })
+  })
+  const console = page.locator('.home-map-page:not(.map-hidden) .home-search-console')
+  const keyword = console.locator('.home-search-input')
+  const panel = page.locator('dialog.search-tool-panel[open]')
+  const paste = value => keyword.evaluate((input, value) => {
+    input.focus()
+    input.select()
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', value)
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  }, value)
+  await page.goto('/')
+  await keyword.fill('limonene')
+  await paste(sequence)
+  const sequenceInput = panel.locator('.blast-query-input')
+  await sequenceInput.waitFor()
+  assert.equal(await sequenceInput.inputValue(), sequence)
+  assert.ok(await sequenceInput.evaluate(el => el === document.activeElement))
+  await panel.getByRole('button', { name: '结构检索' }).click()
+  await panel.locator('.structure-notation input').fill('CC')
+  await panel.getByRole('button', { name: 'BLAST 同源检索' }).click()
+  assert.equal(await sequenceInput.inputValue(), sequence)
+  await page.keyboard.press('Escape')
+  await panel.waitFor({ state: 'hidden' })
+  assert.equal(await keyword.inputValue(), 'limonene')
+  await console.getByRole('button', { name: '结构检索' }).click()
+  assert.equal(await panel.locator('.structure-notation input').inputValue(), 'CC')
+  await panel.getByRole('button', { name: '关键词检索' }).click()
+  await console.getByRole('button', { name: 'BLAST 同源检索' }).click()
+  assert.deepEqual(submissions, [])
+  await sequenceInput.press('Control+Enter')
+  await panel.locator('.blast-view-action').first().click()
+  await page.waitForURL('**/search?mode=blast')
+  await page.locator('.search-table-card').first().waitFor()
+  assert.deepEqual(submissions, [sequence])
+  await paste('InChIKey=' + key.toLowerCase())
+  const notation = panel.locator('.structure-notation input')
+  await notation.waitFor()
+  assert.equal(await notation.inputValue(), key)
+  await notation.press('Enter')
+  await panel.locator('.structure-drawer-hit-transfer').click()
+  await page.waitForURL(url => url.searchParams.get('q') === 'CHEBI:1234')
+  assert.deepEqual(submissions, [sequence, key])
+  assert.equal(await panel.count(), 0)
+})
+
+test('tool panels share the navy and gold theme and structure editor follows the language', async t => {
   const page = await newPage(t, 1440)
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname
@@ -907,7 +982,7 @@ test('tool drawers share the navy and gold theme and structure editor follows th
   }
   await openTool('结构检索')
   const drawer = page.locator('.structure-drawer')
-  await drawer.getByRole('heading', { name: '结构检索', exact: true }).waitFor()
+  await page.locator('dialog.search-tool-panel').getByRole('heading', { name: '结构检索', exact: true }).waitFor()
   assert.doesNotMatch(await drawer.innerText(), /画一个分子|化合物词典/)
   assert.match(await drawer.evaluate(element => getComputedStyle(element).backgroundImage), /rgb\(8, 26, 58\)/)
   const primary = drawer.locator('.structure-drawer-btn.primary')
@@ -923,17 +998,26 @@ test('tool drawers share the navy and gold theme and structure editor follows th
   const smiles = await page.locator('.structure-editor-block iframe').evaluate(element => element.contentWindow.ketcher.getSmiles())
   await primary.click()
   await page.waitForFunction(() => document.querySelector('.structure-drawer-status').textContent.includes('未找到匹配'))
+  const drawnKey = await drawer.locator('.structure-result-field strong').last().innerText()
+  const notation = drawer.locator('.structure-notation input')
+  await notation.fill(smiles)
+  const submitted = page.waitForRequest('**/ketcher/search?*')
+  await notation.press('Enter')
+  assert.equal(new URL((await submitted).url()).searchParams.get('inchikey'), drawnKey)
+  await drawer.locator('.structure-drawer-empty').waitFor()
+  // Ketcher can serialize the re-imported molecule in a different atom order.
+  const beforeClose = await page.locator('.structure-editor-block iframe').evaluate(element => element.contentWindow.ketcher.getSmiles())
   await frame.locator('[title^="打开"]').last().click()
   await frame.getByText('打开分子结构', { exact: true }).waitFor()
   await frame.getByText('从文件打开', { exact: true }).waitFor()
   await frame.locator('body').press('Escape')
-  await drawer.locator('.structure-drawer-close').click()
+  await page.locator('.structure-drawer-close').click()
   await page.locator('.global-nav-lang-option').getByText('EN', { exact: true }).click()
   await openTool('Structure search')
-  await drawer.getByRole('heading', { name: 'Structure search', exact: true }).waitFor()
+  await page.locator('dialog.search-tool-panel').getByRole('heading', { name: 'Structure search', exact: true }).waitFor()
   await frame.locator('[title="Clear Canvas (Ctrl+Del)"]').first().waitFor({ state: 'attached' })
-  assert.equal(await page.locator('.structure-editor-block iframe').evaluate(element => element.contentWindow.ketcher.getSmiles()), smiles)
-  await drawer.locator('.structure-drawer-close').click()
+  assert.equal(await page.locator('.structure-editor-block iframe').evaluate(element => element.contentWindow.ketcher.getSmiles()), beforeClose)
+  await page.locator('.structure-drawer-close').click()
   await openTool('BLAST homolog search')
   const blast = page.locator('.blast-drawer')
   await blast.waitFor()
@@ -1087,7 +1171,9 @@ test('partial pages never imply zero counts, and a failed organism request can b
   await page.locator('.global-nav-lang-option').getByText('中文').click()
   const card = page.locator('.search-table-card')
   assert.match(await card.innerText(), /待审核/)
-  assert.equal(await card.locator('.search-table-card-actions button').count(), 1)
+  const actions = card.locator('.search-table-card-actions')
+  assert.deepEqual((await actions.getByRole('button').allInnerTexts()).map(label => label.trim()), ['加入对比', '打开详情'])
+  assert.equal(await actions.locator('span').innerText(), '参考文献 (0)')
   await page.locator('.search-filter-trigger').click()
   const menu = page.locator('.search-table-filter details').nth(1)
   const toggle = menu.locator('summary')
@@ -1614,7 +1700,7 @@ test('library assistant leaves results visible and short windows keep usable row
     await page.locator('.search-pagination input').click({ trial: true })
   }
   await page.locator('.database-assistant-trigger').click()
-  await page.locator('.database-assistant-header button').click()
+  await page.locator('.database-assistant-header').getByRole('button', { name: '关闭助手' }).click()
 })
 
 test('missing records offer recovery without empty modules and network errors allow retry', async t => {

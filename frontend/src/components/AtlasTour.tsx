@@ -18,8 +18,8 @@ const steps = [
   },
   {
     target: 'search',
-    zh: ['检索酶和通路', '在顶部搜索栏输入名称或编号查找记录。想找两个化合物之间的通路？切换到通路检索，填写起点和终点。'],
-    en: ['Search enzymes and pathways', 'Search by name or ID at the top. To find a pathway, switch to pathway search and enter the start and end compounds.'],
+    zh: ['选择检索方式', '输入名称或编号查找记录。查通路可填写起点和终点，查同源序列选 BLAST，画分子或输入 SMILES 选「结构」。'],
+    en: ['Choose a search mode', 'Enter a name or ID, or choose Pathway for two endpoints, BLAST for a protein sequence, or Structure to draw a molecule or enter SMILES.'],
   },
   {
     target: 'filters',

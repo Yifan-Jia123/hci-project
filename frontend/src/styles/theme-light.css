@@ -769,8 +769,6 @@ html[data-theme='light'] .blast-drawer {
   color: var(--tl-ink);
 }
 
-html[data-theme='light'] .structure-drawer .structure-drawer-head,
-html[data-theme='light'] .blast-drawer .blast-drawer-head,
 html[data-theme='light'] .blast-drawer .blast-drawer-footer {
   background: var(--tl-head);
   color: var(--tl-ink);
@@ -786,6 +784,7 @@ html[data-theme='light'] .structure-drawer .structure-drawer-hit {
   color: var(--tl-ink);
 }
 
+html[data-theme='light'] .structure-notation input,
 html[data-theme='light'] .blast-drawer .blast-query-input {
   background: var(--tl-card);
   color: var(--tl-ink);
@@ -806,7 +805,6 @@ html[data-theme='light'] .structure-drawer .structure-drawer-hit-img {
   background: #ffffff;
 }
 
-html[data-theme='light'] .structure-drawer .structure-drawer-icon,
 html[data-theme='light'] .structure-drawer .structure-drawer-status:not(.is-error) {
   color: var(--tl-ink-2);
 }
@@ -880,15 +878,7 @@ html[data-theme='light'] dialog {
   box-shadow: 0 22px 50px rgba(20, 39, 74, 0.18);
 }
 
-/* ---------- BLAST 抽屉收尾 ----------
-   空闲面板的半透明深蓝叠在暖白上会变灰块；深色模式那组「金字组件」
-   （tool-drawers.css）在浅底上对比度不足，统一翻深金。 */
-
-html[data-theme='light'] .blast-drawer .blast-drawer-idle {
-  background: var(--tl-sub);
-  border-color: var(--tl-line);
-}
-
+/* BLAST 查询状态 */
 html[data-theme='light'] .blast-drawer .blast-error-panel {
   background: rgba(163, 53, 43, 0.08);
   color: var(--tl-danger);
@@ -920,9 +910,7 @@ html[data-theme='light'] .blast-drawer .blast-view-action.map {
   background: rgba(138, 90, 16, 0.1);
 }
 
-html[data-theme='light'] .blast-drawer .blast-drawer-icon,
 html[data-theme='light'] .blast-drawer .blast-hit-uniprot,
-html[data-theme='light'] .blast-drawer .blast-example-inline,
 html[data-theme='light'] .blast-drawer .blast-view-copy strong {
   color: var(--tl-gold);
 }
@@ -1064,23 +1052,8 @@ html[data-theme='light'] :is(input, textarea)::placeholder {
   opacity: 1;
 }
 
-/* ---------- 合并检索：视图切换（图谱/列表/卡片） ---------- */
-@media (max-width: 1039px) {
-  html[data-theme='light'] .search-result-view-buttons {
-    height: 44px;
-    padding: 3px;
-    border: 1px solid var(--tl-line);
-    border-radius: 22px;
-  }
-
-  html[data-theme='light'] .search-result-view-buttons button {
-    border-radius: 18px;
-  }
-}
-
+/* 共用搜索栏的间距和触控尺寸，浅色主题只覆盖颜色。 */
 html[data-theme='light'] .search-result-view-buttons button {
-  min-height: 36px;
-  padding-inline: 12px;
   color: var(--tl-ink-2);
 }
 
@@ -1101,24 +1074,6 @@ html[data-theme='light'] .search-result-view-buttons button:focus-visible {
 
 html[data-theme='light'] .search-result-view-label {
   color: var(--tl-ink-2);
-}
-
-/* 图谱页搜索控制台：模式滑块藏青、未选中次级灰。 */
-html[data-theme='light'] .home-search-console .home-search-mode-thumb {
-  background: var(--tl-primary);
-}
-
-html[data-theme='light'] .home-search-console .home-search-modes button {
-  color: var(--tl-ink-2);
-}
-
-html[data-theme='light'] .home-search-console .home-search-modes button.is-active {
-  color: var(--tl-on-primary);
-}
-
-html[data-theme='light'] .home-search-console .home-search-modes button:not(.is-active):hover {
-  background: var(--tl-head);
-  color: var(--tl-title);
 }
 
 /* ---------- 链接与辅助文字 ----------

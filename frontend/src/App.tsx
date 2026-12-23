@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { entities, filterOptions, graphEdges, graphNodes } from './data'
 import type { AssistantGraph, AssistantLibrary, BlastPayload, BlastSession } from './api'
+import { SearchToolPanel, type SearchToolRequest } from './components/SearchConsole'
 import { BlastDrawer } from './components/BlastDrawer'
 import { GlobalNav } from './components/GlobalNav'
 import { AtlasTour, DrawerGuide } from './components/AtlasTour'
@@ -101,12 +102,9 @@ function App() {
    */
   const [mapSearchNonce, setMapSearchNonce] = useState(0)
   const [savedPathway, setSavedPathway] = useState<{ spec: MapSearchRoute; nonce: number } | null>(null)
-  const [blastOpen, setBlastOpen] = useState(false)
-  /**
-   * 结构检索抽屉提到这一层 —— 它原来是四个页面各开一份实例，
-   * 全局导航栏只有一个「结构检索」入口，所以只能有一个抽屉。
-   */
-  const [structureOpen, setStructureOpen] = useState(false)
+  const [searchTool, setSearchTool] = useState<SearchToolRequest | null>(null)
+  const blastOpen = searchTool?.tool === 'blast'
+  const structureOpen = searchTool?.tool === 'structure'
   const [structureVisited, setStructureVisited] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [preferDock, setPreferDock] = useCachedState('assistant.docked', false, (v): v is boolean => typeof v === 'boolean')
@@ -173,7 +171,7 @@ function App() {
   const [searchSet, setSearchSet] = useCachedState<string[]>('searchSet', [], isStringArray)
 
   useEffect(() => {
-    setBlastOpen(false)
+    setSearchTool(null)
     if (route.view === 'search') setQuery(route.query ?? '')
   }, [route, setQuery])
 
@@ -375,14 +373,13 @@ function App() {
     })
   }
 
-  const openBlast = () => {
-    setBlastOpen(true)
+  const openSearchTool = (request: SearchToolRequest) => {
+    if (request.tool === 'structure') setStructureVisited(true)
+    setSearchTool(request)
   }
-
-  const openStructure = () => {
-    setStructureVisited(true)
-    setStructureOpen(true)
-  }
+  const closeSearchTool = () => setSearchTool(null)
+  const openBlast = () => openSearchTool({ tool: 'blast' })
+  const openStructure = () => openSearchTool({ tool: 'structure' })
 
   const openHelp = (target: HelpDestination | TourTarget, guided: boolean) => {
     if (target === 'blast' || target === 'structure') {
@@ -401,13 +398,9 @@ function App() {
     }
   }
 
-  const closeBlast = () => {
-    setBlastOpen(false)
-  }
-
   /** Leave the BLAST drawer and jump elsewhere (close it first). */
   const goFromBlast = (nextView: View, id?: string) => {
-    setBlastOpen(false)
+    setSearchTool(null)
     goTo(nextView, id)
   }
 
@@ -420,7 +413,7 @@ function App() {
   const enterBlastResults = (payload: BlastPayload, mode: 'table' | 'map') => {
     const session: BlastSession = { id: Date.now(), payload }
     setBlastSession(session)
-    setBlastOpen(false)
+    setSearchTool(null)
     if (mode === 'map') {
       setAutoBlastScope({ sessionId: session.id, nonce: Date.now() })
       goTo('home')
@@ -624,7 +617,7 @@ function App() {
               onOpenSearch={(nextQuery) => openLibrarySearch(nextQuery || '')}
               onOpenDownloads={() => goTo('downloads')}
               onOpenEnzyme={(id) => goTo('enzyme', id)}
-              onOpenBlast={openBlast}
+              onOpenTool={openSearchTool}
               onOpenBlastTable={openBlastTable}
               onToggleQueue={toggleQueue}
               onQueueMany={queueEntities}
@@ -685,6 +678,7 @@ function App() {
               exitBlastSession()
               navigate({ view: 'search', query }, true)
             }}
+            onOpenTool={openSearchTool}
             onOpenBlastMap={openBlastMap}
             onResetHome={resetHome}
             searchSet={searchSet}
@@ -712,30 +706,29 @@ function App() {
         )}
       </main>
 
-      <BlastDrawer
-        guide={blastOpen && assistantTool?.tool === 'blast' && assistantTool.guided && <DrawerGuide tool="blast" onExit={closeBlast} />}
-        open={blastOpen}
-        onClose={closeBlast}
-        onOpenDownloads={() => goFromBlast('downloads')}
-        onOpenEnzyme={(id) => goFromBlast('enzyme', id)}
-        onToggleQueue={toggleQueue}
-        isQueued={(id) => queuedIds.has(id)}
-        queueCount={queueCount}
-        onOpenResults={enterBlastResults}
-        // BLAST 算搜索，所以搜索集对它**真的**生效（后端按搜索集另建序列库）。
-        searchSet={searchSet}
-      />
-
-      {/* 结构检索抽屉：原来四个页面各开一份，现在全局一份。 */}
-      {structureVisited && <StructureSearchDrawer
-        guide={structureOpen && assistantTool?.tool === 'structure' && assistantTool.guided && <DrawerGuide tool="structure" onExit={() => setStructureOpen(false)} />}
-        open={structureOpen}
-        onClose={() => setStructureOpen(false)}
-        onTransferChebi={(chebiId) => {
-          setStructureOpen(false)
-          openLibrarySearch(chebiId)
-        }}
-      />}
+      <SearchToolPanel request={searchTool} onOpenTool={openSearchTool} onClose={closeSearchTool}>
+        <BlastDrawer
+          guide={blastOpen && assistantTool?.tool === 'blast' && assistantTool.guided && <DrawerGuide tool="blast" onExit={closeSearchTool} />}
+          open={blastOpen}
+          initialText={blastOpen ? searchTool.text : undefined}
+          onOpenDownloads={() => goFromBlast('downloads')}
+          onOpenEnzyme={(id) => goFromBlast('enzyme', id)}
+          onToggleQueue={toggleQueue}
+          isQueued={(id) => queuedIds.has(id)}
+          queueCount={queueCount}
+          onOpenResults={enterBlastResults}
+          searchSet={searchSet}
+        />
+        {structureVisited && <StructureSearchDrawer
+          guide={structureOpen && assistantTool?.tool === 'structure' && assistantTool.guided && <DrawerGuide tool="structure" onExit={closeSearchTool} />}
+          open={structureOpen}
+          initialText={structureOpen ? searchTool.text : undefined}
+          onTransferChebi={(chebiId) => {
+            closeSearchTool()
+            openLibrarySearch(chebiId)
+          }}
+        />}
+      </SearchToolPanel>
       <DatabaseAssistant
         onHelp={openHelp}
         onFilter={(term, filters) => {

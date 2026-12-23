@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
-import { Beaker, CornerDownLeft, ExternalLink, FlaskConical, Loader2, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { inchikeyPattern } from './SearchConsole'
+import { Beaker, CornerDownLeft, ExternalLink, Loader2, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { searchStructureByInchikey, type StructureSearchCompoundHit } from '../api'
 import { useLang, useT } from '../lib/i18n'
 import { localizeKetcherUi, themeKetcherUi } from '../lib/ketcherUi'
@@ -23,12 +23,12 @@ function chebiTarget(compound: StructureSearchCompoundHit): string | null {
 export function StructureSearchDrawer({
   guide,
   open,
-  onClose,
+  initialText,
   onTransferChebi,
 }: {
   guide?: React.ReactNode
   open: boolean
-  onClose: () => void
+  initialText?: string
   /** Continue to the library search using the matched compound's ChEBI accession. */
   onTransferChebi?: (chebiId: string) => void
 }) {
@@ -36,7 +36,11 @@ export function StructureSearchDrawer({
   const { lang } = useLang()
   const [editorDocument, setEditorDocument] = useState<Document | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const closeRef = useRef<HTMLButtonElement | null>(null)
+  const [notation, setNotation] = useState('')
+  const text = notation.trim().replace(/^SMILES\s*=\s*/i, '')
+  const key = text.replace(/^InChIKey\s*=\s*/i, '')
+  const byKey = inchikeyPattern.test(key)
+  const zh = lang === 'zh'
   const [editorReady, setEditorReady] = useState(false)
   const [editorFailed, setEditorFailed] = useState(false)
   const [reloadNonce, setReloadNonce] = useState(0)
@@ -80,22 +84,18 @@ export function StructureSearchDrawer({
     setReloadNonce((nonce) => nonce + 1)
   }
 
+  function updateNotation(next: string) {
+    setNotation(next)
+    setError(null)
+    setCompounds(null)
+    setCurrentSmiles('')
+    setCurrentInchikey('')
+    setStatus('')
+  }
+
   useEffect(() => {
-    if (!open) return
-    const previousFocus = document.activeElement as HTMLElement | null
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    closeRef.current?.focus()
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => {
-      document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', handleKey)
-      previousFocus?.focus()
-    }
-  }, [open, onClose])
+    if (initialText) updateNotation(initialText)
+  }, [initialText])
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -103,7 +103,7 @@ export function StructureSearchDrawer({
       if (event.data?.eventType !== 'init') return
       setEditorReady(true)
       setEditorFailed(false)
-      setStatus('')
+      setStatus(current => current === 'Loading Ketcher editor...' || current === 'The structure editor did not load.' ? '' : current)
     }
 
     window.addEventListener('message', handleMessage)
@@ -129,22 +129,27 @@ export function StructureSearchDrawer({
   )
 
   const analyzeCurrentStructure = async () => {
+    if (loading) return
     setLoading(true)
     setError(null)
+    setCompounds(null)
+    setCurrentSmiles('')
+    setCurrentInchikey('')
     setStatus('Resolving molecule...')
 
     try {
-      const smiles = String(await ketcher.getSmiles()).trim()
-      if (!smiles) {
-        setCurrentSmiles('')
-        setCurrentInchikey('')
-        setCompounds(null)
+      if (text && !byKey) {
+        await ketcher.setMolecule(text)
+        setNotation('')
+      }
+      const smiles = byKey ? '' : String(await ketcher.getSmiles()).trim()
+      if (!byKey && !smiles) {
         setStatus('Draw a molecule first')
         setError('Please draw a molecule in the editor.')
         return
       }
 
-      const inchikey = String(await ketcher.getInChIKey()).trim()
+      const inchikey = byKey ? key.toUpperCase() : String(await ketcher.getInChIKey()).trim()
       if (!inchikey) {
         setCurrentSmiles(smiles)
         setCurrentInchikey('')
@@ -169,8 +174,9 @@ export function StructureSearchDrawer({
   }
 
   const clearCanvas = async () => {
+    setNotation('')
     try {
-      await ketcher.setMolecule('')
+      if (editorReady) await ketcher.setMolecule('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')
       return
@@ -189,6 +195,7 @@ export function StructureSearchDrawer({
       setError(err instanceof Error ? err.message : 'Unknown error')
       return
     }
+    setNotation('')
     setCurrentSmiles(SAMPLE_SMILES)
     setCurrentInchikey('')
     setCompounds(null)
@@ -202,140 +209,135 @@ export function StructureSearchDrawer({
     return compound.structureImageUrl || null
   }
 
-  return createPortal(
-    <div className={`structure-drawer-layer ${open ? 'is-open' : ''}`} aria-hidden={!open} inert={!open}>
-      <div className="structure-drawer-backdrop" onClick={onClose} />
-      <aside className="structure-drawer" role="dialog" aria-modal="true" aria-label={t('Structure search')}>
-        <div className="structure-drawer-head">
-          <div className="structure-drawer-title">
-            <span className="structure-drawer-icon">
-              <FlaskConical size={16} />
-            </span>
-            <div>
-              <h2>{t('Structure search')}</h2>
+  return (
+    <section className="structure-drawer" hidden={!open}>
+      {guide}
+      <div className="structure-drawer-body">
+        <div className="structure-notation">
+          <input data-tool-input="" readOnly={loading} value={notation} spellCheck={false} autoCapitalize="off"
+            aria-label={zh ? 'SMILES 或 InChIKey' : 'SMILES or InChIKey'}
+            placeholder={zh ? '输入 SMILES 或 InChIKey' : 'SMILES or InChIKey'}
+            onChange={event => updateNotation(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing && (byKey || editorReady)) void analyzeCurrentStructure()
+            }}
+          />
+          {notation && <button type="button" disabled={loading} aria-label={t('Clear query')} onClick={() => updateNotation('')}>
+            <X size={16} />
+          </button>}
+        </div>
+        {status && (
+          <div className={`structure-drawer-status ${error || editorFailed ? 'is-error' : ''}`} role="status">{t(status)}</div>
+        )}
+
+        <div className="structure-editor-block" hidden={byKey}>
+          <iframe
+            key={reloadNonce}
+            ref={iframeRef}
+            title={t("Ketcher structure editor")}
+            src="/ketcher_standalone/index.html"
+            onLoad={() => setEditorDocument(iframeRef.current?.contentDocument ?? null)}
+            onError={() => {
+              setEditorFailed(true)
+              setStatus('The structure editor did not load.')
+            }}
+          />
+          {editorFailed && (
+            <div className="structure-editor-failed" role="alert">
+              <p>{t('The structure editor did not load.')}</p>
+              <button type="button" className="structure-drawer-btn ghost" onClick={retryEditor}>
+                {t('Retry')}
+              </button>
             </div>
-          </div>
-          <button ref={closeRef} className="structure-drawer-close" type="button" onClick={onClose} title={t("Close")} aria-label={t("Close")}>
-            <X size={18} />
+          )}
+        </div>
+
+        <div className="structure-drawer-actions">
+          <button type="button" className="structure-drawer-btn ghost" disabled={!editorReady || loading} onClick={() => void loadExample()}>
+            <Sparkles size={15} />
+            {t("Load example")}
+          </button>
+          <button type="button" className="structure-drawer-btn ghost" disabled={loading || (!editorReady && !notation)} onClick={() => void clearCanvas()}>
+            <Trash2 size={15} />
+            {t("Clear")}
+          </button>
+          <button
+            type="button"
+            className="structure-drawer-btn primary"
+            onClick={() => void analyzeCurrentStructure()}
+            disabled={loading || (!editorReady && !byKey)}
+          >
+            {loading ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
+            {byKey ? (zh ? '检索 InChIKey' : 'Search InChIKey') : text ? (zh ? '检索 SMILES' : 'Search SMILES') : t("Search database")}
           </button>
         </div>
 
-        {guide}
-        <div className="structure-drawer-body">
-          {status && (
-            <div className={`structure-drawer-status ${error || editorFailed ? 'is-error' : ''}`} role="status">{t(status)}</div>
+        {compounds && <div className="structure-result-fields">
+          <div className="structure-result-field">
+            <span>SMILES</span>
+            <strong>{currentSmiles || '—'}</strong>
+          </div>
+          <div className="structure-result-field">
+            <span>InChIKey</span>
+            <strong>{currentInchikey || '—'}</strong>
+          </div>
+        </div>}
+
+        {error && <div className="structure-drawer-alert" role="alert">{t(error)}</div>}
+
+        {compounds && <div className="structure-drawer-section">
+          <div className="structure-drawer-section-head">
+            <h3>{t("Matched compounds")}</h3>
+            <span>{compounds?.length ?? 0}</span>
+          </div>
+          {compounds.length > 0 ? (
+            <div className="structure-drawer-hit-list">
+              {compounds.map((compound) => (
+                <article key={compound.compoundId} className="structure-drawer-hit">
+                  <div className="structure-drawer-hit-img">
+                    {structureImageUrl(compound) ? (
+                      <img src={structureImageUrl(compound) || undefined} alt={t('Structure of {name}', { name: compound.name })} />
+                    ) : (
+                      <Beaker size={16} />
+                    )}
+                  </div>
+                  <div className="structure-drawer-hit-main">
+                    <strong>{compound.name}</strong>
+                    <span>{compound.compoundId}</span>
+                    <small>
+                      {compound.chebiId || t('ChEBI unavailable')}
+                      {compound.smiles ? ` · ${compound.smiles}` : ''}
+                    </small>
+                  </div>
+                  <div className="structure-drawer-hit-actions">
+                    {onTransferChebi && chebiTarget(compound) && (
+                      <button
+                        type="button"
+                        className="structure-drawer-hit-transfer"
+                        onClick={() => onTransferChebi(chebiTarget(compound) as string)}
+                        title={t('Find related enzymes')}
+                        aria-label={`${t('Find related enzymes')}: ${compound.name}`}
+                      >
+                        <CornerDownLeft size={15} />
+                      </button>
+                    )}
+                    {compound.chebiUrl ? (
+                      <a className="structure-drawer-hit-link" href={compound.chebiUrl} target="_blank" rel="noreferrer" title={t("Open in ChEBI")}>
+                        <ExternalLink size={15} />
+                      </a>
+                    ) : null}
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="structure-drawer-empty">
+              {t('No compound in the dictionary matches this structure yet.')}
+            </div>
           )}
-
-          <div className="structure-editor-block">
-            <iframe
-              key={reloadNonce}
-              ref={iframeRef}
-              title={t("Ketcher structure editor")}
-              src="/ketcher_standalone/index.html"
-              onLoad={() => setEditorDocument(iframeRef.current?.contentDocument ?? null)}
-              onError={() => {
-                setEditorFailed(true)
-                setStatus('The structure editor did not load.')
-              }}
-            />
-            {editorFailed && (
-              <div className="structure-editor-failed" role="alert">
-                <p>{t('The structure editor did not load.')}</p>
-                <button type="button" className="structure-drawer-btn ghost" onClick={retryEditor}>
-                  {t('Retry')}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="structure-drawer-actions">
-            <button type="button" className="structure-drawer-btn ghost" disabled={!editorReady || loading} onClick={() => void loadExample()}>
-              <Sparkles size={15} />
-              {t("Load example")}
-            </button>
-            <button type="button" className="structure-drawer-btn ghost" disabled={!editorReady || loading} onClick={() => void clearCanvas()}>
-              <Trash2 size={15} />
-              {t("Clear")}
-            </button>
-            <button
-              type="button"
-              className="structure-drawer-btn primary"
-              onClick={() => void analyzeCurrentStructure()}
-              disabled={loading || !editorReady}
-            >
-              {loading ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
-              {t("Search database")}
-            </button>
-          </div>
-
-          <div className="structure-result-fields">
-            <div className="structure-result-field">
-              <span>SMILES</span>
-              <strong>{currentSmiles || '—'}</strong>
-            </div>
-            <div className="structure-result-field">
-              <span>InChIKey</span>
-              <strong>{currentInchikey || '—'}</strong>
-            </div>
-          </div>
-
-          {error && <div className="structure-drawer-alert" role="alert">{t(error)}</div>}
-
-          <div className="structure-drawer-section">
-            <div className="structure-drawer-section-head">
-              <h3>{t("Matched compounds")}</h3>
-              <span>{compounds?.length ?? 0}</span>
-            </div>
-            {compounds && compounds.length > 0 ? (
-              <div className="structure-drawer-hit-list">
-                {compounds.map((compound) => (
-                  <article key={compound.compoundId} className="structure-drawer-hit">
-                    <div className="structure-drawer-hit-img">
-                      {structureImageUrl(compound) ? (
-                        <img src={structureImageUrl(compound) || undefined} alt={t('Structure of {name}', { name: compound.name })} />
-                      ) : (
-                        <Beaker size={16} />
-                      )}
-                    </div>
-                    <div className="structure-drawer-hit-main">
-                      <strong>{compound.name}</strong>
-                      <span>{compound.compoundId}</span>
-                      <small>
-                        {compound.chebiId || t('ChEBI unavailable')}
-                        {compound.smiles ? ` · ${compound.smiles}` : ''}
-                      </small>
-                    </div>
-                    <div className="structure-drawer-hit-actions">
-                      {onTransferChebi && chebiTarget(compound) && (
-                        <button
-                          type="button"
-                          className="structure-drawer-hit-transfer"
-                          onClick={() => onTransferChebi(chebiTarget(compound) as string)}
-                          title={t('Find related enzymes')}
-                          aria-label={`${t('Find related enzymes')}: ${compound.name}`}
-                        >
-                          <CornerDownLeft size={15} />
-                        </button>
-                      )}
-                      {compound.chebiUrl ? (
-                        <a className="structure-drawer-hit-link" href={compound.chebiUrl} target="_blank" rel="noreferrer" title={t("Open in ChEBI")}>
-                          <ExternalLink size={15} />
-                        </a>
-                      ) : null}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="structure-drawer-empty">
-                {t(compounds === null ? 'Search results will appear here.' : 'No compound in the dictionary matches this structure yet.')}
-              </div>
-            )}
-          </div>
-        </div>
-      </aside>
-    </div>,
-    document.body,
+        </div>}
+      </div>
+    </section>
   )
 }
 

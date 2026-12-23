@@ -1,3 +1,4 @@
+import { SearchConsole, type SearchToolRequest } from '../components/SearchConsole'
 import type { FeedbackNotice } from '../components/OperationFeedback'
 import type { LibraryFilters } from '../lib/assistantSearch'
 import { ResultPagination } from '../components/ResultPagination'
@@ -219,6 +220,7 @@ export function SearchResultsPage({
   isQueued,
   blastSession,
   onExitBlast,
+  onOpenTool,
   onOpenBlastMap,
   onResetHome,
   searchSet,
@@ -243,6 +245,7 @@ export function SearchResultsPage({
    *  card is annotated with the hit E-value. */
   blastSession?: BlastSession | null
   onExitBlast: () => void
+  onOpenTool: (request: SearchToolRequest) => void
   onOpenBlastMap: () => void
   /** Brand click → clear app-wide search state and land on the home map. */
   onResetHome: () => void
@@ -939,61 +942,39 @@ export function SearchResultsPage({
       <section className="search-table-stage">
         <header className="graph-top-nav page-toolbar home-search-header">
           <div ref={searchBandRef} className="home-search-band">
-            <div className="home-search-console is-enzyme">
-              <div className="home-search-toolbar">
-                <div className="home-search-modes" role="group" aria-label={t("Map search mode")}>
-                  <span className="home-search-mode-thumb" aria-hidden="true" />
-                  <button
-                    type="button"
-                    className="is-active"
-                    aria-pressed="true"
-                    title={t("Search compounds and enzymes by keyword / BLAST")}
-                  >
-                    {t("Enzyme search")}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed="false"
-                    onClick={onOpenPathwaySearch}
-                    title={t("Find compound chains from a start through optional waypoints to an end")}
-                  >
-                    {t("Pathway search")}
-                  </button>
-                </div>
-                <div className="home-search-toolbar-right">
-                  <ResultViewSwitch view={resultView} onGraph={() => {
-                    if (blastSession) onOpenBlastMap()
-                    else onOpenGraph(draft.trim())
-                  }} />
-                  {!hidden && <AssistantTrigger onOpen={onOpenAssistant} />}
-                </div>
+            <SearchConsole mode="enzyme" onOpenTool={onOpenTool}
+              onModeChange={mode => { if (mode === 'pathway') onOpenPathwaySearch() }}
+              views={<>
+                <ResultViewSwitch view={resultView} onGraph={() => {
+                  if (blastSession) onOpenBlastMap()
+                  else onOpenGraph(draft.trim())
+                }} />
+                {!hidden && <AssistantTrigger onOpen={onOpenAssistant} />}
+              </>}>
+              <div className="home-search-field search-table-search-bar">
+                <input
+                  className="home-search-input"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                    if (event.key === 'Enter') submitKeywordSearch(draft)
+                  }}
+                  placeholder={lang === 'zh' ? '酶名、化合物、物种或编号' : 'Name or ID'}
+                  aria-label={t("Search the enzyme library")}
+                />
+                <button className="search-filter-trigger" type="button" popoverTarget="table-filters"
+                  title={t('Filters')} aria-label={anyFilterActive ? `${t('Filters')} (${filterCount})` : t('Filters')}>
+                  <SlidersHorizontal size={16} />
+                  <span>{t('Filters')}</span>
+                  {anyFilterActive && <strong>{ecFilter.invalid ? '!' : filterCount}</strong>}
+                </button>
+                <button className="home-search-go" type="button" onClick={() => submitKeywordSearch(draft)} title={t("Search")} aria-label={t("Search")}>
+                  <Search size={17} />
+                  <span>{t("Search")}</span>
+                </button>
               </div>
-              <div className="home-search-body">
-                <div className="home-search-field search-table-search-bar">
-                  <input
-                    className="home-search-input"
-                    value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing || event.keyCode === 229) return
-                      if (event.key === 'Enter') submitKeywordSearch(draft)
-                    }}
-                    placeholder={t('Enter enzyme, compound, species or ID (e.g. limonene)')}
-                    aria-label={t("Search the enzyme library")}
-                  />
-                  <button className="search-filter-trigger" type="button" popoverTarget="table-filters"
-                    title={t('Filters')} aria-label={anyFilterActive ? `${t('Filters')} (${filterCount})` : t('Filters')}>
-                    <SlidersHorizontal size={16} />
-                    <span>{t('Filters')}</span>
-                    {anyFilterActive && <strong>{ecFilter.invalid ? '!' : filterCount}</strong>}
-                  </button>
-                  <button className="home-search-go" type="button" onClick={() => submitKeywordSearch(draft)} title={t("Search")}>
-                    <Search size={17} />
-                    <span>{t("Search")}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
+            </SearchConsole>
           </div>
         </header>
 
