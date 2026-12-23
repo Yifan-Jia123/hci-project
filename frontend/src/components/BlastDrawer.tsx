@@ -212,11 +212,11 @@ export function BlastDrawer({
 
         <textarea
           className="blast-query-input"
-          rows={5}
+          rows={8}
           data-tool-input=""
           value={draft}
           aria-invalid={!!invalidReason}
-          aria-describedby={invalidReason ? 'blast-query-error' : undefined}
+          aria-describedby="blast-query-status"
           onChange={(event) => { setDraft(event.target.value); setError(null) }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey)) {
@@ -228,6 +228,13 @@ export function BlastDrawer({
           aria-label={t("Protein sequence to search")}
           spellCheck={false}
         />
+
+        <p id="blast-query-status" role="status" aria-live="polite"
+          className={`blast-query-status${draft.trim() ? (invalidReason ? ' is-warn' : ' is-ok') : ''}`}>
+          {draft.trim()
+            ? (invalidReason ? invalidReason : t('{count} residues recognized — ready to run.', { count: length }))
+            : t('Paste a sequence or FASTA (at least {min} residues).', { min: MIN_AA })}
+        </p>
 
         <div className="blast-query-actions">
           <div className="blast-threshold" role="group" aria-label={t("E-value threshold")}>
@@ -261,7 +268,6 @@ export function BlastDrawer({
             </button>
           </div>
         </div>
-        {invalidReason && <p id="blast-query-error" className="blast-query-error" role="status">{invalidReason}</p>}
       </div>
 
       {(error || running || payload) && <div className="blast-drawer-scroll">

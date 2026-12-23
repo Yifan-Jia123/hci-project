@@ -22,6 +22,7 @@ import type { Entity } from './types'
 import { isBlastSession, isEntity, isRecord, isString, isStringArray, useCachedState } from './lib/browserCache'
 import { useAppRoute } from './lib/routes'
 import { useTheme } from './lib/theme'
+import { useWorkspace } from './lib/workspace'
 import type { AppRoute, MapSearchRoute } from './lib/routes'
 
 const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage }) => ({ default: HomePage })))
@@ -140,6 +141,7 @@ function App() {
     }
   }, [view, blastOpen, structureOpen, assistantOpen, tourStart, tourOrigin])
 
+  const [tourActive, setTourActive] = useState(false)
   const startTour = (target?: TourTarget) => {
     setTourStart(target)
     setAssistantOpen(false)
@@ -158,6 +160,9 @@ function App() {
       if (tourStart) setAssistantOpen(true)
     }
   }
+
+  // Ctrl/⌘ + 1/2/3 switch result view from anywhere, mirroring the view menu.
+  const { update: updateWorkspace } = useWorkspace()
   /** Last completed BLAST run, shown through the keyword-search table/map result views. */
   const [blastSession, setBlastSession] = useCachedState<BlastSession | null>('blastSession', null, isBlastSession)
   /** One-shot hand-off telling the home map to scope itself to the active BLAST session. */
@@ -457,6 +462,25 @@ function App() {
    *  up (no signal — the resident map must keep whatever it was showing),
    *  `null` on a plain home, and the spec itself when a search is addressed. */
   const mapSearch = view === 'home' ? route.mapSearch ?? null : undefined
+  useEffect(() => {
+    const handleViewShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.repeat || event.isComposing) return
+      if (event.key !== '1' && event.key !== '2' && event.key !== '3') return
+      if (document.querySelector('dialog[open], :popover-open, [aria-modal="true"]:not([aria-hidden="true"] *)')) return
+      event.preventDefault()
+      if (event.key === '1') {
+        goTo('home')
+        return
+      }
+      updateWorkspace({ resultView: event.key === '2' ? 'table' : 'cards' })
+      if (view !== 'search') {
+        const homeQuery = document.querySelector<HTMLInputElement>('.home-map-page:not(.map-hidden) .home-search-input')?.value ?? ''
+        openLibrarySearch(mapSearch?.query ?? homeQuery)
+      }
+    }
+    document.addEventListener('keydown', handleViewShortcut)
+    return () => document.removeEventListener('keydown', handleViewShortcut)
+  }, [view, mapSearch, goTo, openLibrarySearch, updateWorkspace])
   const showingPathway = mapSearch?.mode === 'pathway' && Boolean(mapSearch.start && mapSearch.end)
   const temporaryMap = Boolean(savedPathway && !showingPathway && view === 'home')
   const returnToPathway = () => {
@@ -590,14 +614,13 @@ function App() {
         searchSet={searchSet}
         onSearchSetChange={handleSearchSetChange}
         queueCount={queueCount}
-        onOpenBlast={openBlast}
-        onOpenStructure={openStructure}
         onOpenTour={view === 'home' || view === 'search' || view === 'downloads' ? startTour : undefined}
         theme={theme}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
       />
       {view === 'home' && !blastOpen && !structureOpen && !assistantOpen && (
         <AtlasTour key={tourRequest} replay={tourRequest > 0} startAt={tourStart} onExit={exitTour}
+          onActiveChange={setTourActive}
           auto={!mapSearch && !autoBlastScope} />
       )}
 
@@ -637,6 +660,7 @@ function App() {
               onResetHome={resetHome}
               searchSet={searchSet}
               onSearchSetChange={handleSearchSetChange}
+              tourActive={tourActive}
             />
             )
           })}

@@ -36,7 +36,7 @@
 .blast-query-input {
   width: 100%;
   box-sizing: border-box;
-  min-height: 96px;
+  min-height: 150px;
   resize: vertical;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
@@ -146,11 +146,14 @@
   cursor: default;
 }
 
-.blast-query-error {
+.blast-query-status {
   margin: 9px 0 0;
-  color: #ff9f8f;
+  color: #7d8fa3;
   font: 500 13.5px/1.5 Inter, ui-sans-serif, system-ui, sans-serif;
 }
+
+.blast-query-status.is-ok { color: #f0e5b2; font-weight: 700; }
+.blast-query-status.is-warn { color: #ff9f8f; font-weight: 700; }
 
 /* --- Feedback / error / empty -------------------------------------------- */
 .blast-error-panel,

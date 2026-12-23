@@ -1148,29 +1148,41 @@ export function SearchResultsPage({
             {comparing && !hidden && batchSelection.size >= 2 && (
               <RecordComparison rows={[...batchSelection.values()]} onClose={() => setComparing(false)} />
             )}
-            {resultView === 'cards' && batchSelection.size > 0 && (
-              <div className="record-compare-bar search-table-batch-actions">
-                <span>{t('Selected {count}', { count: batchSelection.size })}</span>
-                <button type="button" onClick={clearBatchSelection}>{t('Clear selection')}</button>
-                <button type="button" className="search-table-batch-add" disabled={batchSelection.size < 2}
-                  onClick={() => setComparing(true)}>{t('Compare records')}</button>
+            {resultView === 'cards' && (
+              <div className="search-table-batch-slot is-cards">
+                {batchSelection.size > 0 ? (
+                  <div className="record-compare-bar search-table-batch-actions">
+                    <span>{t('Selected {count}', { count: batchSelection.size })}</span>
+                    <button type="button" onClick={clearBatchSelection}>{t('Clear selection')}</button>
+                    <button type="button" className="search-table-batch-add" disabled={batchSelection.size < 2}
+                      onClick={() => setComparing(true)}>{t('Compare records')}</button>
+                  </div>
+                ) : (
+                  <span className="search-table-batch-hint">{t('Use Add to comparison on cards to select records for a side-by-side comparison.')}</span>
+                )}
               </div>
             )}
-            {resultView === 'table' && batchSelection.size > 0 && (
-              <BatchSelectionBar
-                onCompare={() => setComparing(true)}
-                count={batchSelection.size}
-                allPageSelected={allPageSelected}
-                pageEmpty={renderedRows.length === 0}
-                onTogglePage={togglePageSelection}
-                onClear={clearBatchSelection}
-                onAdd={handleBatchAdd}
-                feedback={batchFeedback}
-                onUndo={batchFeedback && queueAction && queueAction === batchUndo ? () => {
-                  setBatchFeedback(null)
-                  queueAction.onClick()
-                } : undefined}
-              />
+            {resultView === 'table' && (
+              <div className="search-table-batch-slot">
+                {batchSelection.size > 0 ? (
+                  <BatchSelectionBar
+                    onCompare={() => setComparing(true)}
+                    count={batchSelection.size}
+                    allPageSelected={allPageSelected}
+                    pageEmpty={renderedRows.length === 0}
+                    onTogglePage={togglePageSelection}
+                    onClear={clearBatchSelection}
+                    onAdd={handleBatchAdd}
+                    feedback={batchFeedback}
+                    onUndo={batchFeedback && queueAction && queueAction === batchUndo ? () => {
+                      setBatchFeedback(null)
+                      queueAction.onClick()
+                    } : undefined}
+                  />
+                ) : (
+                  <span className="search-table-batch-hint">{t('Tick rows to compare them or add them to the download list in one go.')}</span>
+                )}
+              </div>
             )}
 
             <div className="search-table-scroll" ref={resultsRef}>

@@ -16,7 +16,11 @@ export const ZH: Record<string, string> = {
   // ---- 应用外壳 / 导航 ----
   'Overview': '总览',
   'Search library': '检索库',
-  'Tools': '工具',
+  'Help': '帮助',
+  'Tick rows to compare them or add them to the download list in one go.': '勾选行即可批量对比，或一次加入下载清单。',
+  'Use Add to comparison on cards to select records for a side-by-side comparison.': '在卡片上点「加入对比」选择记录，即可并排对比。',
+  '{count} residues recognized — ready to run.': '已识别 {count} 个氨基酸，满足运行条件。',
+  'Paste a sequence or FASTA (at least {min} residues).': '粘贴序列或 FASTA，至少 {min} 个氨基酸。',
   'Downloads': '下载',
   'Download queue': '下载队列',
   'Workspace': '工作区',

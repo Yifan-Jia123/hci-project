@@ -740,6 +740,15 @@ html[data-theme='light'] .home-scope-action.ghost:hover {
   border-color: rgba(75, 85, 99, 0.5);
   color: var(--tl-title);
 }
+html[data-theme='light'] .home-scope-action.primary {
+  border-color: #081a3a;
+  background: #081a3a;
+  color: #f2e8c4;
+}
+html[data-theme='light'] .home-scope-action.primary:hover {
+  border-color: #17365f;
+  background: #17365f;
+}
 
 /* ---------- 工具抽屉：纸面工作台 ----------
    抽屉整体翻浅色，藏青只保留在主按钮上作品牌强调。 */
@@ -877,9 +886,9 @@ html[data-theme='light'] .blast-drawer .blast-feedback {
   color: var(--tl-ok);
 }
 
-html[data-theme='light'] .blast-drawer .blast-query-error {
-  color: var(--tl-danger);
-}
+html[data-theme='light'] .blast-drawer .blast-query-status { color: var(--tl-ink-2); }
+html[data-theme='light'] .blast-drawer .blast-query-status.is-ok { color: #7a5c17; }
+html[data-theme='light'] .blast-drawer .blast-query-status.is-warn { color: var(--tl-danger); }
 
 html[data-theme='light'] .blast-drawer .blast-threshold button.on {
   background: var(--tl-primary);
@@ -1075,7 +1084,6 @@ html[data-theme='light'] a svg {
 }
 
 /* 重点组件显式挂链接变量，防止组件级深色规则翻上来。 */
-html[data-theme='light'] .search-table-name-link,
 html[data-theme='light'] .enzyme-xref-cell a,
 html[data-theme='light'] .detail-facts a,
 html[data-theme='light'] .reaction-card-head > a,
@@ -1085,7 +1093,6 @@ html[data-theme='light'] .blast-drawer .blast-open-link {
   font-weight: 500;
 }
 
-html[data-theme='light'] .search-table-name-link:hover,
 html[data-theme='light'] .enzyme-xref-cell a:hover,
 html[data-theme='light'] .detail-facts a:hover,
 html[data-theme='light'] .reaction-card-head > a:hover,
@@ -1104,10 +1111,23 @@ html[data-theme='light'] .home-map-page.search-table-page {
   --graph-navy: #262c35;
 }
 
+/* 酶名是列表的主点击目标：浅色下保持深navy加粗，不能退成次要灰字。 */
+html[data-theme='light'] .search-table-name-link {
+  color: #081a3a;
+  font-weight: 700;
+}
+
+html[data-theme='light'] .search-table-name-link:hover {
+  color: #1c4e8a;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 html[data-theme='light'] .search-results-table thead th {
   background: var(--tl-head);
-  color: var(--tl-title);
-  border-bottom-color: var(--tl-line);
+  color: #081a3a;
+  font-weight: 800;
+  border-bottom: 2px solid rgba(146, 111, 40, 0.45);
 }
 
 html[data-theme='light'] .search-results-table thead th.st-actions {
@@ -1121,6 +1141,12 @@ html[data-theme='light'] .search-results-table tbody tr:hover { --row-bg: #efe8d
 html[data-theme='light'] .search-results-table tbody tr.is-highlighted { --row-bg: #f3ecd8; }
 html[data-theme='light'] .search-results-table tbody tr.is-highlighted:hover { --row-bg: #ece4cb; }
 html[data-theme='light'] .search-results-table tbody tr.is-batch-selected { --row-bg: #f6ecc9; }
+html[data-theme='light'] .search-table-batch-slot {
+  background: #f6efdc;
+  border-bottom-color: rgba(146, 111, 40, 0.35);
+  color: #081a3a;
+}
+html[data-theme='light'] .search-table-batch-hint { color: rgba(8, 26, 58, 0.6); }
 html[data-theme='light'] .search-results-table tbody tr.is-batch-selected:hover { --row-bg: #f1e5b8; }
 html[data-theme='light'] .search-results-table tbody tr.is-highlighted.is-batch-selected { --row-bg: #f3e8c2; }
 

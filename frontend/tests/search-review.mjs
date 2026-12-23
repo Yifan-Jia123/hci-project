@@ -1030,8 +1030,8 @@ test('tool panels share the navy and gold theme and structure editor follows the
   })
   await page.goto('/')
   const openTool = async name => {
-    await page.locator('.global-nav-menu > summary').click()
-    await page.locator('.global-nav-menu-popover').getByRole('button', { name, exact: true }).click()
+    await page.locator('.home-search-modes .search-dropdown-trigger').click()
+    await page.locator('.home-search-modes [role="menuitemradio"]').filter({ hasText: name }).click()
   }
   await openTool('结构检索')
   const drawer = page.locator('.structure-drawer')

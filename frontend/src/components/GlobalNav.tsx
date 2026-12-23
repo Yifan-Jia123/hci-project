@@ -6,8 +6,8 @@
  * 逐页变化、「检索集」在详情页被挤成竖排。用户没法建立稳定的心智模型。
  *
  * 分层原则（这是本次重构的核心）：
- *   全局栏 = 「去哪里」——品牌、搜索、下载清单、跨页面工具（检索集 / BLAST /
- *            结构检索 / 队列 / 语言）
+ *   全局栏 = 「去哪里」——品牌、搜索、下载清单、跨页面入口（检索集 / 帮助 /
+ *            队列 / 语言）；BLAST 与结构检索从检索方式下拉进入
  *   页面工具条 = 「这一页做什么」——搜索框、模式切换、筛选、导出设置
  *
  * 搜索框和图谱、列表、卡片切换放在搜索页的工具栏。
@@ -35,8 +35,6 @@ export function GlobalNav({
   searchSet,
   onSearchSetChange,
   queueCount,
-  onOpenBlast,
-  onOpenStructure,
   onOpenTour,
   onReturnPathway,
   theme,
@@ -48,8 +46,6 @@ export function GlobalNav({
   searchSet: string[]
   onSearchSetChange: (next: string[]) => void
   queueCount: number
-  onOpenBlast: () => void
-  onOpenStructure: () => void
   onOpenTour?: () => void
   onReturnPathway?: () => void
   theme: Theme
@@ -71,6 +67,9 @@ export function GlobalNav({
     ['Tab', zh ? '切换控件，按住 Shift 反向切换' : 'Next control, Shift for previous'],
     ['↑ ↓ ← →', zh ? '星图平移，聚焦光点后切换光点' : 'Pan the map or move between focused dots'],
     ['+ / −', zh ? '缩放星图' : 'Zoom the map'],
+    ['Ctrl / ⌘ + 1', zh ? '切换到图谱视图' : 'Graph view'],
+    ['Ctrl / ⌘ + 2', zh ? '切换到列表视图' : 'List view'],
+    ['Ctrl / ⌘ + 3', zh ? '切换到卡片视图' : 'Cards view'],
     ['Enter', zh ? '进入星图选点，再按一次查看化合物' : 'Focus a dot, then open its details'],
     ['Esc', zh ? '退出选点或关闭当前窗口' : 'Leave dot navigation or close a dialog'],
     ['Ctrl / ⌘ + Z', zh ? '撤销清单操作' : 'Undo a list change'],
@@ -135,10 +134,8 @@ export function GlobalNav({
           )
         })}
         <details className="global-nav-menu">
-          <summary className="global-nav-tab" aria-label={t('Tools')} title={t('Tools')}><Menu size={16} aria-hidden="true" /><span>{t('Tools')}</span><ChevronDown className="global-nav-chevron" size={15} aria-hidden="true" /></summary>
+          <summary className="global-nav-tab" aria-label={t('Help')} title={t('Help')}><Menu size={16} aria-hidden="true" /><span>{t('Help')}</span><ChevronDown className="global-nav-chevron" size={15} aria-hidden="true" /></summary>
           <div className="global-nav-menu-popover">
-            <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenBlast() }}>{t('BLAST homolog search')}</button>
-            <button type="button" onClick={(event) => { event.currentTarget.closest('.global-nav-menu')?.removeAttribute('open'); onOpenStructure() }}>{t('Structure search')}</button>
             <button type="button" aria-haspopup="dialog" onClick={event => {
               const menu = event.currentTarget.closest('details')
               menu?.removeAttribute('open')

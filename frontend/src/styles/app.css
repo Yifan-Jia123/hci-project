@@ -4725,6 +4725,11 @@ body:has(.home-map-page) {
   place-items: center;
 }
 
+/* 空清单时让空状态撑满剩余高度并垂直居中，不留大片死区。 */
+.app-shell:not(.home-shell) .downloads-panel-group:has(> .downloads-empty) {
+  grid-template-rows: auto minmax(240px, 1fr);
+}
+
 .app-shell:not(.home-shell) .downloads-panel-group .download-row {
   background: rgba(12, 13, 21, 0.84);
 }

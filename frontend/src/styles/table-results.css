@@ -600,6 +600,29 @@
 }
 
 /* --- Batch selection bar (below the summary, only while rows are selected) */
+/* 固定高度槽：未选择时也占位，勾选第一行不会把整张表往下推。 */
+.search-table-batch-slot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border-bottom: 1px solid rgba(166, 138, 73, 0.38);
+  background: linear-gradient(180deg, rgba(248, 240, 214, 0.94), rgba(245, 234, 200, 0.84));
+  color: var(--graph-navy, #081a3a);
+}
+
+.search-table-batch-slot .search-table-batch-bar {
+  width: 100%;
+  padding: 7px 0;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.search-table-batch-slot.is-cards { min-height: 41px; background: #f7edd0; }
+.search-table-batch-slot .record-compare-bar { width: 100%; padding: 8px 0; background: transparent; }
+.search-table-batch-hint { font-size: 13px; color: rgba(8, 26, 58, 0.62); }
+
 .search-table-batch-bar {
   flex: 0 0 auto;
   display: flex;

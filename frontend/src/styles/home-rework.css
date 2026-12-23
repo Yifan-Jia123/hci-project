@@ -1081,6 +1081,18 @@
   background: rgba(237, 227, 175, 0.28);
 }
 
+.home-scope-action.primary {
+  border-color: #ede3af;
+  background: #ede3af;
+  color: #081a3a;
+  font-weight: 700;
+}
+
+.home-scope-action.primary:hover {
+  border-color: #f6edc6;
+  background: #f6edc6;
+}
+
 .home-scope-action.ghost {
   border-color: rgba(255, 255, 255, 0.28);
   background: transparent;
@@ -2987,7 +2999,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   box-shadow: 0 12px 32px #081a3a22;
   font: 15px/1.6 system-ui, sans-serif;
 }
-.atlas-intro { display: flex; align-items: center; gap: 8px; }
+.atlas-intro { display: flex; align-items: center; gap: 8px; bottom: calc(100% + 80px); }
 .atlas-guide h4 { margin: 14px 0 4px; }
 .atlas-guide summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .atlas-guide details { border-top: 1px solid #e1e8ee; }

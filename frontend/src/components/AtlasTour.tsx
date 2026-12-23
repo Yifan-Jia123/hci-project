@@ -8,8 +8,8 @@ import '../styles/atlas-tour.css'
 const steps = [
   {
     target: 'map',
-    zh: ['探索星图', '拖动空白处移动星图，滚动鼠标滚轮缩放。点击光点查看化合物，点击连线查看参与反应的酶。'],
-    en: ['Explore the map', 'Drag empty space to pan and scroll to zoom. Click a dot to inspect a compound or a line to see its enzymes.'],
+    zh: ['探索星图', '拖动空白处移动星图，滚动鼠标滚轮缩放。点击光点查看化合物，点击连线查看参与反应的酶，再点「详情」打开酶记录。'],
+    en: ['Explore the map', 'Drag empty space to pan and scroll to zoom. Click a dot to inspect a compound, a line to see its enzymes, then Details to open an enzyme record.'],
   },
   {
     target: 'overview',
@@ -28,12 +28,12 @@ const steps = [
   },
   {
     target: 'downloads',
-    zh: ['收集并下载记录', '将需要的酶或通路加入待下载清单，再从顶部导航打开清单，选择格式并下载。以后可从「工具」重新打开引导。'],
-    en: ['Collect and download records', 'Add enzymes or pathways to your download list. Open it from the navigation bar to choose a format and download. Replay this tour from Tools.'],
+    zh: ['收集并下载记录', '将需要的酶或通路加入待下载清单，再从顶部导航打开清单，选择格式并下载。以后可从「帮助」重新打开引导。'],
+    en: ['Collect and download records', 'Add enzymes or pathways to your download list. Open it from the navigation bar to choose a format and download. Replay this tour from Help.'],
   },
 ]
 
-export function AtlasTour({ replay, auto, onExit, startAt }: { replay: boolean; auto: boolean; onExit: () => void; startAt?: TourTarget }) {
+export function AtlasTour({ replay, auto, onExit, startAt, onActiveChange }: { replay: boolean; auto: boolean; onExit: () => void; startAt?: TourTarget; onActiveChange?: (active: boolean) => void }) {
   const { lang } = useLang()
   const zh = lang === 'zh'
   const [step, setStep] = useState(() => {
@@ -58,6 +58,10 @@ export function AtlasTour({ replay, auto, onExit, startAt }: { replay: boolean; 
   }, [step, ready])
 
   const visible = ready && step !== null && (step >= 0 || auto)
+  useEffect(() => {
+    onActiveChange?.(visible)
+    return () => onActiveChange?.(false)
+  }, [visible, onActiveChange])
   function close() {
     setStep(null)
     onExit()

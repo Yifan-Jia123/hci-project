@@ -593,6 +593,7 @@ export function CompoundGraphHome({
   onResetHome,
   searchSet,
   onSearchSetChange,
+  tourActive,
   onQueueMany,
 }: {
   /**
@@ -634,6 +635,8 @@ export function CompoundGraphHome({
   /** 搜索集（检索范围，`[]` = 全部）。图上的取数、联想、scope 检索、展开、通路都按它圈定。 */
   searchSet: string[]
   onSearchSetChange: (next: string[]) => void
+  /** 新手引导在场时不显示静态提示气泡。 */
+  tourActive?: boolean
 }) {
   const t = useT()
   const [graph, setGraph] = useState<HomeGraphData | null>(null)
@@ -3804,7 +3807,7 @@ export function CompoundGraphHome({
             svgRef={svgRef}
             label={exportLabel}
           />
-          {intro && !scopeActive && !guideOpen && !selectedPair && !selectedNode && (
+          {intro && !tourActive && !scopeActive && !guideOpen && !selectedPair && !selectedNode && (
             <div className="atlas-intro">
               {zh ? '点圆点查看化合物，点连线查看酶，再点「详情」打开记录。' : 'Select a dot for a compound, then a line and Details for an enzyme.'}
               <button className="atlas-tool" onClick={dismissIntro}>{zh ? '知道了' : 'Got it'}</button>
@@ -3867,7 +3870,7 @@ export function CompoundGraphHome({
               </span>
             )}
             {scopeSearch.kind === 'enzyme' && (
-              <button className="home-scope-action" type="button" onClick={() => onOpenSearch(scopeSearch.query)}>{t("Open table")}</button>
+              <button className="home-scope-action primary" type="button" onClick={() => onOpenSearch(scopeSearch.query)}>{t("Open table")}</button>
             )}
             <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Clear search")}</button>
           </div>
@@ -3878,7 +3881,7 @@ export function CompoundGraphHome({
             <span className="scope-count">
               {blastScope.hits} hit{blastScope.hits === 1 ? '' : 's'} · query {blastScope.queryLength} aa · threshold E-value ≤ {blastScope.threshold === 10 ? '10' : blastScope.threshold.toExponential(0)} · {blastScope.searchedSubjects} subjects
             </span>
-            <button className="home-scope-action" type="button" onClick={onOpenBlastTable}>{t("Table results")}</button>
+            <button className="home-scope-action primary" type="button" onClick={onOpenBlastTable}>{t("Table results")}</button>
             <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Clear search")}</button>
           </div>
         )}
