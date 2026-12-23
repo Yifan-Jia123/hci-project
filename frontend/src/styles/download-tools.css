@@ -127,3 +127,34 @@
   }
   .download-history-list .download-tool-actions button { padding-inline: 5px; }
 }
+
+/* 应用内确认框：替代浏览器原生 confirm，颜色全走 --celestial-* / --coral，
+   所以深色星图和浅色纸面主题各自动跟着变。 */
+.download-confirm { width: min(440px, 92vw); }
+.download-confirm .download-dialog-body { padding: 18px; gap: 14px; }
+.download-confirm-head { display: flex; align-items: flex-start; gap: 12px; }
+.download-confirm-head strong { display: block; font-size: 16px; line-height: 1.4; }
+.download-confirm-head p { margin-top: 5px; }
+.download-confirm-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--coral) 42%, transparent);
+  background: color-mix(in srgb, var(--coral) 15%, transparent);
+  color: var(--coral);
+}
+.download-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.download-confirm-actions button { min-width: 92px; }
+.download-dialog .download-primary.is-danger {
+  background: color-mix(in srgb, var(--coral) 16%, transparent);
+  border-color: color-mix(in srgb, var(--coral) 52%, transparent);
+  color: var(--coral);
+}
+
+@media (max-width: 600px) {
+  .download-confirm-actions { flex-direction: column; }
+  .download-confirm-actions button { width: 100%; }
+}

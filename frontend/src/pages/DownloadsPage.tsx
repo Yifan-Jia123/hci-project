@@ -122,6 +122,7 @@ export function DownloadsPage({
   downloadedItems,
   removeFromQueue,
   clearCategory,
+  clearExported,
   restoreQueue,
   queueAction,
   onOpenEntity,
@@ -137,6 +138,9 @@ export function DownloadsPage({
   removeFromQueue: (target: string | string[]) => void
   queueAction?: FeedbackNotice['action']
   clearCategory: (kind: 'enzyme' | 'pathway') => void
+  /** Prune whatever an export just wrote. The history entry for that export
+   *  keeps the queue snapshot, so undo and history restore both bring it back. */
+  clearExported: (ids: string[]) => void
   restoreQueue: (entries: Entity[], mode: 'replace' | 'add') => void
   /** The entity itself, not its id: see the call site for why. */
   onOpenEntity: (entity: Entity) => void
@@ -323,6 +327,9 @@ export function DownloadsPage({
       const payload: DownloadResult = await createDownload(request, queue, exportTemplateName(request))
       const fileName = fileNameFromUrl(payload.fileUrl)
       saveFile(payload.fileUrl, fileName)
+      // Only a recorded export may leave the list: 'ready' is exactly the status
+      // that stored this queue snapshot in history, so the items stay restorable.
+      if (payload.status === 'ready') clearExported(queue.map(item => item.id))
       const unknown = payload.unknownFields.length
         ? lang === 'zh'
           ? ` · 已忽略 ${payload.unknownFields.length} 个无法识别的列`

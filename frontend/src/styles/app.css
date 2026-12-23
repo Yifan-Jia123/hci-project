@@ -5427,18 +5427,13 @@ body:has(.home-map-page) {
 }
 
 /* Keep the hit area stable when the pointer rests on the rim of a large star. */
-.home-map-camera .map-base .home-map-node:not(.selected, .highlighted, .pathway, .dragging) .home-map-node-dot {
+.home-map-camera .map-base .home-map-node:not(.selected, .highlighted, .pathway, .search-anchor, .dragging) .home-map-node-dot {
   scale: calc(1 + var(--star-depth) * 0.17);
 }
 
-.home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging) .home-map-node-dot:not(:focus-visible) {
+.home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .search-anchor, .dragging) .home-map-node-dot:not(:focus-visible) {
   opacity: calc(0.86 + var(--star-depth) * 0.14);
   filter: drop-shadow(0 0 calc(0.34px + var(--star-depth) * 0.19px) #ffc66d);
-}
-
-.home-map-camera.has-depth-focus .map-base .is-distant:not(:hover, :focus-within) {
-  opacity: 0.24;
-  filter: blur(0.12px);
 }
 
 .home-map-camera .map-foreground .home-map-node-dot {
@@ -5450,7 +5445,7 @@ body:has(.home-map-page) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-map-svg:not(.is-dragging) .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .dragging, .is-distant, .trace-current, .trace-reachable, .trace-goal) .home-map-node-dot:not(:focus-visible) {
+  .home-map-svg:not(.is-dragging) .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .search-anchor, .dragging, .is-distant, .trace-current, .trace-reachable, .trace-goal) .home-map-node-dot:not(:focus-visible) {
     animation: star-twinkle var(--twinkle-duration) ease-in-out var(--twinkle-delay) infinite;
   }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bookmark, Check, Download, History, ListPlus, Save, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Bookmark, Check, Download, History, ListPlus, Save, Trash2, X } from 'lucide-react'
 import type { DownloadRequest } from '../api'
 import type { Entity } from '../types'
 import { isRecord, isString, isStringArray, readCache, writeCache } from '../lib/browserCache'
@@ -29,6 +29,53 @@ function DownloadDialog({ title, close, children }: {
           <button type="button" aria-label={t('Close')} onClick={close}><X size={17} /></button>
         </header>
         {children}
+      </div>
+    </dialog>
+  )
+}
+
+type ConfirmRequest = {
+  title: string
+  message: string
+  confirmLabel: string
+  /** 撤不回来的操作：确认键转警示色，焦点留在「取消」上，免得回车误删。 */
+  irreversible?: boolean
+  onConfirm: () => void
+}
+
+/** In-app replacement for `window.confirm`: the browser dialog cannot follow the
+ *  theme, and it stacks above these panels with no way to style it. Nested inside
+ *  an open `DownloadDialog`, so Escape and the backdrop only dismiss this layer. */
+function ConfirmDialog({ request, close }: { request: ConfirmRequest; close: () => void }) {
+  const t = useT()
+  const ref = useRef<HTMLDialogElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  const { irreversible } = request
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    // showModal 只会把焦点丢给第一个可聚焦元素，所以自己决定落点：
+    // 撤不回来的操作停在「取消」上，回车不会顺手删掉数据。
+    ;(irreversible ? cancelRef : confirmRef).current?.focus()
+    return () => dialog.close()
+  }, [irreversible])
+  return (
+    <dialog ref={ref} className="download-dialog download-confirm" aria-label={request.title} onCancel={close}
+      onClick={event => { if (event.target === event.currentTarget) close() }}>
+      <div className="download-dialog-body">
+        <div className="download-confirm-head">
+          <span className="download-confirm-icon"><AlertTriangle size={18} /></span>
+          <div>
+            <strong>{request.title}</strong>
+            <p>{request.message}</p>
+          </div>
+        </div>
+        <div className="download-confirm-actions">
+          <button type="button" ref={cancelRef} onClick={close}>{t('Cancel')}</button>
+          <button type="button" ref={confirmRef} className={`download-primary${irreversible ? ' is-danger' : ''}`}
+            onClick={() => { request.onConfirm(); close() }}>{request.confirmLabel}</button>
+        </div>
       </div>
     </dialog>
   )
@@ -82,6 +129,7 @@ export function ExportTemplates({ type, format, fields, labels, supported, onSel
     return saved
   }
   const [mode, setMode] = useState<'save' | 'apply' | Template | null>(null)
+  const [pendingConfirm, setPendingConfirm] = useState<ConfirmRequest | null>(null)
   const editing = typeof mode === 'object' ? mode : null
   const open = (next: 'save' | 'apply' | Template) => {
     setTemplates(readTemplates(type))
@@ -168,10 +216,14 @@ export function ExportTemplates({ type, format, fields, labels, supported, onSel
                       onClick={() => { onSelect(item); setMode(null) }}>{t('Apply')}</button>
                     <button type="button" onClick={() => open(item)}>{t('Rename')}</button>
                     <button type="button" aria-label={t('Delete template “{name}”', { name: item.name })}
-                      onClick={() => {
-                        if (!window.confirm(t('Delete template “{name}”?', { name: item.name }))) return
-                        if (!updateTemplates(templates.filter(other => other.name !== item.name))) return
-                      }}><Trash2 size={15} /></button>
+                      onClick={() => setPendingConfirm({
+                        title: t('Delete template “{name}”', { name: item.name }),
+                        // 正文放这套模板到底存了什么，比把标题再问一遍有用。
+                        message: `${item.format.toUpperCase()} · ${fieldList(item.fields)}`,
+                        confirmLabel: t('Delete'),
+                        irreversible: true,
+                        onConfirm: () => { updateTemplates(templates.filter(other => other.name !== item.name)) },
+                      })}><Trash2 size={15} /></button>
                   </div>
                 </article>
               )
@@ -180,6 +232,7 @@ export function ExportTemplates({ type, format, fields, labels, supported, onSel
           </>}
         </DownloadDialog>
       )}
+      {pendingConfirm && <ConfirmDialog request={pendingConfirm} close={() => setPendingConfirm(null)} />}
     </>
   )
 }
@@ -197,6 +250,7 @@ export function DownloadHistory({ describeStats, queueCount, onRestore }: {
   const [restoring, setRestoring] = useState(false)
   const busy = !!checking || restoring
   const [error, setError] = useState('')
+  const [pendingConfirm, setPendingConfirm] = useState<ConfirmRequest | null>(null)
   useEffect(() => {
     const refresh = () => setEntries(readDownloads())
     window.addEventListener(historyChanged, refresh)
@@ -207,11 +261,7 @@ export function DownloadHistory({ describeStats, queueCount, onRestore }: {
     }
   }, [])
 
-  async function restore(entry: DownloadEntry, mode: 'replace' | 'add') {
-    if (mode === 'replace' && queueCount && !window.confirm(t(
-      'Replace all {count} items in the enzyme and pathway queues with the {size} items from this export?',
-      { count: queueCount, size: entry.queueSize! },
-    ))) return
+  async function runRestore(entry: DownloadEntry, mode: 'replace' | 'add') {
     setRestoring(true)
     setError('')
     try {
@@ -223,6 +273,23 @@ export function DownloadHistory({ describeStats, queueCount, onRestore }: {
     } finally {
       setRestoring(false)
     }
+  }
+
+  function restore(entry: DownloadEntry, mode: 'replace' | 'add') {
+    // 覆盖会挤掉清单里现有的每一条，所以先问一句；这一步本身可以撤销。
+    if (mode === 'replace' && queueCount) {
+      setPendingConfirm({
+        title: t('Replace download queue'),
+        message: t(
+          'Replace all {count} items in the enzyme and pathway queues with the {size} items from this export?',
+          { count: queueCount, size: entry.queueSize! },
+        ),
+        confirmLabel: t('Replace queue'),
+        onConfirm: () => { void runRestore(entry, mode) },
+      })
+      return
+    }
+    void runRestore(entry, mode)
   }
 
   async function downloadAgain(url: string) {
@@ -250,11 +317,13 @@ export function DownloadHistory({ describeStats, queueCount, onRestore }: {
           <div className="download-dialog-heading">
             <small>{historyIsTemporary() ? t('Storage unavailable. History changes will be lost on reload.')
               : t('Last {count} exports in this browser', { count: historyLimit })}</small>
-            {!!entries.length && <button type="button" disabled={busy} onClick={() => {
-              if (!window.confirm(t('Clear download history? Your files will be kept.'))) return
-              setError('')
-              saveDownloads([])
-            }}>{t('Clear history')}</button>}
+            {!!entries.length && <button type="button" disabled={busy} onClick={() => setPendingConfirm({
+              title: t('Clear history'),
+              message: t('Clear download history? Your files will be kept.'),
+              confirmLabel: t('Clear history'),
+              irreversible: true,
+              onConfirm: () => { setError(''); saveDownloads([]) },
+            })}>{t('Clear history')}</button>}
           </div>
           {error && <p role="alert">{t(error)}</p>}
           <div className="download-tool-list download-history-list">
@@ -296,6 +365,7 @@ export function DownloadHistory({ describeStats, queueCount, onRestore }: {
           </div>
         </DownloadDialog>
       )}
+      {pendingConfirm && <ConfirmDialog request={pendingConfirm} close={() => setPendingConfirm(null)} />}
     </>
   )
 }

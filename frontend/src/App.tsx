@@ -341,6 +341,21 @@ function App() {
     removeFromQueue(downloadedItems.filter(item => item.kind === kind).map(item => item.id), kind)
   }
 
+  /** What an export just wrote leaves the list. The history entry for that export
+   *  holds the same ids, so both this notice's undo and history restore put them
+   *  back — the list only ever loses what the user can get back. */
+  const clearExported = (ids: string[]) => {
+    const exported = new Set(ids.filter(id => queuedIds.has(id)))
+    if (!exported.size) return
+    const entities = { ...queuedEntitiesById }
+    exported.forEach(id => { delete entities[id] })
+    changeQueue(
+      { ids: downloadedIds.filter(id => !exported.has(id)), entities },
+      { message: 'Exported {count} removed from the download list', params: { count: exported.size } },
+      { message: 'Added {count} to the download list', params: { count: exported.size } },
+    )
+  }
+
   const openRecord = (entity: Entity) => {
     const url = getExternalRecordUrl(entity)
     // A pathway queued from the map is a search artifact with no external record.
@@ -683,6 +698,7 @@ function App() {
             downloadedItems={downloadedItems}
             removeFromQueue={removeFromQueue}
             clearCategory={clearCategory}
+            clearExported={clearExported}
             restoreQueue={restoreQueue}
             queueAction={queueAction}
             onOpenEntity={(entity) => goTo('enzyme', entity.id)}

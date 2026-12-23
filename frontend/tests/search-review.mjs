@@ -14,7 +14,8 @@ let browser
 
 test('assistant dock preserves the draft and gives the page its own space', async t => {
   const page = await newPage(t, 1440)
-  await page.goto('/downloads')
+  // 下载页不再挂悬浮入口；dock 行为与页面无关，改在首页起面板。
+  await page.goto('/')
   const open = page.locator('.database-assistant-trigger')
   await open.click()
   const input = page.locator('.database-assistant textarea')
@@ -43,6 +44,10 @@ test('assistant dock preserves the draft and gives the page its own space', asyn
   assert.equal((await panel.boundingBox()).width, 406)
   await page.locator('.assistant-mode-switch').click()
   assert.equal((await page.locator('.main-area').boundingBox()).width, 1440)
+  // 关掉面板后下载页不留任何入口按钮。
+  await page.locator('.database-assistant-panel header button').last().click()
+  await page.goto('/downloads')
+  assert.equal(await page.locator('.database-assistant-trigger').count(), 0)
 })
 
 test('graph search and selection retain the star gradient without a heavy ring', async t => {
@@ -1236,8 +1241,8 @@ test('named export templates restore the format and fields independently for enz
   await button('覆盖模板').click()
   await templates.click()
   assert.equal(await button('应用').count(), 1)
-  page.once('dialog', dialog => dialog.accept())
   await button('删除模板“我的序列”').click()
+  await page.locator('.download-confirm').getByRole('button', { name: '删除', exact: true }).click()
   await page.getByText('暂无模板。').waitFor()
 })
 
@@ -1290,8 +1295,8 @@ test('named export templates prevent duplicate settings and allow renaming witho
   await row('常用列').getByText('应用', { exact: true }).click()
   assert.ok(await save.isDisabled())
   await apply.click()
-  page.once('dialog', dialog => dialog.accept())
   await button('删除模板“常用列”').click()
+  await page.locator('.download-confirm').getByRole('button', { name: '删除', exact: true }).click()
   await page.keyboard.press('Escape')
   assert.ok(await save.isEnabled())
 })
@@ -1323,6 +1328,12 @@ test('download history keeps successful files, retries original links and clears
   await page.getByText('暂无下载记录。').waitFor()
   await page.keyboard.press('Escape')
   await Promise.all([page.waitForEvent('download'), submit.click()])
+  // 导出成功后这批数据自己离开待下载清单；撤销把它原样放回，
+  // 后面「清空历史不动队列」的断言才有队列可查。
+  await page.getByText('已导出 1 条，并从待下载清单移除').waitFor()
+  assert.equal(await page.locator('.download-row-enzyme').count(), 0)
+  await page.locator('.downloads-list-actions').getByText('撤销', { exact: true }).click()
+  await page.locator('.download-row-enzyme').waitFor()
   await page.reload()
   await button('下载历史').click()
   const [download] = await Promise.all([page.waitForEvent('download'), button('再次下载').click()])
@@ -1331,8 +1342,8 @@ test('download history keeps successful files, retries original links and clears
   expired = true
   await button('再次下载').click()
   await page.getByText('文件已失效，请重新导出。').waitFor()
-  page.once('dialog', dialog => dialog.accept())
   await button('清空历史').click()
+  await page.locator('.download-confirm').getByRole('button', { name: '清空历史', exact: true }).click()
   await page.getByText('暂无下载记录。').waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.download-row-enzyme').count(), 1)
@@ -1367,28 +1378,44 @@ test('download history merges or replaces exported items and supports undo acros
   await page.route('**/api/v1/downloads/*', route => route.fulfill({ body: 'export' }))
   await page.goto('/downloads')
   await Promise.all([page.waitForEvent('download'), submit.click()])
+  // 导出成功即离开清单：酶先走一遍撤销，通路那次的压缩包连酶表一起打包，
+  // 所以两条数据一起离开，历史里的这条快照也一起把它们存住。
+  await page.getByText('已导出 1 条，并从待下载清单移除').waitFor()
+  await page.locator('.downloads-list-actions').getByText('撤销', { exact: true }).click()
+  await page.locator('.download-row-enzyme').waitFor()
   await tabs.last().click()
   await Promise.all([page.waitForEvent('download'), submit.click()])
-  await button('清空当前分类').click()
+  await page.getByText('已导出 2 条，并从待下载清单移除').waitFor()
+  await tabs.first().click()
   await page.reload()
   await button('下载历史').click()
   await button('加入下载队列').first().click()
   await page.locator('.downloads-pw-enzyme-chip').getByText('Selected enzyme').waitFor()
   assert.match(await tabs.first().innerText(), /1/)
+  // 恢复落在通路页，切回酶页清空当前分类：只清这一类，通路那条留着。
+  await tabs.first().click()
+  await button('清空当前分类').click()
+  assert.match(await tabs.first().innerText(), /0/)
+  assert.match(await tabs.last().innerText(), /1/)
   await button('下载历史').click()
-  page.once('dialog', dialog => dialog.dismiss())
+  // 覆盖前先在应用内确认框里取消一次：队列必须纹丝不动。
+  const ask = page.locator('.download-confirm')
   await button('覆盖下载队列').last().click()
-  await page.locator('dialog[open]').waitFor()
-  page.once('dialog', dialog => dialog.accept())
+  await ask.waitFor()
+  assert.match(await ask.innerText(), /确定用这次导出的 1 条记录覆盖当前队列吗/)
+  await ask.getByRole('button', { name: '取消', exact: true }).click()
+  assert.equal(await ask.count(), 0)
+  assert.match(await tabs.last().innerText(), /1/)
   await button('覆盖下载队列').last().click()
+  await ask.getByRole('button', { name: '覆盖队列', exact: true }).click()
   await page.locator('.download-row-enzyme').waitFor()
   assert.match(await tabs.last().innerText(), /0/)
   await page.locator('.downloads-list-actions').getByText('撤销', { exact: true }).click()
   assert.match(await tabs.last().innerText(), /1/)
   await button('下载历史').click()
   await button('清空历史').click({ trial: true })
-  page.once('dialog', dialog => dialog.accept())
   await button('清空历史').click()
+  await ask.getByRole('button', { name: '清空历史', exact: true }).click()
   await page.getByText('暂无下载记录。').waitFor()
   assert.equal(await page.evaluate(() => new Promise(resolve => {
     const open = indexedDB.open('terpene-atlas-downloads')

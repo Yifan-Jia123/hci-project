@@ -665,7 +665,8 @@ export type EnzymeDetailData = {
 export type HomeGraphRequest = {
   centerCompoundId?: string
   depth?: number
-  limitNodes?: number
+  /** Explicit null requests the complete graph. Omission keeps the browse limit. */
+  limitNodes?: number | null
   selectionMode?: 'global'
   /** 搜索集：只在圈定的来源里取图。 */
   sourceTypes?: string[]
@@ -891,10 +892,8 @@ export async function mapScopeSearch(params: MapScopeParams): Promise<MapScopeRe
 }
 
 export async function loadHomeGraph(options: HomeGraphRequest = {}): Promise<HomeGraphData> {
-  const params = new URLSearchParams({
-    depth: String(options.depth ?? 1),
-    limit_nodes: String(options.limitNodes ?? (options.centerCompoundId ? 42 : 300)),
-  })
+  const params = new URLSearchParams({ depth: String(options.depth ?? 1) })
+  if (options.limitNodes !== null) params.set('limit_nodes', String(options.limitNodes ?? (options.centerCompoundId ? 42 : 300)))
   if (options.centerCompoundId) params.set('center_compound_id', options.centerCompoundId)
   if (!options.centerCompoundId) params.set('selection_mode', options.selectionMode ?? 'global')
   setSourceTypes(params, options.sourceTypes)
