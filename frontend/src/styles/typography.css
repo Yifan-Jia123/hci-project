@@ -159,3 +159,54 @@ code, pre {
 .search-table-card-titles h3:lang(zh), .search-table-name-link:lang(zh) {
   font-family: Cambria, Georgia, var(--atlas-ui);
 }
+
+.atlas-guide .guide-symbols {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.atlas-guide .guide-symbols li {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.45;
+  font-size: 14px;
+}
+.atlas-guide .guide-symbols :is(b, i) {
+  justify-self: center;
+  color: #704809;
+  text-align: center;
+}
+.atlas-guide .guide-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(#fff3be, #e9aa22 55%, #995c0a);
+}
+.atlas-guide .guide-line {
+  width: 58px;
+  border-top: 2px solid #a35d08;
+}
+.atlas-guide .guide-line.dashed {
+  border-top: 2px dashed #166e83;
+}
+.atlas-guide .guide-hint {
+  background: #f5efdf;
+  color: #37465a;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.atlas-guide h4 {
+  border-top: 1px solid #d8d4c6;
+  padding-top: 9px;
+  color: #10294e;
+}
+html[data-theme='light'] .atlas-guide {
+  background: var(--tl-card);
+  color: var(--tl-ink);
+  border-color: var(--tl-line);
+}

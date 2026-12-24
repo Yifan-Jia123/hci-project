@@ -3843,11 +3843,36 @@ export function CompoundGraphHome({
           {guideOpen && <aside className="atlas-guide">
             <button className="atlas-tool" style={{ float: 'right' }} onClick={() => setGuideOpen(false)}>{zh ? '关闭' : 'Close'}</button>
             <strong>{zh ? '图例与操作' : 'Graph guide'}</strong>
-            <p>{zh ? '圆点表示化合物。折叠连线只表示有反应记录，不代表双向可走。点击连线或酶标签，展开查看各条反应的方向。' : 'Dots are compounds. A collapsed line indicates a recorded reaction, without implying reversibility. Click the line or enzyme label to see directions.'}</p>
-            <p>{zh ? '选中化合物后，突出关联会淡化背景，仅看关联会隐藏背景。实线表示直接反应，虚线最多展示 3 个由同一前体生成的其他产物。选中连线时只聚焦该反应和两端化合物。' : 'Highlight related fades the background. Related only hides it. Solid lines show direct reactions. Dashed lines show up to three other products of shared precursors. Selecting a line focuses on that reaction and its endpoints.'}</p>
-            <p>{zh ? '箭头指向产物。↔ 表示两个方向都有记录，可能由不同酶催化。空心圆表示方向未知，检索会尝试两个方向，并标为候选。' : 'Arrows point to products. ↔ means both directions are recorded, possibly by different enzymes. An open circle indicates unknown direction. Searches consider both directions as candidates.'}</p>
-            <p>{zh ? '酶 × 22 表示有 22 种不同的酶。点连线展开列表，按 Esc 收起。' : 'Enzyme × 22 means 22 distinct enzymes. Select a line to expand. Esc closes the selection.'}</p>
-            <p>{zh ? '拖动圆点排布节点，拖动空白处移动图谱。滚轮缩放，键盘聚焦图谱后可用方向键和 + / −。' : 'Drag nodes or the background. Zoom with the wheel. Focus the map for arrows and + / −.'}</p>
+            <h4>{zh ? '节点与连线' : 'Nodes and edges'}</h4>
+            <ul className="guide-symbols">
+              <li><i className="guide-dot" />{zh ? '化合物' : 'Compound'}</li>
+              <li><i className="guide-line" />{zh ? '直接反应' : 'Direct reaction'}</li>
+              <li><i className="guide-line dashed" />{zh ? '同一前体的其他产物（最多 3 个）' : 'Other products of a shared precursor (up to 3)'}</li>
+              <li><b>{zh ? '酶 × 22' : 'Enz × 22'}</b>{zh ? '共 22 种不同的酶' : '22 distinct enzymes'}</li>
+            </ul>
+            <h4>{zh ? '反应方向' : 'Reaction direction'}</h4>
+            <div className="guide-hint">{zh ? '点连线或酶标签展开方向。折叠时仅表示有反应记录。' : 'Click a line or enzyme label to reveal direction. Collapsed lines only indicate a record.'}</div>
+            <ul className="guide-symbols">
+              <li><b>→</b>{zh ? '箭头指向产物' : 'Points to the product'}</li>
+              <li><b>↔</b>{zh ? '双向均有记录，催化酶可能不同' : 'Both directions recorded, possibly with different enzymes'}</li>
+              <li><b>○</b>{zh ? '方向未知，检索时两个方向都列为候选' : 'Unknown direction. Both ways are candidates in searches.'}</li>
+            </ul>
+            <details>
+              <summary>{zh ? '如何聚焦关联反应' : 'Focus on related reactions'}</summary>
+              <ul className="guide-symbols">
+                <li><b>{zh ? '突出关联' : 'Highlight'}</b>{zh ? '选中化合物后淡化背景' : 'Fade unrelated items after selecting a compound'}</li>
+                <li><b>{zh ? '仅看关联' : 'Related only'}</b>{zh ? '隐藏无关节点和连线' : 'Hide unrelated nodes and lines'}</li>
+                <li><b>{zh ? '选中连线' : 'Select line'}</b>{zh ? '聚焦该反应和两端化合物' : 'Focus on the reaction and its endpoints'}</li>
+              </ul>
+            </details>
+            <h4>{zh ? '图谱操作' : 'Map controls'}</h4>
+            <ul className="guide-symbols">
+              <li><b>{zh ? '拖动圆点' : 'Drag node'}</b>{zh ? '调整节点位置' : 'Reposition a compound'}</li>
+              <li><b>{zh ? '拖动空白' : 'Drag canvas'}</b>{zh ? '移动图谱' : 'Pan the map'}</li>
+              <li><b>{zh ? '滚轮' : 'Wheel'}</b>{zh ? '放大或缩小' : 'Zoom in or out'}</li>
+              <li><b>Esc</b>{zh ? '收起反应列表' : 'Close reaction list'}</li>
+              <li><b>↑ ↓ ← →</b>{zh ? '聚焦图谱后平移，按 + / − 缩放' : 'Focus map to pan. Use + / − to zoom.'}</li>
+            </ul>
             <label>{zh ? '名称显示' : 'Names'} <select value={displayOrder} onChange={event => setOrder(event.target.value as DisplayOrder)}>
               <option value="zh">中文 · English</option>
               <option value="en">English · 中文</option>

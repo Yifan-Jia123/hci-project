@@ -21,10 +21,10 @@ html[data-theme='light'] {
   --tl-title: #252b33;       /* 主标题 */
   --tl-ink: #303640;         /* 正文文字 */
   --tl-ink-2: #414852;       /* 次级文字 */
-  --tl-ink-3: #4b5563;       /* 辅助文字 */
-  --tl-link: #343b45;        /* 链接文字 */
+  --tl-ink-3: #38495c;       /* 辅助文字 */
+  --tl-link: #175779;        /* 链接文字 */
   --tl-placeholder: #555d68; /* 占位文字 */
-  --tl-disabled: #62666d;    /* 禁用文字 */
+  --tl-disabled: #505965;    /* 禁用文字 */
   --tl-line: #d8d4c6;        /* 分割线 */
   --tl-line-soft: #e9e5da;
   --tl-primary: #10294e;     /* 主按钮、选中背景 */
@@ -106,7 +106,7 @@ html[data-theme='light'] .home-map-camera .map-base .home-map-node:not(.selected
 /* 保持亮芯不透明，避免连线透出。 */
 html[data-theme='light'] .home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .search-anchor, .dragging) .home-map-node-dot:not(:focus-visible) {
   opacity: 1;
-  filter: drop-shadow(0 0 calc(0.52px + var(--star-depth, 0) * 0.24px) rgb(226 143 20 / 68%));
+  filter: drop-shadow(0 0 calc(0.52px + var(--star-depth, 0) * 0.24px) rgb(150 91 12 / 34%));
 }
 
 /* 去掉 star-twinkle 闪烁动画。 */
@@ -115,7 +115,7 @@ html[data-theme='light'] .home-map-svg:not(.is-dragging) .map-base .home-map-nod
 }
 
 html[data-theme='light'] .home-map-page .home-map-path.direct-reaction { stroke: #a35d08; }
-html[data-theme='light'] .home-map-page .home-map-path.shared-precursor { stroke: #3978a4; }
+html[data-theme='light'] .home-map-page .home-map-path.shared-precursor { stroke: #166e83; }
 
 /* 前景缩放从 1.16 收敛到 6%；前景连线去亮度增强与蓝色投影。 */
 html[data-theme='light'] .home-map-camera .map-foreground .home-map-node-dot {
@@ -181,12 +181,12 @@ html[data-theme='light'] .home-map-page .home-map-node.dragging .home-map-node-d
 /* 普通连线：灰蓝色，适度提高不透明度。 */
 html[data-theme='light'] .home-map-page .home-map-path,
 html[data-theme='light'] .home-map-page .live-expanded-edge {
-  stroke: #8493a5;
+  stroke: #768ba0;
   stroke-opacity: 0.9;
 }
 
 html[data-theme='light'] .home-map-page .home-map-path.multi {
-  stroke: #6f7f92;
+  stroke: #536e89;
 }
 
 html[data-theme='light'] .home-map-page :is(.home-map-path, .live-expanded-edge):is(.active, .highlighted, .pathway, .selected) {
@@ -195,7 +195,9 @@ html[data-theme='light'] .home-map-page :is(.home-map-path, .live-expanded-edge)
 
 /* 连线标签：深灰字 + 纸白描边，字重 400（基础规则是近白字 + 深描边）。 */
 html[data-theme='light'] .home-map-page :is(.home-edge-label, .expanded-edge-label) {
-  fill: #374151;
+  fill: #263e55;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
   stroke: var(--tl-card);
   font-weight: 400;
 }
@@ -213,13 +215,15 @@ html[data-theme='light'] .home-map-page .expanded-edge-label {
 
 /* 节点名：中性深灰，字重 600，纸白描边。 */
 html[data-theme='light'] .home-map-page .home-map-node text {
-  fill: #303640;
+  fill: #172f48;
+  paint-order: stroke fill;
   stroke: var(--tl-card);
   font-weight: 600;
 }
 
 html[data-theme='light'] .home-map-node-name {
-  fill: #303640;
+  fill: #172f48;
+  paint-order: stroke fill;
   stroke: var(--tl-card);
 }
 
@@ -317,7 +321,7 @@ html[data-theme='light'] .home-map-page .home-check-box.checked {
 html[data-theme='light'] .home-map-page .atlas-term button {
   border-color: #c4c8ce;
   background: var(--tl-card);
-  color: #4b5563;
+  color: #38495c;
 }
 
 /* 最低分数行标签：次级文字。 */
@@ -1014,7 +1018,7 @@ html[data-theme='light'] .global-nav-menu-set .search-set-dropdown > summary spa
 }
 
 html[data-theme='light'] .global-nav-menu-set .search-set-hint {
-  color: #4b5563;
+  color: #38495c;
 }
 
 html[data-theme='light'] .global-nav-menu-set .search-set-option {
@@ -1342,3 +1346,140 @@ html[data-theme='light'] .enzyme-record-context strong,
 html[data-theme='light'] .downloads-edit-fields,
 html[data-theme='light'] .downloads-template-toggle { color: var(--tl-gold); }
 html[data-theme='light'] .search-table-card-id { background: var(--tl-sub); }
+
+
+/* 键盘帮助与图谱共用纸面色板。 */
+html[data-theme='light'] .keyboard-help {
+  color: var(--tl-ink);
+  background: var(--tl-card);
+  border-color: var(--tl-line);
+  box-shadow: var(--shadow);
+}
+
+html[data-theme='light'] .keyboard-help dl div {
+  border-color: var(--tl-line);
+}
+
+html[data-theme='light'] .keyboard-help kbd {
+  color: var(--tl-gold);
+  background: var(--tl-sub);
+  border: 1px solid var(--tl-line);
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+
+html[data-theme='light'] .keyboard-help button {
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+
+html[data-theme='light'] .home-map-page .home-map-node:is(.selected, .highlighted) .home-map-node-ring {
+  stroke: var(--tl-primary);
+  stroke-opacity: 1;
+}
+
+html[data-theme='light'] .home-map-page .home-map-node.selected .home-map-node-dot {
+  stroke: var(--tl-primary);
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+
+html[data-theme='light'] .home-map-page .home-map-path:is(.selected, .pathway, .highlighted) {
+  stroke: #105e64;
+  stroke-linecap: round;
+  stroke-opacity: 1;
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page {
+  --download-gold: #e9aa22;
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page .download-submit-pill:enabled {
+  background: color-mix(in srgb, var(--download-gold) 48%, var(--tl-card));
+  border-color: #bd913b;
+  color: var(--tl-primary);
+  box-shadow: none;
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page .download-submit-pill:enabled:hover {
+  background: color-mix(in srgb, var(--download-gold) 62%, var(--tl-card));
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page .download-row button.downloads-enzyme-name {
+  background: transparent;
+  border-color: transparent;
+  color: var(--tl-link);
+  box-shadow: none;
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page .download-row button.downloads-enzyme-name:hover {
+  text-decoration: underline;
+}
+
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page .downloads-field-item.is-on,
+html[data-theme='light'] .app-shell:not(.home-shell) .downloads-page .downloads-field-group > summary span.is-on {
+  background: color-mix(in srgb, var(--download-gold) 32%, var(--tl-card));
+}
+
+/* 个性化工作区 */
+html[data-theme='light'] .workspace-panel {
+  color: var(--tl-ink);
+  background: var(--tl-card);
+  border-color: var(--tl-line);
+  box-shadow: var(--shadow);
+}
+
+html[data-theme='light'] .workspace-panel::backdrop {
+  background: rgb(16 41 78 / 32%);
+}
+
+html[data-theme='light'] .workspace-panel h2 {
+  color: var(--tl-title);
+}
+
+html[data-theme='light'] .workspace-panel p {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .workspace-panel fieldset {
+  border-color: var(--tl-line);
+}
+
+html[data-theme='light'] .workspace-panel :is(legend, output, [role=status]) {
+  color: var(--tl-gold);
+}
+
+html[data-theme='light'] .workspace-panel input {
+  accent-color: var(--tl-gold);
+}
+
+html[data-theme='light'] .workspace-panel :is(input:not([type=range]), select, button) {
+  color: var(--tl-ink);
+  background: var(--tl-sub);
+  border-color: #b7af99;
+}
+
+html[data-theme='light'] .workspace-panel input::placeholder {
+  color: var(--tl-placeholder);
+  opacity: 1;
+}
+
+html[data-theme='light'] .workspace-panel button:enabled:hover {
+  background: var(--tl-head);
+  border-color: var(--tl-gold);
+}
+
+html[data-theme='light'] .workspace-panel footer button:last-child {
+  background: #f4d786;
+  border-color: #bd913b;
+  color: var(--tl-primary);
+}
+
+html[data-theme='light'] .workspace-panel footer button:last-child:enabled:hover {
+  background: #edc567;
+}
+
+html[data-theme='light'] .workspace-panel :is(input, select, button):focus-visible {
+  outline: 2px solid var(--tl-link);
+  outline-offset: 2px;
+}
