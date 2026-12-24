@@ -131,11 +131,12 @@ code, pre {
 
 .search-table-name-link,
 .app-shell:not(.home-shell) .downloads-enzyme-name {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.35;
 }
-.search-table-card-titles h3 { font-size: clamp(17px, 1.25vw, 18px); }
+.search-table-card-titles h3 { font-size: clamp(18px, 1.3vw, 19px); }
 .search-table-card-titles p, .search-results-table td.st-organism {
+  font-size: 15px;
   line-height: 1.45;
 }
 .search-results-table thead th, .search-table-result-count strong {
@@ -144,7 +145,7 @@ code, pre {
 }
 .search-results-table .st-mono,
 .search-table-ec-chip, .search-table-ec-text {
-  font: 13.5px/1.4 var(--atlas-mono);
+  font: 14.5px/1.4 var(--atlas-mono);
   font-variant-numeric: tabular-nums;
 }
 .search-table-card-id strong, .search-results-table .st-uniprot .st-mono {

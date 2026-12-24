@@ -29,8 +29,8 @@ body { font-size: 16px; }
 }
 
 .search-table-stage { background: #f2f7fa; }
-.search-table-card { box-shadow: 0 4px 12px rgba(8, 26, 58, 0.06); }
-.search-table-card:hover { box-shadow: 0 6px 16px rgba(8, 26, 58, 0.1); }
+.search-table-card { box-shadow: 0 4px 14px rgba(8, 26, 58, 0.09); }
+.search-table-card:hover { box-shadow: 0 8px 20px rgba(8, 26, 58, 0.12); }
 .search-table-card.selected { box-shadow: inset 4px 0 0 #a68a49, 0 5px 16px rgba(8, 26, 58, 0.08); }
 
 .enzyme-topnav .download-list-button { display: none; }

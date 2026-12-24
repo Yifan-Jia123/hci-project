@@ -1324,15 +1324,19 @@ test('table retains all organism choices after refresh and opens the listed refe
   assert.ok(await choice.isVisible())
   await menu.locator('input').press('Escape')
   assert.equal(await menu.getAttribute('open'), null)
-  const link = page.locator('.search-table-card-actions button').filter({ hasText: '参考文献' }).first()
-  const count = Number((await link.innerText()).match(/\d+/)[0])
-  await link.click()
-  await page.waitForURL(/\/enzymes\/.+\?section=references/)
+  // 卡片只留身份信息：参考文献入口在详情页的模块栏，数量与 API 的 evidenceCount 一致。
+  const count = matched[0].evidenceCount
+  assert.ok(count > 0, 'sample row needs references')
+  await page.locator('.search-table-card-actions button').filter({ hasText: '打开详情' }).first().click()
+  await page.waitForURL('**/enzymes/' + encodeURIComponent(matched[0].enzymeId))
   const section = page.locator('#enzyme-module-references')
   await section.waitFor()
   assert.equal(await section.locator('.enzyme-reference-row').count(), count)
-  const y = (await section.boundingBox()).y
-  assert.ok(y >= 0 && y < page.viewportSize().height)
+  await page.locator('.enzyme-module-rail button').filter({ hasText: '参考文献' }).click()
+  await page.waitForFunction(() => {
+    const y = document.querySelector('#enzyme-module-references')?.getBoundingClientRect().y
+    return y !== undefined && y >= 0 && y < window.innerHeight
+  }, undefined, { timeout: 5000 })
   assert.equal(await page.locator('.enzyme-topnav .home-search-bar, .enzyme-topnav input').count(), 0)
   const back = page.locator('.enzyme-back-button')
   await page.setViewportSize({ width: 320, height: 710 })
@@ -1371,10 +1375,11 @@ test('partial pages never imply zero counts, and a failed organism request can b
   await page.goto('/search?q=sample')
   await page.locator('.global-nav-lang-option').getByText('中文').click()
   const card = page.locator('.search-table-card')
-  assert.match(await card.innerText(), /待审核/)
+  assert.match(await card.innerText(), /Sample record/)
+  assert.match(await card.innerText(), /TEST/)
   const actions = card.locator('.search-table-card-actions')
   assert.deepEqual((await actions.getByRole('button').allInnerTexts()).map(label => label.trim()), ['加入对比', '打开详情'])
-  assert.equal(await actions.locator('span').innerText(), '参考文献 (0)')
+  assert.doesNotMatch(await card.innerText(), /参考文献|待审核|正式收录|DeepSolNet/)
   await page.locator('.search-filter-trigger').click()
   const menu = page.locator('.search-table-filter details').nth(1)
   const toggle = menu.locator('summary')

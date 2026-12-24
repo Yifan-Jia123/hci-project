@@ -336,7 +336,7 @@
   padding-top: 8px;
   border-top: 1px solid rgba(8, 26, 58, 0.12);
   color: #566880;
-  font-size: 14px;
+  font-size: 14.5px;
 }
 
 .search-table-card-actions button {
@@ -982,7 +982,7 @@
   flex-direction: column;
   gap: 9px;
   padding: 14px 16px 11px;
-  border: 1px solid rgba(8, 26, 58, 0.16);
+  border: 1px solid rgba(8, 26, 58, 0.22);
   border-radius: 12px;
   background: #ffffff;
   box-shadow: 0 2px 6px rgba(8, 26, 58, 0.06);
@@ -1126,7 +1126,7 @@
   min-width: 0;
   color: var(--graph-navy, #081a3a);
   font-family: var(--atlas-mono);
-  font-size: 14.5px;
+  font-size: 15px;
   /* 只折行、不截断：原来这里的 `white-space: nowrap` 让上面两行换行属性全部失效，
      而 `text-overflow: ellipsis` 又因为没有 `overflow: hidden` 从来不生效 ——
      两条一起删掉，和卡片里其它文字的收法保持一致。 */
@@ -1168,6 +1168,13 @@
   white-space: nowrap;
 }
 
+/* Overflow pill inside the card's EC chip row — sized to sit level with the chips. */
+.search-table-ec-chips .search-table-ec-more {
+  align-self: center;
+  padding: 3px 9px;
+  font-size: 13px;
+}
+
 .search-table-ec-na {
   color: rgba(17, 24, 39, 0.4);
   font-size: 14px;
@@ -1205,7 +1212,7 @@
 .search-table-source-tag {
   padding: 2px 8px;
   border-radius: 5px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.03em;
   /* Neutral base so a source with no rule below still reads as a badge rather
@@ -1239,7 +1246,7 @@
 
 .search-table-reaction-count {
   color: #50647a;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .search-table-open-link {
@@ -1250,7 +1257,7 @@
   border: 0;
   background: transparent;
   color: var(--graph-navy, #081a3a);
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1275,12 +1282,12 @@
 
 .search-results-table {
   width: 100%;
-  min-width: 1134px;
+  min-width: 1180px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
   color: #1f334d;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.35;
 }
 
@@ -1312,7 +1319,7 @@
   border-bottom: 1px solid rgba(237, 227, 175, 0.35);
   background: #0b2148;
   color: #f7fbff;
-  font: 700 13px/1.25 var(--atlas-ui);
+  font: 700 13.5px/1.25 var(--atlas-ui);
   letter-spacing: 0.02em;
   text-align: left;
   vertical-align: middle;
@@ -1368,7 +1375,7 @@
 }
 
 .search-results-table tbody td {
-  height: 54px;
+  height: 58px;
   padding: 7px 10px;
   border-bottom: 1px solid rgba(184, 199, 210, 0.42);
   background: var(--row-bg);
@@ -1493,14 +1500,14 @@
   border-radius: 999px;
   background: rgba(8, 26, 58, 0.08);
   color: #17365f;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
 }
 
 .search-results-table .search-table-ec-na {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.3;
 }
 
@@ -1514,7 +1521,7 @@
 
 .search-results-table .search-table-source-tag {
   padding: 1px 6px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -1695,13 +1702,13 @@
   border-radius: 999px;
   background: rgba(237, 227, 175, 0.55);
   color: var(--graph-navy, #081a3a);
-  font: 700 12.5px/1.5 var(--atlas-ui);
+  font: 700 13px/1.5 var(--atlas-ui);
   white-space: nowrap;
 }
 
 .blast-table-align {
   color: rgba(17, 24, 39, 0.6);
-  font: 500 13px/1.5 var(--atlas-ui);
+  font: 500 13.5px/1.5 var(--atlas-ui);
 }
 
 /* The shared subject tags come from blast.css in drawer (dark) tones; restyle
@@ -1826,6 +1833,10 @@ html[data-theme='dark'] .search-table-body {
   --result-link: #d8e7ff;
   --result-button: #243f66;
   --result-active: #344467;
+  /* Lift the result panels off the starfield: the shared --celestial-panel
+     gradient ends nearly at the page background, which made cards blend into
+     it. Scoped here so the downloads page keeps its own panel tone. */
+  --celestial-panel: linear-gradient(125deg, rgba(28, 52, 94, 0.97), rgba(19, 41, 77, 0.94));
   accent-color: var(--result-gold);
 
   .search-table-summary {
@@ -1859,6 +1870,13 @@ html[data-theme='dark'] .search-table-body {
     box-shadow: 0 6px 18px #00051440;
     color: var(--celestial-ink);
   }
+  .search-table-card {
+    border-color: rgba(173, 203, 245, 0.4);
+    box-shadow: 0 10px 24px rgba(0, 4, 16, 0.5), inset 0 1px 0 rgba(173, 203, 245, 0.1);
+  }
+  /* Recessed identity strip: the light-mode #f2f6fa must not leak into dark,
+     where the value text is pale blue. */
+  .search-table-card-id { background: rgba(5, 14, 32, 0.55); }
   .search-table-feedback.error-state { color: #ffb5ad; border-color: #da8e84; }
   .search-table-feedback.blast-enrich-note { color: var(--result-gold); }
   .blast-results-context {
@@ -1877,7 +1895,7 @@ html[data-theme='dark'] .search-table-body {
   .search-table-card:hover { border-color: #829abf; }
   .search-table-card.selected {
     border-color: var(--result-gold);
-    background: linear-gradient(125deg, #243f66, #0b1c39);
+    background: linear-gradient(125deg, #2e4d7e, #1a3560);
     box-shadow: inset 3px 0 var(--result-gold);
   }
   .search-table-card-id, .search-table-card-foot { border-color: var(--celestial-line); }
@@ -1898,8 +1916,8 @@ html[data-theme='dark'] .search-table-body {
     background: #47391f;
   }
 
-  .search-results-table tbody tr { --row-bg: #0a1b37; }
-  .search-results-table tbody tr:nth-child(even) { --row-bg: #102442; }
+  .search-results-table tbody tr { --row-bg: #0f2344; }
+  .search-results-table tbody tr:nth-child(even) { --row-bg: #152c50; }
   .search-results-table tbody tr:hover { --row-bg: #203b61; }
   .search-results-table tbody tr.is-highlighted { --row-bg: #28456e; }
   .search-results-table tbody tr.is-batch-selected { --row-bg: #303a53; }

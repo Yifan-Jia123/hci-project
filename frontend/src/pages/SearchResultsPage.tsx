@@ -8,7 +8,7 @@ import { ArrowUpRight, Check, ListPlus, Search, SlidersHorizontal, X } from 'luc
 import { NodeLinkSpin } from '../components/GraphLoader'
 import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
 import type { AssistantLibrary, BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
-import { reviewStatusLabel, sourceLabel, sourceOptions } from '../lib/sourceLabels'
+import { sourceLabel, sourceOptions } from '../lib/sourceLabels'
 import type { Entity } from '../types'
 import { useLang, useT } from '../lib/i18n'
 import { organismLabel, organismMatches } from '../lib/chineseNames'
@@ -903,21 +903,16 @@ export function SearchResultsPage({
             <small>{t("UniProt entry")}</small>
             <strong>{row.uniprotId || row.enzymeId}</strong>
           </div>
-          {row.geneName ? (
-            <div>
-              <small>{t('Gene name')}</small>
-              <strong>{row.geneName}</strong>
-            </div>
-          ) : null}
         </div>
 
         <div className="search-table-ec-panel">
           <div className="search-table-ec-caption">{t("Catalyses (EC)")}</div>
           {ecs.length > 0 ? (
-            <div className="search-table-ec-chips">
-              {ecs.map((ec) => (
+            <div className="search-table-ec-chips" title={ecs.join(', ')}>
+              {ecs.slice(0, 3).map((ec) => (
                 <span key={ec} className="search-table-ec-chip">{ec}</span>
               ))}
+              {ecs.length > 3 && <span className="search-table-ec-more">+{ecs.length - 3}</span>}
             </div>
           ) : (
             <span className="search-table-ec-na">{t("Not annotated")}</span>
@@ -927,13 +922,7 @@ export function SearchResultsPage({
         <div className="search-table-card-foot">
           <span className="search-table-card-meta">
             {row.sourceTypes.length > 0 && row.sourceTypes.map((source) => <span key={source} className={`search-table-source-tag ${source}`}>{t(sourceLabel(source))}</span>)}
-            {row.reviewStatus && <span className="search-table-reaction-count">{t(reviewStatusLabel(row.reviewStatus))}</span>}
             {row.reactionCount > 0 && <span className="search-table-reaction-count">{t(row.reactionCount === 1 ? '1 reaction' : '{count} reactions', { count: row.reactionCount })}</span>}
-            {row.deepSolnetScore != null && (
-              <span className="search-table-reaction-count" title={t("DeepSolNet model reference score — not a solubility label")}>
-                {t('DeepSolNet prediction score')} {row.deepSolnetScore.toFixed(3)}{row.membrane === 'membrane' ? ` · ${t('Membrane')}` : ''}
-              </span>
-            )}
           </span>
           <div className="search-table-card-actions">
             <button type="button" className="record-compare-toggle"
@@ -941,9 +930,6 @@ export function SearchResultsPage({
               onClick={() => toggleBatchRow(row)}>
               {batchSelection.has(resultKey) ? t('Selected for comparison') : t('Add to comparison')}
             </button>
-            {row.evidenceCount != null && (row.evidenceCount > 0
-              ? <button type="button" className="search-table-open-link" onClick={() => onOpenEnzyme(row.enzymeId, true)}>{t('References')} ({row.evidenceCount})</button>
-              : <span>{t('References')} (0)</span>)}
             <button type="button" className="search-table-open-link" onClick={() => onOpenEnzyme(row.enzymeId)}>
               {t('Open detail')} <ArrowUpRight size={13} />
             </button>
