@@ -818,6 +818,23 @@ export function SearchResultsPage({
   }
 
   const hasQuery = activeQuery.length > 0
+  const activeFilters = [
+    ...selectedSources.map(source => ({
+      key: 'source:' + source,
+      label: t(sourceLabel(source)),
+      remove: () => setSelectedSources(current => current.filter(item => item !== source)),
+    })),
+    ...selectedOrganisms.map(name => ({
+      key: 'organism:' + name,
+      label: t('Organism') + ' · ' + (name === UNKNOWN_ORGANISM_LABEL ? t(name) : organismLabel(name, lang)),
+      remove: () => toggleOrganism(name),
+    })),
+    ...(ecText.trim() ? [{
+      key: 'ec',
+      label: (ecFilter.invalid ? (lang === 'zh' ? '无效 EC' : 'Invalid EC') : 'EC') + ' · ' + ecText.trim(),
+      remove: () => { setEcText(''); setEcCommitted('') },
+    }] : []),
+  ]
 
   // One result card, shared by the keyword and BLAST branches. A BLAST row adds
   // its E-value (and rank / isoform / alignment stats) so the hit is traceable.
@@ -1142,6 +1159,16 @@ export function SearchResultsPage({
                       </div>
                     </div>
                   </>
+                )}
+                {activeFilters.length > 0 && (
+                  <div className="search-active-filters" role="group" aria-label={lang === 'zh' ? '已选筛选条件' : 'Active filters'}>
+                    {activeFilters.map(({ key, label, remove }) => (
+                      <button key={key} type="button" onClick={remove} title={label}
+                        aria-label={t('Remove {name}', { name: label })}>
+                        <span>{label}</span><X size={14} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
             )}

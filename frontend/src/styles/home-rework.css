@@ -499,13 +499,13 @@
   fill: none;
   border: 1px solid rgba(180, 212, 255, 0.23);
   border-radius: 6px;
-  background: rgba(5, 16, 39, 0.38);
+  background: rgba(5, 16, 39, 0.75);
   transition: background-color 160ms ease;
 }
 
 .atlas-overview:hover,
 .atlas-overview:active {
-  background-color: rgba(5, 16, 39, 0.66);
+  background-color: rgba(5, 16, 39, 0.9);
 }
 
 .atlas-overview rect {
@@ -2915,7 +2915,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 }
 .atlas-tools {
   position: absolute;
-  right: 20px;
+  right: calc(20px + var(--open-graph-drawer, 0px));
   bottom: 16px;
   display: flex;
   gap: 6px;
@@ -2972,7 +2972,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 .home-map-page .atlas-tool:hover, .home-map-page .atlas-tool[aria-pressed=true] {
   background: #f8edc4;
 }
-.atlas-guide, .atlas-intro {
+.atlas-guide {
   position: absolute;
   right: 0;
   bottom: calc(100% + 8px);
@@ -2987,7 +2987,6 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   box-shadow: 0 12px 32px #081a3a22;
   font: 15px/1.6 system-ui, sans-serif;
 }
-.atlas-intro { display: flex; align-items: center; gap: 8px; }
 .atlas-guide h4 { margin: 14px 0 4px; }
 .atlas-guide summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .atlas-guide details { border-top: 1px solid #e1e8ee; }
@@ -3111,7 +3110,50 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   font-weight: 700;
 }
 
-.home-map-page .atlas-tools { max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: flex-end; }
+.home-map-page .atlas-tools {
+  max-width: calc(100% - 32px - var(--open-graph-drawer, 0px));
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.atlas-tools .database-assistant-trigger {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.atlas-tools .database-assistant-trigger svg { width: 18px; height: 18px; }
+.narrow-map-label { display: none; }
+
+@media (max-width: 920px) {
+  .atlas-live-stage:has(.pw-enzyme-drawer) .atlas-tools { display: none; }
+}
+
+@media (max-width: 760px) {
+  .narrow-map-label { display: inline; }
+  .atlas-focus { padding: 2px; }
+  .atlas-focus button { min-height: 32px; }
+  .wide-map-label, .scope-query.repeats-input { display: none; }
+  .home-map-page .atlas-tools {
+    max-width: calc(100% - 24px);
+    gap: 4px;
+    padding: 4px;
+    background: #102644;
+    border: 1px solid #8295ad;
+    border-radius: 12px;
+  }
+  .atlas-tools .database-assistant-trigger,
+  .home-map-page .atlas-tools .atlas-tool {
+    min-width: 36px;
+    min-height: 38px;
+    justify-content: center;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .atlas-focus button { padding-inline: clamp(3px, 1.3vw, 6px); font-size: 12px; white-space: nowrap; }
+  .scope-query { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .home-map-page .home-scope-feedback { font-size: 13px; }
+  .home-scope-feedback .home-scope-action { padding: 6px 9px; font-size: 13px; }
+}
 .home-map-page .atlas-tools select { min-width: 0; }
 .home-map-page .home-search-result-list button > span { min-width: 0; }
 .home-map-page .live-expanded-edge.selected { stroke-linecap: round; }

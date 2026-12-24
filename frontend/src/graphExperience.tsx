@@ -1,6 +1,7 @@
 import { SearchConsole, type SearchToolRequest } from './components/SearchConsole'
 import { graphFocus } from './lib/graphFocus'
 import { ResultPagination, useLocalPagination } from './components/ResultPagination'
+import { AssistantTrigger } from './components/DatabaseAssistant'
 import { GraphExportDialog } from './components/GraphExportDialog'
 import { ResultViewSwitch } from './components/ResultViewSwitch'
 import { useWorkspace } from './lib/workspace'
@@ -579,6 +580,7 @@ export function CompoundGraphHome({
   onOpenEnzyme,
   onOpenTool,
   onOpenBlastTable,
+  onOpenAssistant,
   onToggleQueue,
   isQueued,
   mapSearch,
@@ -607,6 +609,7 @@ export function CompoundGraphHome({
   onOpenEnzyme: (enzymeId: string) => void
   onOpenTool: (request: SearchToolRequest) => void
   onOpenBlastTable: () => void
+  onOpenAssistant?: () => void
   onToggleQueue: (entry: string | Entity) => void
   /** 批量入队（合并抽屉的「Queue all」）。逐条调 `onToggleQueue` 是 O(n²)。 */
   onQueueMany: (entries: Entity[]) => void
@@ -819,13 +822,6 @@ export function CompoundGraphHome({
   const [viewSwitch, setViewSwitch] = useState(0)
   const appliedViewSwitch = useRef(0)
   const [guideOpen, setGuideOpen] = useState(false)
-  const [intro, setIntro] = useState(() => {
-    try { return !localStorage.getItem('atlas.guideSeen') } catch { return false }
-  })
-  const dismissIntro = () => {
-    setIntro(false)
-    try { localStorage.setItem('atlas.guideSeen', '1') } catch { /* session only */ }
-  }
   const zh = lang === 'zh'
   const [panelCollapsed, setPanelCollapsed] = useState(false)
   const [selectedOnly, setSelectedOnly] = useState(false)
@@ -840,7 +836,7 @@ export function CompoundGraphHome({
   const scopeFeedbackRef = useRef<HTMLDivElement | null>(null)
   const [scopeFeedbackHeight, setScopeFeedbackHeight] = useState(0)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const feedback = scopeFeedbackRef.current
     if (!feedback) {
       setScopeFeedbackHeight(0)
@@ -849,9 +845,9 @@ export function CompoundGraphHome({
     const updateHeight = () => setScopeFeedbackHeight(feedback.getBoundingClientRect().height + 12)
     updateHeight()
     const observer = new ResizeObserver(updateHeight)
-    observer.observe(feedback)
+    observer.observe(feedback, { box: 'border-box' })
     return () => observer.disconnect()
-  }, [scopeSearch, blastScope, enzymeSearchLoading, blastLoading, searchMode])
+  }, [scopeSearch, blastScope, enzymeSearchLoading, blastLoading, searchMode, loading, hidden])
   const [searchValue, setSearchValue] = useState(mapSearch?.query ?? '')
   const [searchFocused, setSearchFocused] = useState(false)
   const [searchFilter, setSearchFilter] = useState<HomeSearchFilter>('all')
@@ -3771,37 +3767,37 @@ export function CompoundGraphHome({
                 ['dim', zh ? '突出关联' : 'Highlight related'],
                 ['only', zh ? '仅看关联' : 'Related only'],
               ] as const).map(([mode, label]) => (
-                <button key={mode} type="button" aria-pressed={focus === mode} disabled={loadingFullMap && mode === 'all'} onClick={() => void changeFocus(mode)}>
-                  {label}
+                <button key={mode} type="button" aria-pressed={focus === mode} disabled={loadingFullMap && mode === 'all'} aria-label={label} onClick={() => void changeFocus(mode)}>
+                  <span className="wide-map-label">{label}</span>
+                  <span className="narrow-map-label">{mode === 'all'
+                    ? (pathwaySession ? (zh ? '通路图' : 'Route') : (zh ? '全图' : 'All'))
+                    : mode === 'dim' ? (zh ? '突出关联' : 'Focus') : (zh ? '仅关联' : 'Related')}</span>
                 </button>
               ))}
             </div>
           )}
-          <button className="atlas-tool" aria-expanded={guideOpen} onClick={() => { dismissIntro(); setGuideOpen(!guideOpen) }}>
-            {zh ? '图例与操作' : 'Graph guide'}
+          <button className="atlas-tool" aria-expanded={guideOpen} aria-label={zh ? '图例与操作' : 'Graph guide'}
+            onClick={() => setGuideOpen(!guideOpen)}>
+            <span className="wide-map-label">{zh ? '图例与操作' : 'Graph guide'}</span>
+            <span className="narrow-map-label">{zh ? '图例' : 'Guide'}</span>
           </button>
           <button
             className="atlas-tool atlas-tool-export"
             type="button"
-            onClick={() => { dismissIntro(); setGuideOpen(false); setExportOpen(true) }}
+            onClick={() => { setGuideOpen(false); setExportOpen(true) }}
             aria-label={t("Export graph")}
             title={t("Export graph")}
           >
             <Download size={14} />
             <span>{t("Export graph")}</span>
           </button>
+          {onOpenAssistant && <AssistantTrigger onOpen={() => { setGuideOpen(false); onOpenAssistant() }} />}
           <GraphExportDialog
             open={exportOpen}
             onClose={closeExport}
             svgRef={svgRef}
             label={exportLabel}
           />
-          {intro && !scopeActive && !guideOpen && !selectedPair && !selectedNode && (
-            <div className="atlas-intro">
-              {zh ? '点圆点查看化合物，点连线查看酶，再点「详情」打开记录。' : 'Select a dot for a compound, then a line and Details for an enzyme.'}
-              <button className="atlas-tool" onClick={dismissIntro}>{zh ? '知道了' : 'Got it'}</button>
-            </div>
-          )}
           {guideOpen && <aside className="atlas-guide">
             <button className="atlas-tool" style={{ float: 'right' }} onClick={() => setGuideOpen(false)}>{zh ? '关闭' : 'Close'}</button>
             <strong>{zh ? '图例与操作' : 'Graph guide'}</strong>
@@ -3834,23 +3830,25 @@ export function CompoundGraphHome({
           <div className={`home-search-feedback ${searchFeedback.error ? 'is-error' : ''}`} role={searchFeedback.error ? 'alert' : 'status'}>{searchFeedback.text}</div>
         )}
         {enzymeSearchLoading && !loading && (
-          <div className="home-scope-feedback scope-loading">
+          <div ref={scopeFeedbackRef} className="home-scope-feedback scope-loading">
             <NodeLinkSpin size="sm" /> {t('Searching the library…')}
           </div>
         )}
         {blastLoading && !loading && (
-          <div className="home-scope-feedback scope-loading">
+          <div ref={scopeFeedbackRef} className="home-scope-feedback scope-loading">
             <NodeLinkSpin size="sm" /> {zh ? '正在绘制 BLAST 命中结果…' : 'Drawing BLAST hits on the map…'}
           </div>
         )}
         {searchMode === 'enzyme' && scopeSearch && !enzymeSearchLoading && (
           <div ref={scopeFeedbackRef} className="home-scope-feedback" role="status">
-            <strong className="scope-query">“{scopeSearch.query}”</strong>
+            <strong className={`scope-query${searchValue.trim() === scopeSearch.query && composerOpen ? ' repeats-input' : ''}`} title={scopeSearch.query}>“{scopeSearch.query}”</strong>
             {fullMap && focus === 'all' ? (
               <span className="scope-count">{zh ? '全图' : 'Full graph'} · {viewModel.nodes.length} {zh ? '个化合物' : 'compounds'}</span>
             ) : scopeSearch.kind === 'compound' ? (
               <span className="scope-count">
-                {t('Compound scope')}{scopeSearch.shown > 0 && scopeSearch.total > 0 ? ` · ${t('Family compounds')}: ${scopeSearch.shown}/${scopeSearch.total}` : ''}
+                {scopeSearch.shown > 0 && scopeSearch.total > 0
+                  ? <><span className="wide-map-label">{t('Compound scope')} · </span>{t('Family compounds')} {scopeSearch.shown}/{scopeSearch.total}</>
+                  : t('Compound scope')}
                 {scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}
               </span>
             ) : (
@@ -4979,6 +4977,21 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
   /** The element that actually scrolls — the page itself is locked by
    *  `html:has(.home-map-page) { overflow: hidden }`. */
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const [showRecordBar, setShowRecordBar] = useState(false)
+  const basicHeader = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = scrollRef.current
+    const header = basicHeader.current
+    if (!root || !header) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.rootBounds?.height) {
+        setShowRecordBar(!entry.isIntersecting && entry.boundingClientRect.bottom <= entry.rootBounds.top)
+      }
+    }, { root })
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [detail])
+
   /** While a rail jump is scrolling, the spy stays out of the way so the
    *  clicked entry keeps the highlight instead of flickering to whatever
    *  section passes the reading line on the way. */
@@ -5160,6 +5173,20 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
     )
   }
 
+  const accession = detail.uniprotId || detail.databaseCode || detail.enzymeId
+  const queueButton = (
+    <button
+      className="secondary-button"
+      type="button"
+      aria-pressed={queued}
+      title={t(queued ? 'Remove from download list' : 'Add to download list')}
+      onClick={() => onToggleQueue(enzymeDetailQueueEntity(detail))}
+    >
+      {queued ? <Check size={16} /> : <ListPlus size={16} />}
+      {t(queued ? 'Queued' : 'Add to list')}
+    </button>
+  )
+
   return (
     <div className="home-map-page enzyme-atlas-page">
       <section className="enzyme-atlas-stage">
@@ -5168,10 +5195,18 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
           {/* 品牌按钮原来是「返回」（onBack 是一次真正的历史回退），
               品牌移到全局栏之后，这里换成一个显式的返回键，别把功能一起删掉。 */}
           <div className="enzyme-topnav-slot">
-            <button className="enzyme-back-button" type="button" onClick={onBack} title={t('Back to results')}>
+            <button className="enzyme-back-button" type="button" onClick={onBack} aria-label={t('Back to results')} title={t('Back to results')}>
               <ArrowLeft size={15} />
               <span>{t('Back')}</span>
             </button>
+            {showRecordBar && <>
+              <div className="enzyme-record-context">
+                <strong>{accession}</strong>
+                <span title={detail.primaryName || undefined}>{detail.primaryName}</span>
+                <i title={detail.organismName || undefined}>{detail.organismName}</i>
+              </div>
+              {queueButton}
+            </>}
           </div>
         </header>
 
@@ -5198,19 +5233,10 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
               {detail && (
                 <>
                   <section className="enzyme-module" data-module="basic" id="enzyme-module-basic">
-                    <div className="section-title-row enzyme-basic-header">
+                    <div ref={basicHeader} className="section-title-row enzyme-basic-header">
                       <h1>{t("Basic Information")}</h1>
                       <div className="detail-hero-actions">
-                        <button
-                          className="secondary-button"
-                          type="button"
-                          aria-pressed={queued}
-                          title={t(queued ? 'Remove from download list' : 'Add to download list')}
-                          onClick={() => onToggleQueue(enzymeDetailQueueEntity(detail))}
-                        >
-                          {queued ? <Check size={16} /> : <ListPlus size={16} />}
-                          {t(queued ? 'Queued' : 'Add to list')}
-                        </button>
+                        {queueButton}
                         <button className="secondary-button" type="button" onClick={handleDownload} disabled={downloadState === 'loading'}>
                           {downloadState === 'loading' ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
                           {t('Export record')}

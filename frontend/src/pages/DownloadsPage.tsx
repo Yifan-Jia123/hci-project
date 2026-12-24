@@ -1,4 +1,5 @@
 import type { FeedbackNotice } from '../components/OperationFeedback'
+import { useNarrowScreen } from '../lib/useNarrowScreen'
 import { ResultPagination, useLocalPagination } from '../components/ResultPagination'
 import { DownloadHistory, ExportTemplates, exportTemplateName } from '../components/DownloadTools'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -157,6 +158,9 @@ export function DownloadsPage({
 }) {
   const t = useT()
   const { lang } = useLang()
+  const narrow = useNarrowScreen()
+  const [editingFields, setEditingFields] = useState(false)
+  const [showTemplates, setShowTemplates] = useState(false)
   const [activeTab, setActiveTab] = useState<Tab>('enzymes')
   const [catalog, setCatalog] = useState<DownloadFieldCatalog | null>(null)
   const [catalogError, setCatalogError] = useState<string | null>(null)
@@ -257,6 +261,7 @@ export function DownloadsPage({
   const tabFormats = catalog?.formats[PAGE[activeTab]] ?? []
   const format = formats[activeTab]
   const items = activeTab === 'enzymes' ? enzymeItems : pathwayItems
+  const compact = narrow && items.length > 0
   // FASTA is only ever offered for enzymes, so the restricted picker cannot be
   // armed while the pathway archive is being set up.
   const isFasta = format === 'fasta'
@@ -355,10 +360,16 @@ export function DownloadsPage({
           it would take comes off the bottom of the export panel — whose docked
           download button has to be on screen the moment the page opens. */}
       <div className="content-wrap downloads-page">
-      <section className="downloads-shell">
+      <section className={`downloads-shell${compact ? ' compact-export' : ''}`}>
         <aside className="downloads-sidebar section-panel">
           <div className="panel-header download-template-header">
             <h2>{t("Export setup")}</h2>
+            {compact && (
+              <button className="downloads-template-toggle" type="button" aria-expanded={showTemplates}
+                onClick={() => setShowTemplates(!showTemplates)}>
+                {lang === 'zh' ? '模板' : 'Templates'} {showTemplates ? '▴' : '▾'}
+              </button>
+            )}
             <ExportTemplates
               key={activeTab}
               type={PAGE[activeTab]}
@@ -431,67 +442,80 @@ export function DownloadsPage({
               <span className="downloads-column-count">
                 {activeFields.length}/{totalFields || '—'}
               </span>
+              {compact && catalog && !catalogError && (
+                <button className="downloads-edit-fields" type="button" aria-expanded={editingFields}
+                  aria-controls="export-field-options" onClick={() => setEditingFields(!editingFields)}>
+                  {editingFields ? (lang === 'zh' ? '收起字段' : 'Hide fields') : (lang === 'zh' ? '编辑字段' : 'Edit fields')}
+                </button>
+              )}
             </div>
-            <div className="downloads-column-quick">
-              <button
-                type="button"
-                onClick={() => setPick(isFasta ? [...FASTA_HEADER_FIELDS] : catalog?.defaultFields ?? [])}
-              >
-                {t("Defaults")}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setPick(
-                    isFasta
-                      ? [...FASTA_HEADER_FIELDS]
-                      : (catalog?.groups ?? []).flatMap((group) => group.fields.map((f) => f.key)),
-                  )
-                }
-              >
-                {t("All")}
-              </button>
-              <button type="button" onClick={() => setPick([])}>
-                {t("None")}
-              </button>
-            </div>
-            {catalogError ? (
-              <p className="downloads-format-note is-error">
-                {t('Could not load the column list: {error}', { error: t(catalogError) })}
-              </p>
-            ) : !catalog ? (
-              <p className="downloads-format-note">{t("Loading columns…")}</p>
-            ) : (
-              <div className="downloads-columns-list">
-                {pickerGroups.map((group) => {
-                  const on = group.fields.filter((field) => chosenFields.has(field.key)).length
-                  return (
-                    <details key={group.key} className="downloads-field-group" open>
-                      <summary>
-                        {t(group.label)}
-                        <span className={on ? 'is-on' : ''}>
-                          {on}/{group.fields.length}
-                        </span>
-                      </summary>
-                      <div className="downloads-field-items">
-                        {group.fields.map((field) => (
-                          <label
-                            key={field.key}
-                            className={`downloads-field-item ${chosenFields.has(field.key) ? 'is-on' : ''}`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={chosenFields.has(field.key)}
-                              onChange={() => toggleField(field.key)}
-                            />
-                            <span>{t(field.label)}</span>
-                          </label>
-                        ))}
-                      </div>
-                    </details>
-                  )
-                })}
+            <div id="export-field-options" hidden={compact && !editingFields && !!catalog && !catalogError}>
+              <div className="downloads-column-quick">
+                <button
+                  type="button"
+                  onClick={() => setPick(isFasta ? [...FASTA_HEADER_FIELDS] : catalog?.defaultFields ?? [])}
+                >
+                  {t("Defaults")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPick(
+                      isFasta
+                        ? [...FASTA_HEADER_FIELDS]
+                        : (catalog?.groups ?? []).flatMap((group) => group.fields.map((f) => f.key)),
+                    )
+                  }
+                >
+                  {t("All")}
+                </button>
+                <button type="button" onClick={() => setPick([])}>
+                  {t("None")}
+                </button>
               </div>
+              {catalogError ? (
+                <p className="downloads-format-note is-error">
+                  {t('Could not load the column list: {error}', { error: t(catalogError) })}
+                </p>
+              ) : !catalog ? (
+                <p className="downloads-format-note">{t("Loading columns…")}</p>
+              ) : (
+                <div className="downloads-columns-list">
+                  {pickerGroups.map((group) => {
+                    const on = group.fields.filter((field) => chosenFields.has(field.key)).length
+                    return (
+                      <details key={group.key} className="downloads-field-group" open>
+                        <summary>
+                          {t(group.label)}
+                          <span className={on ? 'is-on' : ''}>
+                            {on}/{group.fields.length}
+                          </span>
+                        </summary>
+                        <div className="downloads-field-items">
+                          {group.fields.map((field) => (
+                            <label
+                              key={field.key}
+                              className={`downloads-field-item ${chosenFields.has(field.key) ? 'is-on' : ''}`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={chosenFields.has(field.key)}
+                                onChange={() => toggleField(field.key)}
+                              />
+                              <span>{t(field.label)}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </details>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+            {compact && catalog && !catalogError && !activeFields.length && (
+              <p className="downloads-format-note is-error" role="status">
+                {lang === 'zh' ? '请至少选择一个导出字段。' : 'Select at least one field to download.'}
+              </p>
             )}
           </div>
 
@@ -529,6 +553,7 @@ export function DownloadsPage({
                   : activeTab === 'enzymes'
                     ? t('Download enzymes ({count})', { count: items.length })
                     : t('Download pathways ({count})', { count: items.length })}
+              {compact && !busy && format && <span> · {format.toUpperCase()}</span>}
             </button>
           </div>
         </aside>
@@ -778,7 +803,7 @@ export function DownloadsPage({
               </div>
             )}
           </div>
-          {items.length > 0 && <ResultPagination {...pagination} />}
+          {items.length > 0 && (!compact || pagination.total > pageSize) && <ResultPagination {...pagination} />}
         </div>
         </section>
       </div>

@@ -1179,3 +1179,52 @@
     grid-template-columns: minmax(152px, 184px) minmax(0, 1fr);
   }
 }
+
+.enzyme-record-context {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  gap: 14px;
+  padding-left: 12px;
+  border-left: 1px solid #ffffff50;
+  color: #fff;
+  font-size: 15px;
+}
+.enzyme-record-context > * {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.enzyme-record-context strong { color: #ffe09a; flex: none; max-width: 100%; }
+.enzyme-record-context span { font-weight: 600; }
+.enzyme-record-context i { max-width: 32%; color: #d9e6f7; }
+.app-shell .enzyme-topnav-slot .secondary-button {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  width: auto;
+  padding: 0 12px;
+  min-height: 36px;
+  background: #ffe09a;
+  color: var(--atlas-navy);
+  border: 1px solid #ffe09a;
+  border-radius: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.app-shell .enzyme-topnav-slot .secondary-button[aria-pressed="true"] { background: #fff7da; }
+@media (max-width: 760px) {
+  .enzyme-record-context :is(i, span) { display: none; }
+  .enzyme-record-context { padding: 0; border: 0; justify-content: center; font-size: 14px; }
+  .enzyme-topnav-slot { gap: 5px; }
+  .enzyme-topnav-slot .enzyme-back-button,
+  .app-shell .enzyme-topnav-slot .secondary-button { font-size: 13px; padding-inline: 7px; }
+}
+@media (max-width: 360px) {
+  .enzyme-topnav-slot:has(.enzyme-record-context) .enzyme-back-button svg { display: none; }
+  .enzyme-record-context { font-size: 13px; }
+}
