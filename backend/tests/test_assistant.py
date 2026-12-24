@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from app.routers import assistant
+from app.services import graph_service, pathway_service
 from app.schemas.evidence import EvidenceItem
 
 
@@ -58,6 +59,20 @@ class DatabaseAssistantTests(unittest.IsolatedAsyncioTestCase):
     def test_explicit_lookup_does_not_use_current_record(self):
         self.assertFalse(assistant.asks_about_record("查找 ENZ000744 的物种", self.detail.enzyme_id))
         self.assertFalse(assistant.asks_about_record("搜索反应名称", self.detail.enzyme_id))
+
+    async def test_stereo_lookup_and_fuzzy_candidates(self):
+        rows = [SimpleNamespace(name=f"(4{s})-limonene", compound_id=f"id{s}", chebi_id=None) for s in "RS"]
+        with (
+            patch.object(graph_service, "_fetch_all_displayable_compounds", AsyncMock(return_value=rows)),
+            patch.object(assistant, "search_enzyme_table", AsyncMock(return_value=([], 0))),
+            patch.object(assistant, "model_answer", AsyncMock()) as model,
+        ):
+            for term in ("4R柠檬烯呢", "4R柠檬烯呢？", "（4r）-苧烯", "4R柠檬稀", "4R limonen"):
+                result = (await assistant.ask_assistant(assistant.AskRequest(question=term), db=None)).data
+                self.assertEqual([ref["id"] for ref in result["references"]], ["idR"])
+                if "呢" in term:
+                    self.assertEqual(result["searchQuery"], "(4R)-limonene")
+            model.assert_not_awaited()
 
     async def test_fresh_lookup_ignores_previous_map_request(self):
         refusal = "我无法把条目标到图谱上——工作区是只读的，图谱当前已勾选数为 0、队列为空，我也不会声称做过任何修改。"
@@ -114,6 +129,32 @@ class DatabaseAssistantTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ModelTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pathway_intent_preserves_explicit_endpoints(self):
+        req = assistant.AskRequest(question="终点是4S柠檬烯，起点是4R柠檬烯，找条通路")
+        valid = {"status": "search", "start": "4R柠檬烯", "end": "4S柠檬烯", "via": []}
+        for result in [valid, dict(valid, start="柠檬烯"), dict(valid, via=["invented"])]:
+            content = json.dumps(result)
+            transport = httpx.MockTransport(lambda _: httpx.Response(200, json={"choices": [{"message": {"content": content}}]}))
+            client = httpx.AsyncClient(transport=transport)
+            with (
+                patch.multiple(assistant.settings, assistant_api_key="test", assistant_base_url="https://api.deepseek.com"),
+                patch.object(assistant.httpx, "AsyncClient", return_value=client),
+            ):
+                data = (await assistant.pathway_intent(req)).data
+            self.assertEqual(data, valid if result == valid else {"status": "unavailable"})
+
+    async def test_stereo_endpoint_never_substitutes_another_family_member(self):
+        family = [SimpleNamespace(name="limonene", compound_id="generic"),
+                  SimpleNamespace(name="(4R)-limonene", compound_id="R")]
+        with (
+            patch.object(pathway_service, "resolve_compound_family", AsyncMock(return_value=family)) as resolve,
+            patch.object(pathway_service, "suggest_displayable_compounds", AsyncMock(return_value=[])),
+        ):
+            self.assertEqual(await pathway_service._resolve_token(None, "4R柠檬烯", "start"), "R")
+            resolve.assert_awaited_with(None, "(4R)-limonene")
+            with self.assertRaises(pathway_service.PathwayInputError):
+                await pathway_service._resolve_token(None, "（4S）-柠檬烯", "end")
+
     async def call_model(self, responses, base="https://api.deepseek.com/", model="deepseek-flash", context=None):
         self.requests = []
 

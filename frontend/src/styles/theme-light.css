@@ -85,45 +85,58 @@ html[data-theme='light'] .home-map-page {
   --graph-line: #b9ae8f;
 }
 
+/* 图谱控件：暖白工具、浅金检索入口和蜂蜜色助手。 */
+html[data-theme='light'] .home-map-page :is(.home-sidebar-collapse, .home-sidebar-reopen),
+html[data-theme='light'] .home-map-page .atlas-tools > :is(.atlas-tool, .database-assistant-trigger) {
+  color: var(--tl-ink);
+  background: var(--tl-card);
+  border-color: #d9c9a9;
+  box-shadow: 0 2px 7px rgb(96 66 19 / 9%);
+}
+
+html[data-theme='light'] .home-map-page :is(.home-sidebar-collapse, .home-sidebar-reopen) {
+  background: var(--tl-sub);
+  color: var(--tl-gold);
+}
+
+html[data-theme='light'] .home-map-page .home-search-modes .search-dropdown-trigger {
+  background: #f3e2bd;
+  color: #694811;
+  box-shadow: inset 0 0 0 1px #dfc795;
+}
+
+html[data-theme='light'] .home-map-page .atlas-tools .database-assistant-trigger {
+  background: #f4d28b;
+  border-color: #d6ad5b;
+  color: #513709;
+}
+
+html[data-theme='light'] .home-map-page :is(.home-sidebar-collapse, .home-sidebar-reopen, .atlas-tools > .atlas-tool, .home-search-modes .search-dropdown-trigger):is(:hover, [aria-expanded='true']) {
+  background: #eed7a7;
+  color: #593b08;
+}
+
+html[data-theme='light'] .home-map-page .atlas-tools .database-assistant-trigger:hover {
+  background: #eec16a;
+}
+
 /* ---------- 图谱节点：亮芯、琥珀色边缘与随景深变化的柔光 ---------- */
 html[data-theme='light'] .home-map-page .home-map-node .home-map-node-dot {
   fill: url(#home-star-light) var(--tl-node);
   stroke: none;
   filter: drop-shadow(0 0 0.48px rgb(226 143 20 / 60%));
-  opacity: 1;
 }
 
-/* 过渡统一 150ms（基础规则 300ms）。 */
-html[data-theme='light'] .home-map-page .home-map-camera .home-map-node-dot {
-  transition: scale 150ms ease, opacity 150ms ease, filter 150ms ease, transform 150ms ease;
-}
-
-/* 去掉景深缩放（app.css「Keep the hit area stable」条）。 */
-html[data-theme='light'] .home-map-camera .map-base .home-map-node:not(.selected, .highlighted, .pathway, .search-anchor, .dragging) .home-map-node-dot {
-  scale: 1;
-}
-
-/* 保持亮芯不透明，避免连线透出。 */
+/* 两种主题共用 app.css 的闪烁和景深，仅调整浅色背景上的柔光。 */
 html[data-theme='light'] .home-map-camera .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .search-anchor, .dragging) .home-map-node-dot:not(:focus-visible) {
-  opacity: 1;
   filter: drop-shadow(0 0 calc(0.52px + var(--star-depth, 0) * 0.24px) rgb(150 91 12 / 34%));
-}
-
-/* 去掉 star-twinkle 闪烁动画。 */
-html[data-theme='light'] .home-map-svg:not(.is-dragging) .map-base .home-map-node:not(:hover, .selected, .highlighted, .pathway, .search-anchor, .dragging, .is-distant, .trace-current, .trace-reachable, .trace-goal) .home-map-node-dot:not(:focus-visible) {
-  animation: none;
 }
 
 html[data-theme='light'] .home-map-page .home-map-path.direct-reaction { stroke: #a35d08; }
 html[data-theme='light'] .home-map-page .home-map-path.shared-precursor { stroke: #166e83; }
 
-/* 前景缩放从 1.16 收敛到 6%；前景连线去亮度增强与蓝色投影。 */
-html[data-theme='light'] .home-map-camera .map-foreground .home-map-node-dot {
-  scale: 1.06;
-}
-
 html[data-theme='light'] .home-map-camera .map-foreground .home-map-edge-group {
-  filter: none;
+  filter: drop-shadow(0 0 0.14px rgb(76 54 23 / 38%));
 }
 
 /* 交互时增强柔光，保持标签清晰。 */

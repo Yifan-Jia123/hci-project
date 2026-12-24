@@ -11,7 +11,7 @@ from app.schemas.graph import GraphPayload, ReactionEdge, EdgeGroup, EdgeGroupIt
 from app.schemas.compound import CompoundCard
 from app.schemas.enzyme import EnzymeCard
 from app.utils.compound_card import compound_to_card
-from app.utils.chinese_names import compound_suggestion_queries, resolve_chinese_name
+from app.utils.chinese_names import compound_suggestion_queries, resolve_chinese_name, similar_compound_names
 from app.utils.compound_filters import displayable_compound_filters
 from app.services.search_service import search_entries
 
@@ -1217,6 +1217,11 @@ async def suggest_displayable_compounds(
             continue
         ranked.append((tier, len(name_lower), name_lower, c))
 
+    if not ranked:
+        names = [(c.name or "").casefold() for c in compounds]
+        order = {name: i for i, name in enumerate(similar_compound_names(q, names))}
+        matches = [c for c, name in zip(compounds, names) if name in order]
+        return sorted(matches, key=lambda c: order[c.name.casefold()])[:limit]
     ranked.sort(key=lambda item: (item[0], item[1], item[2]))
     return [item[3] for item in ranked[:limit]]
 

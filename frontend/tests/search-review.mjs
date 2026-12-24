@@ -895,13 +895,7 @@ test('homepage search console switches modes in place and remembers both drafts'
   assert.equal(await page.locator('.home-search-go').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(242, 195, 93)')
 
   await inputLocator.focus()
-  const shortcuts = page.locator('.search-mode-shortcuts')
-  await shortcuts.waitFor()
-  assert.deepEqual(await shortcuts.locator('button').allInnerTexts(), ['通路', 'BLAST', '结构'])
-  await inputLocator.press('Escape')
-  assert.equal(await shortcuts.isVisible(), false)
-  await inputLocator.blur()
-  await inputLocator.focus()
+  assert.equal(await page.locator('.search-mode-shortcuts').count(), 0)
   await page.waitForTimeout(180)
   assert.match(await page.locator('.home-search-field').evaluate(el => getComputedStyle(el).boxShadow), /198, 137, 34/)
   await inputLocator.fill('柠檬烯')
@@ -910,7 +904,7 @@ test('homepage search console switches modes in place and remembers both drafts'
   const beforeCamera = await camera.getAttribute('transform')
   const beforeGraphCount = graphRequests.length
 
-  await shortcuts.getByRole('button', { name: '通路检索' }).click()
+  await chooseMode(page, '通路检索')
   const form = page.locator('.home-pathway-form')
   await form.waitFor()
   assert.equal(await inputLocator.count(), 0)

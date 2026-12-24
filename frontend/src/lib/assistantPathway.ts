@@ -7,6 +7,38 @@ export type PathCommand =
 export type PathResult = { text: string; routes?: string[]; active?: number; query?: string; state?: 'done' | 'error' }
 export type PathTask = { command: PathCommand; finish: (result: PathResult) => void }
 
+type Search = Extract<PathCommand, { kind: 'search' }>
+type Hit = { compoundId: string; name: string }
+export type PathChoice = { hit: Hit; command: Search }
+
+export async function matchPathway(command: Search, catalog: { english: string; zh: string; aliases: string[] }[],
+  suggest: (term: string) => Promise<Hit[]>) {
+  const tokens = [command.start, ...command.via, command.end]
+  const build = (values: string[]): Search => ({
+    kind: 'search', start: values[0], via: values.slice(1, -1), end: values[values.length - 1],
+  })
+  const results = await Promise.all(tokens.map(async token => {
+    const raw = token.normalize('NFKC').trim()
+    const stereo = raw.match(/^\(?\s*(\d+)\s*([RS])\s*\)?\s*[-‐‑–]?\s*(.+)$/i)
+    const base = stereo?.[3] ?? raw
+    const name = catalog.find(entry => entry.zh === base || entry.aliases.includes(base))?.english ?? base
+    const query = stereo ? '(' + stereo[1] + stereo[2].toUpperCase() + ')-' + name : name
+    const hits = await suggest(query)
+    const exact = hits.filter(hit => [hit.name, hit.compoundId, hit.compoundId.replace(/^CHEBI:/i, '')]
+      .some(value => value.toLowerCase() === query.toLowerCase()))
+    return { hits: exact.length ? exact : hits, exact: exact.length === 1 ? exact[0] : undefined }
+  }))
+  const ids = results.map((result, i) => result.exact?.compoundId ?? tokens[i])
+  const index = results.findIndex(result => !result.exact && result.hits.length)
+  if (index >= 0) {
+    const choices = results[index].hits.slice(0, 5).map(hit => ({
+      hit, command: build(ids.map((id, i) => i === index ? hit.compoundId : id)),
+    }))
+    return { token: tokens[index], choices }
+  }
+  return { command: build(ids), names: results.map((result, i) => result.exact?.name ?? tokens[i]) }
+}
+
 function ordinal(value: string) {
   if (/^\d+$/.test(value)) return Number(value)
   const digit = (s: string) => '零一二三四五六七八九'.indexOf(s)
@@ -42,6 +74,14 @@ export function locateCommand(text: string, previous?: Lookup): PathCommand | un
   return { kind: 'locate', query }
 }
 
+// Use the model for conversational searches. Keep map controls, plain arrows
+// and navigation/help requests local.
+export function mayRequestPathway(text: string) {
+  if (/不要|不用|取消|别再|不想|清单|下载|检索库|页面|详情页|教程|怎么用|如何使用|解释|介绍|什么是|为什么|第\s*[一二三四五六七八九十\d]+\s*(条|步)|don't|do not|queue|download|explain/i.test(text)) return false
+  return /通路|路径|路线|转化为|转化成|变成|合成|生成|\b(pathway|route|convert)\b/i.test(text)
+    && /到|至|转化|变成|合成|生成|起点|终点|途经|出发|经由|之间|为原料|为目标|\b(from|to|into|between|via)\b/i.test(text)
+}
+
 // Recognise navigation only from the user's message, never generated prose.
 export function pathCommand(text: string): PathCommand | undefined {
   const q = text.trim().replace(/[。！!？?]+$/, '')
@@ -58,10 +98,11 @@ export function pathCommand(text: string): PathCommand | undefined {
   const route = q.match(/^(?:请|帮我|请帮我)?(?:在图上)?(?:把|将|换成|换到|换|切换至|切换到|显示|高亮|选择|标出|看看|查看|切到)?\s*第\s*([一二三四五六七八九十\d]+)\s*条(?:通路|路线|路径)?(?:看看|呢|在图上标出来|标出来|高亮显示|高亮)?$|^(?:show|highlight|switch to) (?:route|pathway) (\d+)$/i)
   if (route) return { kind: 'select', number: ordinal(route[1] || route[2]) }
   const pair = q.match(/从\s*(.+?)\s*(?:到|至|→|->)\s*(.+?)(?=(?:的?(?:所有|最短)?通路|的?路径|有(?:没有)?通路|有路径|并在图|，|。|$))/)
+    ?? q.match(/^([^，。？！]+?)\s*(?:到|至|→|->|转化为|转化成|变成)\s*(.+?)\s*(?:的)?(?:最短|代谢|合成)?(?:通路|路径|路线)(?:吗|吧)?$/)
     ?? q.match(/\bfrom\s+(.+?)\s+to\s+(.+?)(?=\s+(?:on the map|and highlight|pathway)|$)/i)
     ?? q.match(/^(?:高亮|标出|查找)?\s*([A-Za-z0-9_:.-]+)\s*(?:→|->)\s*([A-Za-z0-9_:.-]+)$/)
-  if (!pair || /检索库|详情页|页面/.test(q) || (!/通路|路径|图谱|图上|高亮|查找|寻找|pathway|route|highlight|→|->|CHEBI:/i.test(q) && !/^(从|from )/i.test(q))) return
-  const [start, ...via] = pair[1].split(/\s*(?:经由|经过|途经| via )\s*/i).map(s => s.trim())
+  if (!pair || /检索库|详情页|页面|解释|介绍|什么是/.test(q) || (!/通路|路径|路线|图谱|图上|高亮|查找|寻找|pathway|route|highlight|→|->|CHEBI:/i.test(q) && !/^(从|from )/i.test(q))) return
+  const [start, ...via] = pair[1].replace(/^(?:请|给我|帮我|找一下|查一下|找找|查找|搜索|找|查|来|一[个条]|\s)+/, '').split(/\s*(?:经由|经过|途经| via )\s*/i).map(s => s.trim())
   const end = pair[2].trim()
   if (!start || !end || /[，。？！]/.test(start + end)) return
   return { kind: 'search', start, end, via }

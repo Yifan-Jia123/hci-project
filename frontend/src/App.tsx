@@ -748,6 +748,7 @@ function App() {
           guide={structureOpen && assistantTool?.tool === 'structure' && assistantTool.guided && <DrawerGuide tool="structure" onExit={closeSearchTool} />}
           open={structureOpen}
           initialText={structureOpen ? searchTool.text : undefined}
+          autoSearch={structureOpen && searchTool.autoSearch}
           onTransferChebi={(chebiId) => {
             closeSearchTool()
             openLibrarySearch(chebiId)
@@ -794,6 +795,10 @@ function App() {
         onOpenEnzyme={(id) => goTo('enzyme', id)}
         onOpenCompound={(id) => openMapSearch(id)}
         onSearch={openLibrarySearch}
+        onStructure={text => {
+          setAssistantOpen(false)
+          openSearchTool({ tool: 'structure', text, autoSearch: true })
+        }}
         onOpenPathway={(start, end) => runMapSearch({ mode: 'pathway', query: '', start, end, via: [] })}
       />
     </div>

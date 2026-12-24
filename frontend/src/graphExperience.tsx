@@ -2963,8 +2963,9 @@ export function CompoundGraphHome({
         signal: controller.signal,
       })
       if (mapSearchIsStale(seq)) return
+      const queryLabel = [payload.startCompoundId, ...payload.viaCompoundIds, payload.endCompoundId].join(' → ')
       if (res.items.length === 0) {
-        task?.finish({ text: zh ? '当前检索范围内未找到符合条件的通路。' : 'No matching pathway in the current scope.' })
+        task?.finish({ text: zh ? '已检索 ' + queryLabel + '。当前范围内未找到 6 步以内的通路。' : 'No pathway within 6 steps in the current scope for ' + queryLabel + '.' })
         setNoResult(true)
         setNoResultMessage({
           reverse: { startCompoundId: payload.endCompoundId, endCompoundId: payload.startCompoundId, viaCompoundIds: [...payload.viaCompoundIds].reverse() },
@@ -2984,7 +2985,6 @@ export function CompoundGraphHome({
       setPositions(layoutPositions)
       setCamera({ x: 0, y: 0 })
       cameraRef.current = { x: 0, y: 0 }
-      const queryLabel = [payload.startCompoundId, ...payload.viaCompoundIds, payload.endCompoundId].join(' → ')
       setPathwaySession({ graph: res.graph, cards: res.items, total: res.total, query: queryLabel })
       if (mapSearch?.mode === 'pathway') onPathwayReady({ spec: mapSearch, nonce: mapSearchNonce ?? 0 })
       // Collapse the search console into the condition summary so the union
