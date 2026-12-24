@@ -1269,7 +1269,12 @@ html[data-theme='dark'] .home-map-page .atlas-live-stage::before {
   background: #030c20;
   opacity: 0;
 }
+/* 检索态只轻压背景(星图仍可见);打开节点卡路/通路面板阅读时才压暗到聚焦强度。
+   两层遮罩叠在本身已 ~80% 不透明的径向渐变上,0.7 会把星图压成纯色深蓝黑。 */
 html[data-theme='dark'] .home-map-page .atlas-live-stage[data-reading]::before {
+  opacity: .3;
+}
+html[data-theme='dark'] .home-map-page .atlas-live-stage[data-reading][data-focus]::before {
   opacity: .7;
 }
 @media (prefers-reduced-motion: no-preference) {

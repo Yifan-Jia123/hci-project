@@ -3396,7 +3396,8 @@ export function CompoundGraphHome({
     : pathwaySearchLoading ? (zh ? '正在检索通路…' : 'Searching pathways…')
     : pendingMapSearch ? t('Updating map…') : null
   const showMapFeedback = !loading && !error && !mapProgress
-  const readingMap = scopeActive || Boolean(pendingSearch || selectedNode || selectedPair || activePathway || selectedLibraryItem)
+  const focusReading = Boolean(pendingSearch || selectedNode || selectedPair || activePathway || selectedLibraryItem)
+  const readingMap = scopeActive || focusReading
 
   // Keep pointer previews independent of graph rendering and structure requests.
   function hideNodeHint() {
@@ -3422,7 +3423,7 @@ export function CompoundGraphHome({
 
   return (
     <div className={`home-map-page${hidden ? ' map-hidden' : ''}${pendingMapSearch ? ' map-search-pending' : ''}`} style={homeMapStyle}>
-      <section className="atlas-map-stage atlas-live-stage" data-reading={readingMap || undefined} aria-label={t("Interactive compound graph homepage")}>
+      <section className="atlas-map-stage atlas-live-stage" data-reading={readingMap || undefined} data-focus={focusReading || undefined} aria-label={t("Interactive compound graph homepage")}>
         <header className="graph-top-nav page-toolbar home-search-header">
           <div ref={searchBandRef} className={`home-search-band${composerOpen ? '' : ' is-collapsed'}`}>
             {composerOpen ? (
