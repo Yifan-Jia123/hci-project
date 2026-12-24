@@ -253,7 +253,9 @@ test('enzyme details show identity once in the facts table and preserve actions 
     assert.equal(text.split(value).length - 1, 1, value)
   }
   assert.match(await facts.getByRole('link', { name: 'E0D7H5' }).getAttribute('href'), /uniprot\.org\/uniprotkb\/E0D7H5/)
-  const queue = detail.locator('button[aria-pressed]').first()
+  const actions = detail.locator('.detail-hero-actions')
+  assert.equal(await actions.getByRole('button').count(), 1)
+  const queue = actions.locator('button[aria-pressed]')
   await queue.click()
   assert.equal(await queue.getAttribute('aria-pressed'), 'true')
   await queue.click()
@@ -266,7 +268,8 @@ test('enzyme details show identity once in the facts table and preserve actions 
   }
   await page.setViewportSize({ width: 320, height: 780 })
   assert.ok(await facts.evaluate(el => el.scrollWidth <= el.clientWidth))
-  await detail.getByRole('button', { name: 'Export record' }).click({ trial: true })
+  assert.equal(await actions.getByRole('button').count(), 1)
+  await queue.click({ trial: true })
 })
 
 test('graph controls follow the trigger when the sidebar scrolls or the window resizes', async t => {

@@ -36,7 +36,6 @@ import {
 } from 'lucide-react'
 import {
   ApiError,
-  createEnzymeDownload,
   enzymeDetailQueueEntity,
   loadExpandedEdgeGroup,
   loadEnzymeDetail,
@@ -62,7 +61,6 @@ import {
   type AssistantGraph,
 } from './api'
 
-import { fileNameFromUrl, saveFile } from './lib/saveFile'
 import { reviewStatusLabel, sourceLabel, sourceOptionsFromUnits } from './lib/sourceLabels'
 import type { Entity, EntityKind, PathwayEnzymeChoice, PathwayQueueStep } from './types'
 import type { MapSearchRoute } from './lib/routes'
@@ -4972,7 +4970,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
   const [detail, setDetail] = useState<EnzymeDetailData | null>(null)
   const [error, setError] = useState<'missing' | 'failed' | null>(null)
   const [retry, setRetry] = useState(0)
-  const [downloadState, setDownloadState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [activeModule, setActiveModule] = useState<string>(ENZYME_MODULES[0].id)
   /** The element that actually scrolls — the page itself is locked by
    *  `html:has(.home-map-page) { overflow: hidden }`. */
@@ -5008,7 +5005,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
     if (!enzymeId) return
     let cancelled = false
     setError(null)
-    setDownloadState('idle')
     setDetail(null)
     loadEnzymeDetail(enzymeId)
       .then((payload) => { if (!cancelled) setDetail(payload) })
@@ -5128,25 +5124,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
     showNotice()
   }
 
-  const handleDownload = async () => {
-    if (!detail) return
-    setDownloadState('loading')
-    try {
-      const payload = await createEnzymeDownload(detail)
-      if (payload.fileUrl) {
-        // Not `window.open`: this runs after an await, so the popup is outside
-        // the click's user activation and a normal browser blocks it — the
-        // button then does nothing at all, with no error to show for it.
-        saveFile(payload.fileUrl, fileNameFromUrl(payload.fileUrl))
-        setDownloadState('ready')
-      } else {
-        setDownloadState('error')
-      }
-    } catch {
-      setDownloadState('error')
-    }
-  }
-
   if (!detail) {
     const missing = error === 'missing' || !enzymeId
     return (
@@ -5237,13 +5214,6 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
                       <h1>{t("Basic Information")}</h1>
                       <div className="detail-hero-actions">
                         {queueButton}
-                        <button className="secondary-button" type="button" onClick={handleDownload} disabled={downloadState === 'loading'}>
-                          {downloadState === 'loading' ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
-                          {t('Export record')}
-                        </button>
-                        {downloadState === 'error' && (
-                          <span className="enzyme-download-error" role="alert">{t('Export failed. Please try again.')}</span>
-                        )}
                       </div>
                     </div>
                     <div className="detail-card main-detail-card">

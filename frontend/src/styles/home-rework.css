@@ -68,11 +68,6 @@
   color: #fff;
 }
 
-.enzyme-download-error {
-  color: #8c2f2a;
-  font-size: 13px;
-}
-
 .home-search-feedback.is-error {
   border-color: rgba(179, 64, 58, 0.38);
   background: rgba(255, 240, 238, 0.94);
