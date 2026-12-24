@@ -18,10 +18,50 @@ import type { Theme } from '../lib/theme'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { SearchSetControl } from './SearchSetControl'
 import { WorkspaceDialog } from './WorkspaceDialog'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import '../styles/keyboard.css'
 
 export type NavView = View
+
+const staticWordmark = '/atlas-wordmark.png'
+let animationFile: Promise<Blob> | undefined
+
+function Wordmark() {
+  const [src, setSrc] = useState<string>()
+  const timer = useRef<number | undefined>(undefined)
+
+  useEffect(() => {
+    let active = true
+    let url: string | undefined
+    animationFile ??= fetch('/atlas-wordmark-writing.png').then(response => {
+      if (!response.ok) throw new Error('Wordmark unavailable')
+      return response.blob()
+    }).catch(error => {
+      animationFile = undefined
+      throw error
+    })
+    animationFile.then(blob => {
+      if (!active) return
+      // A fresh image URL starts playback at frame one on every page visit.
+      url = URL.createObjectURL(blob)
+      setSrc(url)
+    }).catch(() => {
+      if (active) setSrc(staticWordmark)
+    })
+    return () => {
+      active = false
+      window.clearTimeout(timer.current)
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [])
+
+  return <img className="global-nav-wordmark" width={850} height={144} alt="Starase Atlas"
+    src={src ?? staticWordmark} style={{ visibility: src ? undefined : 'hidden' }}
+    onLoad={() => {
+      if (src && src !== staticWordmark) timer.current = window.setTimeout(() => setSrc(staticWordmark), 3000)
+    }}
+    onError={() => setSrc(staticWordmark)} />
+}
 
 const PRIMARY = [
   { view: 'home', label: 'Search', icon: Search, hint: 'Search' },
@@ -29,6 +69,7 @@ const PRIMARY = [
 ] as const
 
 export function GlobalNav({
+  pageUrl,
   dialogRequest,
   view,
   onNavigate,
@@ -40,6 +81,7 @@ export function GlobalNav({
   theme,
   onToggleTheme,
 }: {
+  pageUrl: string
   dialogRequest?: { name: 'workspace' | 'shortcuts' }
   view: NavView
   onNavigate: (next: NavView) => void
@@ -107,7 +149,7 @@ export function GlobalNav({
         <span className="global-nav-logo">
           <img src="/atlas-symbol.png" alt="" />
         </span>
-        <img className="global-nav-wordmark" src="/atlas-wordmark.png" alt="Starase Atlas" />
+        <Wordmark key={pageUrl} />
       </button>
 
       <nav className="global-nav-primary" aria-label={t('Global navigation')}>

@@ -27,11 +27,6 @@
   --cream: #f8f1e2;
 }
 
-/* 搜索栏整行与最上面全局导航同色；atlas-header 把这一行设成 transparent
-   （特异性 5 个类），这里用 6 个类压过它。 */
-.app-shell.home-shell .home-map-page.search-table-page .graph-top-nav.home-search-header {
-  background: #f8f1e2;
-}
 .search-table-page .home-search-console .home-search-field,
 .search-table-page .home-search-console .pw-slot-chip {
   border: 1px solid rgba(16, 39, 72, 0.16);

@@ -820,11 +820,6 @@ export function CompoundGraphHome({
   type FocusMode = 'dim' | 'only' | 'all'
   // A fresh search shows its complete result until the user picks a mode or node.
   const [focusMode, setFocusMode] = useState<FocusMode | null>(null)
-  const [loadingFullMap, setLoadingFullMap] = useState(false)
-  const fullMapRequest = useRef(0)
-  const fullMaps = useRef(new WeakSet<HomeGraphData>())
-  const [viewSwitch, setViewSwitch] = useState(0)
-  const appliedViewSwitch = useRef(0)
   const [guideOpen, setGuideOpen] = useState(false)
   const zh = lang === 'zh'
   const [panelCollapsed, setPanelCollapsed] = useState(false)
@@ -3111,52 +3106,6 @@ export function CompoundGraphHome({
   const focusNodeId = selectedNodeId ?? (focusMode && !selectedPair ? searchAnchor : null) ?? null
   const focus = focusMode ?? (selectedNode || selectedPair ? 'dim' : null)
   const focused = Boolean((focusNodeId || selectedPair) && !traceChain && !pickerOpen && focus !== 'all')
-  const fullMap = Boolean(graph && fullMaps.current.has(graph))
-
-  // Discard a late global response after another search, source or selection wins.
-  useLayoutEffect(() => {
-    fullMapRequest.current++
-    setLoadingFullMap(false)
-  }, [graph, searchSet, selectedNodeId, selectedPairKey, loading, enzymeSearchLoading, blastLoading, pathwaySearchLoading])
-
-  const changeFocus = async (mode: FocusMode) => {
-    const request = ++fullMapRequest.current
-    setLoadingFullMap(false)
-    if (mode !== 'all' || fullMap || pathwaySession || !graph) {
-      if (fullMap) setViewSwitch(value => value + 1)
-      setFocusMode(mode)
-      return
-    }
-    setLoadingFullMap(true)
-    setSearchFeedback(null)
-    try {
-      // Both the 90-node search result and the 300-node browse snapshot can
-      // omit reactions. Ask for the unrestricted graph within this source set.
-      const global = await loadHomeGraph({ limitNodes: null, sourceTypes: searchSet })
-      if (request !== fullMapRequest.current || graphRef.current !== graph) return
-      if (!global.nodes.length) throw new Error('Empty global graph')
-      const merged = mergeHomeGraph(graph, global)
-      const layout = createHomeLayout(merged)
-      // Keep the search neighbourhood together when the global force layout
-      // would scatter its hits across different parts of the canvas.
-      if (scopeSearch || blastScope) {
-        placeSearchCluster(layout.positions, positionsRef.current, searchAnchorIds)
-      }
-      fullMaps.current.add(merged)
-      graphRef.current = merged
-      positionsRef.current = layout.positions
-      setGraph(merged)
-      setPositions(layout.positions)
-      setViewSwitch(value => value + 1)
-      setFocusMode('all')
-    } catch {
-      if (request === fullMapRequest.current) {
-        setMapSearchFeedbackError(zh ? '全图加载失败，已保留当前图谱，请重试。' : 'Could not load all nodes. Your current map is unchanged. Please retry.')
-      }
-    } finally {
-      if (request === fullMapRequest.current) setLoadingFullMap(false)
-    }
-  }
   const { nodes: selectedNeighborIds, direct, branches } = useMemo(() => graphFocus(
     focused && focusNodeId
       ? viewModel.pairs.filter(pair => !anyFilterActive || pairFilterMeta.get(pair.key)?.visible)
@@ -3203,32 +3152,6 @@ export function CompoundGraphHome({
     return () => observer.disconnect()
   }, [selectionNonce, selectedNodeId, pairSource, pairTarget, panelCollapsed, pickerOpen,
     hidden, filtersOpen, scopeFeedbackHeight, searchBandHeight])
-
-  // Fit once per explicit switch. Subsequent panning, zooming and dragging
-  // should not snap the camera back to the bounds.
-  useLayoutEffect(() => {
-    if (appliedViewSwitch.current === viewSwitch) return
-    appliedViewSwitch.current = viewSwitch
-    const svg = svgRef.current
-    const targets = searchAnchorIds.size ? [...searchAnchorIds]
-      : selectedNodeId ? [selectedNodeId]
-      : selectedPair ? [selectedPair.sourceId, selectedPair.targetId]
-      : [...highlightedNodeIds]
-    const points = (focus === 'all' && targets.length ? targets : labelNodes.map(node => node.compoundId))
-      .map(id => positions[id]).filter(Boolean)
-    if (!svg || !points.length) return
-    const area = mapReadingArea(svg, compoundPanelRef.current ?? enzymeStackRef.current)
-    if (!area) return
-    const { target, unit, width, height } = area
-    const xs = points.map(p => p.x), ys = points.map(p => p.y)
-    const x = Math.min(...xs), y = Math.min(...ys)
-    const w = Math.max(...xs) - x, h = Math.max(...ys) - y
-    const zoom = focus === 'all' ? HOME_INITIAL_ZOOM : Math.max(0.08, Math.min(HOME_INITIAL_ZOOM,
-      (width - 32) / (unit * (w + 20)), (height - 32) / (unit * (h + 20))))
-    zoomScaleRef.current = zoom
-    setZoomScale(zoom)
-    focusCameraOnPoint({ x: x + w / 2, y: y + h / 2 }, target)
-  }, [viewSwitch, focus, labelNodes, positions, searchAnchorIds, selectedNodeId, selectedPair, highlightedNodeIds])
 
   const overviewPaths = useMemo(() => {
     const lines = ['', '']
@@ -3344,7 +3267,7 @@ export function CompoundGraphHome({
     if (top !== dot) focusCameraOnNode(bestId, { x: HOME_VIEWBOX_WIDTH / 2, y: HOME_VIEWBOX_HEIGHT / 2 })
   }
   const adjustZoom = (next: number) => {
-    const clamped = Math.min(2.5, Math.max(fullMap ? 0.08 : 0.6, next))
+    const clamped = Math.min(2.5, Math.max(0.6, next))
     zoomScaleRef.current = clamped
     scheduleCameraTransform()
     setZoomScale(clamped)
@@ -3360,7 +3283,7 @@ export function CompoundGraphHome({
     }
     // 滚轮是高频事件:与拖动同一套打法 —— 先写 ref + 直接改 DOM,
     // 停下来 140ms 再 commit 一次 state(缩放百分比标签随之刷新)。
-    zoomScaleRef.current = Math.min(2.5, Math.max(fullMap ? 0.08 : 0.6, zoomScaleRef.current * (event.deltaY < 0 ? 1.12 : 0.89)))
+    zoomScaleRef.current = Math.min(2.5, Math.max(0.6, zoomScaleRef.current * (event.deltaY < 0 ? 1.12 : 0.89)))
     scheduleCameraTransform()
     if (zoomCommitTimerRef.current !== null) window.clearTimeout(zoomCommitTimerRef.current)
     zoomCommitTimerRef.current = window.setTimeout(() => {
@@ -3389,8 +3312,7 @@ export function CompoundGraphHome({
     appliedMapSearchRef.current?.nonce !== (mapSearchNonce ?? 0)
   ))
 
-  const mapProgress = loadingFullMap ? (zh ? '正在加载全节点图…' : 'Loading all nodes…')
-    : mapExpanding ? (zh ? '正在扩展图谱…' : 'Expanding map…')
+  const mapProgress = mapExpanding ? (zh ? '正在扩展图谱…' : 'Expanding map…')
     : blastLoading ? (zh ? '正在绘制 BLAST 命中结果…' : 'Drawing BLAST hits on the map…')
     : enzymeSearchLoading ? t('Searching the library…')
     : pathwaySearchLoading ? (zh ? '正在检索通路…' : 'Searching pathways…')
@@ -3573,9 +3495,6 @@ export function CompoundGraphHome({
             )}
           </div>
 
-          {searchSet.length > 0 && (
-            <div className="home-search-scope">{t('Search scope')} · {searchSet.map(sourceLabel).join(', ')}</div>
-          )}
           <div className="home-filter-group">
             <p className="home-filter-label"><Globe size={15} aria-hidden="true" />{t("Organism")}</p>
             <button className={`home-filter-select ${speciesMenuOpen ? 'is-open' : ''}`} type="button" onClick={() => setSpeciesMenuOpen((open) => !open)} aria-expanded={speciesMenuOpen}>
@@ -3805,14 +3724,14 @@ export function CompoundGraphHome({
           {(selectedNode || selectedPair || searchAnchor) && !pickerOpen && !traceChain && !enzymeSearchLoading && (
             <div className="atlas-focus" role="group" aria-label={zh ? '显示范围' : 'Graph visibility'}>
               {([
-                ['all', pathwaySession ? (zh ? '查看完整通路图' : 'View pathway graph') : zh ? '在全节点图上查看' : 'View all nodes'],
+                ['all', pathwaySession ? (zh ? '查看完整通路图' : 'View pathway graph') : zh ? '查看全图' : 'View full graph'],
                 ['dim', zh ? '突出关联' : 'Highlight related'],
                 ['only', zh ? '仅看关联' : 'Related only'],
               ] as const).map(([mode, label]) => (
-                <button key={mode} type="button" aria-pressed={focus === mode} disabled={loadingFullMap && mode === 'all'} aria-label={label} onClick={() => void changeFocus(mode)}>
+                <button key={mode} type="button" aria-pressed={focus === mode} aria-label={label} onClick={() => setFocusMode(mode)}>
                   <span className="wide-map-label">{label}</span>
                   <span className="narrow-map-label">{mode === 'all'
-                    ? (pathwaySession ? (zh ? '通路图' : 'Route') : (zh ? '全图' : 'All'))
+                    ? (pathwaySession ? (zh ? '通路图' : 'Route') : (zh ? '查看全图' : 'All'))
                     : mode === 'dim' ? (zh ? '突出关联' : 'Focus') : (zh ? '仅关联' : 'Related')}</span>
                 </button>
               ))}
@@ -3901,9 +3820,7 @@ export function CompoundGraphHome({
         {searchMode === 'enzyme' && scopeSearch && !pendingSearch && (
           <div ref={scopeFeedbackRef} className="home-scope-feedback" role="status">
             <strong className={`scope-query${searchValue.trim() === scopeSearch.query && composerOpen ? ' repeats-input' : ''}`} title={scopeSearch.query}>“{scopeSearch.query}”</strong>
-            {fullMap && focus === 'all' ? (
-              <span className="scope-count">{zh ? '全图' : 'Full graph'} · {viewModel.nodes.length} {zh ? '个化合物' : 'compounds'}</span>
-            ) : scopeSearch.kind === 'compound' ? (
+            {scopeSearch.kind === 'compound' ? (
               <span className="scope-count">
                 {scopeSearch.shown > 0 && scopeSearch.total > 0
                   ? <><span className="wide-map-label">{t('Compound scope')} · </span>{t('Family compounds')} {scopeSearch.shown}/{scopeSearch.total}</>
@@ -4081,7 +3998,7 @@ export function CompoundGraphHome({
             {/* transform 故意从 ref 取值而不从 camera/zoomScale state：拖动中 state 尚未
                 commit,若此时有别的原因触发重渲染,用 state 会把画面弹回手势起点。
                 ref 在任何渲染时刻都是最新值,与手势期间直接写进 DOM 的值一致。 */}
-            <g ref={cameraLayerRef} className={`home-map-camera${fullMap && viewModel.nodes.length > 300 ? ' large-map' : ''}${focused ? ' has-depth-focus' : ''}${traceChain ? ' is-tracing' : ''}`} transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
+            <g ref={cameraLayerRef} className={`home-map-camera${focused ? ' has-depth-focus' : ''}${traceChain ? ' is-tracing' : ''}`} transform={cameraTransform(cameraRef.current, zoomScaleRef.current)}>
               {(focused && focus === 'only' ? [true] : focused || selectedPair ? [false, true] : [false]).map((foreground) => (
               <g key={String(foreground)} className={foreground ? 'map-foreground' : 'map-base'}>
               <g className="home-map-edges live-map-edges">
@@ -5857,48 +5774,6 @@ function pathwayUnionPositions(cards: HomePathwayCard[]) {
     })
   })
   return positions
-}
-
-function placeSearchCluster(global: Record<string, Point>, local: Record<string, Point>, anchors: Set<string>) {
-  const ids = Object.keys(local).filter(id => global[id])
-  if (!ids.length) return
-  const hits = ids.filter(id => anchors.has(id))
-  const centerIds = hits.length ? hits : ids
-  const center = (points: Record<string, Point>) => {
-    const xs = centerIds.map(id => points[id].x)
-    const ys = centerIds.map(id => points[id].y)
-    return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }
-  }
-  const from = center(local)
-  const to = center(global)
-  // Preserve the result's shape, with space for names and the search bar at 150%.
-  const xs = ids.map(id => local[id].x)
-  const ys = ids.map(id => local[id].y)
-  const scale = Math.min(1, 64 / Math.max(1, Math.max(...xs) - Math.min(...xs)),
-    52 / Math.max(1, Math.max(...ys) - Math.min(...ys)))
-  for (const id of ids) {
-    global[id] = {
-      x: to.x + (local[id].x - from.x) * scale,
-      y: to.y + (local[id].y - from.y) * scale,
-    }
-  }
-  const placed = ids.map(id => global[id])
-  // Only displace background dots that collide with the inserted neighbourhood.
-  const background = Object.keys(global).filter(id => !local[id])
-  const free = (point: Point) => placed.every(p => Math.hypot(point.x - p.x, point.y - p.y) >= 10)
-  const displaced = new Set(background.filter(id => !free(global[id])))
-  for (const id of background) if (!displaced.has(id)) placed.push(global[id])
-  for (const id of displaced) {
-    const origin = global[id]
-    for (let i = 1; ; i++) {
-      const radius = 4 * Math.sqrt(i)
-      const point = { x: origin.x + radius * Math.cos(i * 2.4), y: origin.y + radius * Math.sin(i * 2.4) }
-      if (!free(point)) continue
-      global[id] = point
-      placed.push(point)
-      break
-    }
-  }
 }
 
 function fitScopeHomePositions(positions: Record<string, Point>, focusId: string | null = null) {

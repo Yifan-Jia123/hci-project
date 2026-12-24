@@ -20,7 +20,7 @@ import { getExternalRecordUrl, isExportableKind, looksLikeProteinSequence, match
 import type { FilterState, SearchKind, View } from './lib/entities'
 import type { Entity } from './types'
 import { isBlastSession, isEntity, isRecord, isString, isStringArray, useCachedState } from './lib/browserCache'
-import { useAppRoute } from './lib/routes'
+import { routeUrl, useAppRoute } from './lib/routes'
 import { useTheme } from './lib/theme'
 import { useWorkspace } from './lib/workspace'
 import type { AppRoute, MapSearchRoute } from './lib/routes'
@@ -606,6 +606,7 @@ function App() {
     <div className={`app-shell ${view === 'home' || view === 'search' ? 'home-shell' : ''}`}>
       {/* 全局导航：所有页面共用这一条，页面自己的顶栏只剩「这一页做什么」。 */}
       <GlobalNav
+        pageUrl={routeUrl(route)}
         dialogRequest={dialogRequest}
         view={view}
         onReturnPathway={view === 'home' && savedPathway && !showingPathway ? returnToPathway : undefined}

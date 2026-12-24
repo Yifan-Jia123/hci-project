@@ -3137,16 +3137,6 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   opacity: .19;
   filter: blur(.18px);
 }
-/* Avoid rasterizing a canvas-sized blur and hundreds of animated shadows
-   while the camera is zoomed into a small part of the global graph. */
-.home-map-page .large-map.has-depth-focus .map-base {
-  filter: none;
-  opacity: .13;
-}
-.home-map-page .large-map .map-base .home-map-node:not(:hover, :focus-within, .selected, .highlighted, .search-anchor) .home-map-node-dot {
-  animation: none !important;
-  filter: none !important;
-}
 .home-map-page .home-map-path.direct-reaction { stroke: #ffda87; }
 .home-map-page .home-map-path.shared-precursor {
   stroke: #9ddcff;
@@ -3164,11 +3154,11 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 .home-map-page .atlas-live-stage :is(.live-enzyme-stack, .live-compound-popover) {
   --panel-bottom: 136px;
   --panel-top-min: calc(var(--graph-band-bottom, 126px) + var(--home-feedback-height, 0px) + 12px);
-  --panel-top: clamp(var(--panel-top-min), var(--drag-top, var(--panel-top-min)), 100% - var(--panel-bottom) - 200px);
+  --panel-top: clamp(var(--panel-top-min), var(--drag-top, 30%), 100% - var(--panel-bottom) - 200px);
   top: var(--panel-top);
   bottom: auto;
   left: auto;
-  right: 16px;
+  right: 12%;
   --detail-width: 340px;
   width: var(--detail-width);
   max-height: calc(100% - var(--panel-top) - var(--panel-bottom));
@@ -3183,7 +3173,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   .home-map-page .atlas-live-stage :is(.live-enzyme-stack, .live-compound-popover) {
     --panel-top-min: calc(var(--graph-band-bottom) + var(--home-feedback-height, 0px) + 116px);
     --panel-top: clamp(var(--panel-top-min), var(--drag-top, 48%), 100% - var(--panel-bottom) - 180px);
-    right: 12px;
+    right: clamp(16px, 5%, 40px);
     --detail-width: min(440px, 100% - 52px);
     max-width: calc(100% - 52px);
     border-radius: 14px;
