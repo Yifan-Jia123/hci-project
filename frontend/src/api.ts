@@ -1124,23 +1124,6 @@ export async function previewDownload(body: DownloadRequest): Promise<DownloadPr
   return postDownload<DownloadPreview>('/download/preview', body)
 }
 
-export function createEnzymeDownload(detail: EnzymeDetailData) {
-  return createEnzymeBatchDownload([enzymeDetailQueueEntity(detail)])
-}
-
-export function createEnzymeBatchDownload(enzymes: Entity[]): Promise<DownloadResult> {
-  return createDownload({
-    downloadType: 'enzyme',
-    items: enzymes.map(({ id, name }) => ({ entityType: 'enzyme', entityId: id, displayLabel: name })),
-    fields: [
-      'databaseCode', 'primaryName', 'uniprotId', 'organismName',
-      'ecNumber', 'reactionEquation', 'direction', 'reactionSmiles',
-      'geneName', 'genbankId', 'doi', 'pubmedId',
-    ],
-    format: 'csv',
-  }, enzymes)
-}
-
 export async function searchStructureByInchikey(inchikey: string): Promise<StructureSearchResult> {
   return request<StructureSearchResult>(`/ketcher/search?${new URLSearchParams({ inchikey }).toString()}`)
 }

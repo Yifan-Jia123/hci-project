@@ -1906,3 +1906,47 @@ body:has(.downloads-atlas-page),
     max-height: max(360px, calc(100dvh - var(--global-nav-h) - 32px));
   }
 }
+
+#export-field-options:not([hidden]) { display: contents; }
+
+.app-shell:not(.home-shell) .compact-export .downloads-format-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.app-shell:not(.home-shell) .compact-export .downloads-format-item {
+  padding-inline: 6px;
+  min-height: 38px;
+}
+.compact-export .downloads-field-picker .downloads-option-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.compact-export .download-template-header:has(.downloads-template-toggle[aria-expanded="false"]) .download-template-buttons {
+  display: none;
+}
+.compact-export .download-template-selected { grid-column: 1 / -1; }
+.compact-export .downloads-template-toggle { justify-self: end; }
+.downloads-template-toggle,
+.downloads-edit-fields {
+  margin-left: auto;
+  padding: 6px;
+  min-height: 38px;
+  border: none;
+  background: transparent;
+  color: var(--celestial-gold);
+  font-size: 14px;
+  font-weight: 650;
+}
+.compact-export .downloads-submit-dock {
+  display: grid;
+  padding: 0 18px 18px;
+}
+.app-shell:not(.home-shell) .compact-export .download-submit-pill {
+  padding-inline: 6px;
+  width: 100%;
+  margin: 0;
+  min-height: 46px;
+  font-size: 16px;
+  white-space: normal;
+}

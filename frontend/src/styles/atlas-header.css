@@ -279,6 +279,10 @@
   .home-search-console .home-search-toolbar { gap: 4px; }
 }
 @media (max-width: 760px) {
+  .home-map-page .atlas-live-stage .atlas-overview {
+    top: calc(var(--graph-band-bottom) + var(--home-feedback-height, 0px) + 6px);
+    right: 12px;
+  }
   :root { --search-offset: 10px; --search-width: calc(100% - 12px); }
   .app-shell.home-shell .home-map-page .home-search-header > .home-search-band:not(.is-collapsed) {
     padding-inline: 6px;

@@ -78,8 +78,8 @@ export function AtlasTour({ replay, auto, onExit, startAt }: { replay: boolean; 
   const welcome = step === -1
   const last = step === steps.length - 1
   const [title, description] = welcome
-    ? zh ? ['初次探索星图？', '用 5 步熟悉星图、检索和下载。你可以边看边试，也可以随时跳过。']
-      : ['New to the atlas?', 'Explore the map, search and downloads in five steps. Try the controls as you go or skip at any time.']
+    ? zh ? ['初次探索星图？', '点光点看化合物，点连线看酶。也可以直接搜索名称或编号。']
+      : ['New to the atlas?', 'Select a dot for a compound or a line for enzymes. You can also search by name or ID.']
     : steps[step][zh ? 'zh' : 'en']
   return (
     <section className="atlas-tour" data-target={steps[step]?.target} aria-labelledby="atlas-tour-title">
@@ -95,7 +95,7 @@ export function AtlasTour({ replay, auto, onExit, startAt }: { replay: boolean; 
         {!last && <button type="button" onClick={close}>{zh ? '跳过' : 'Skip'}</button>}
         {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>{zh ? '上一步' : 'Back'}</button>}
         <button type="button" onClick={last ? close : () => setStep(step + 1)}>
-          {welcome ? (zh ? '开始引导' : 'Start tour') : last ? (zh ? '完成' : 'Finish') : (zh ? '下一步' : 'Next')}
+          {welcome ? (zh ? '开始 5 步引导' : 'Start 5-step tour') : last ? (zh ? '完成' : 'Finish') : (zh ? '下一步' : 'Next')}
         </button>
       </div>
     </section>

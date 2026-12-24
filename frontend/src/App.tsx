@@ -642,6 +642,7 @@ function App() {
               onOpenEnzyme={(id) => goTo('enzyme', id)}
               onOpenTool={openSearchTool}
               onOpenBlastTable={openBlastTable}
+              onOpenAssistant={view === 'home' && !parked && !assistantOpen ? () => setAssistantOpen(true) : undefined}
               onToggleQueue={toggleQueue}
               onQueueMany={queueEntities}
               openRecord={openRecord}
@@ -785,7 +786,7 @@ function App() {
         }}
         enzymeId={view === 'enzyme' ? selectedId ?? undefined : undefined}
         hidden={blastOpen || structureOpen}
-        floating={view !== 'search'}
+        floating={view === 'enzyme'}
         open={assistantOpen}
         setOpen={setAssistantOpen}
         searchSet={searchSet}

@@ -1325,3 +1325,20 @@ html[data-theme='light'] .search-page-info input {
   background: var(--tl-card);
   color: var(--tl-ink);
 }
+
+/* Keep controls legible against the cream toolbar and table headers. */
+html[data-theme='light'] .enzyme-topnav-slot .enzyme-back-button,
+html[data-theme='light'] .search-results-table .st-columns-toggle {
+  border-color: #ac9a72;
+  color: var(--tl-primary);
+  background: var(--tl-card);
+}
+html[data-theme='light'] .enzyme-record-context {
+  border-color: var(--tl-line);
+  color: var(--tl-title);
+}
+html[data-theme='light'] .enzyme-record-context i { color: var(--tl-ink-2); }
+html[data-theme='light'] .enzyme-record-context strong,
+html[data-theme='light'] .downloads-edit-fields,
+html[data-theme='light'] .downloads-template-toggle { color: var(--tl-gold); }
+html[data-theme='light'] .search-table-card-id { background: var(--tl-sub); }

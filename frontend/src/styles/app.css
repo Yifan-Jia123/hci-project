@@ -4991,7 +4991,6 @@ body:has(.home-map-page) {
   background: #f5f9fc;
 }
 
-.home-map-page .atlas-live-stage,
 .home-map-page.downloads-atlas-page,
 html[data-theme='dark'] .search-table-stage {
   background:
@@ -5001,6 +5000,12 @@ html[data-theme='dark'] .search-table-stage {
 
 .home-map-page .atlas-live-stage {
   --atlas-background-image: url("./galaxy.jpeg");
+  background-color: #050e22;
+  background-position: center;
+  background-size: cover;
+  background-image:
+    radial-gradient(ellipse at 53% 54%, #050f27cd, #06112aa8 53%, #020717e0 92%),
+    var(--atlas-background-image);
   position: relative;
   isolation: isolate;
   width: 100%;
