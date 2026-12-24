@@ -980,6 +980,15 @@ export type AssistantReply = {
   pathway?: { start: string; end: string } | null
 }
 
+export async function interpretPathway(question: string) {
+  return request<
+    | { status: 'search'; start: string; end: string; via: string[] }
+    | { status: 'unavailable' | 'clarify' | 'other' }
+  >('/assistant/pathway-intent', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+  })
+}
+
 export async function askDatabaseAssistant(body: {
   context: AssistantContext
   history: { question: string; answer: string; references: { kind: string; id: string }[] }[]

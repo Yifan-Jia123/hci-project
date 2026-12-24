@@ -22,6 +22,7 @@ start" when start == end. This rewrite:
     ``GROUP_`` strings, never "first reaction").
 """
 
+import re
 from typing import List, Dict, Tuple, Optional, Set
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,6 +35,7 @@ from app.models import (
 from app.schemas.pathway import PathwayCard, PathwaySegment
 from app.schemas.graph import GraphPayload
 from app.utils.compound_filters import displayable_compound_filters
+from app.utils.chinese_names import compound_name
 from app.services.graph_service import (
     DIRECTION_ALLOWS_SUBSTRATE_TO_PRODUCT,
     DIRECTION_ALLOWS_PRODUCT_TO_SUBSTRATE,
@@ -191,11 +193,16 @@ async def _resolve_token(db: AsyncSession, token: str, field: str) -> str:
     best-ranked member — normally the literal match, else the shortest-name
     generic metabolite of the family. Raises COMPOUND_NOT_FOUND otherwise.
     """
-    family = await resolve_compound_family(db, token)
+    # A stereo-specific endpoint must never fall back to another family member.
+    query = compound_name(token)
+    stereo = re.match(r"^\(\d+[RS]\)-", query)
+    family = await resolve_compound_family(db, query)
+    if stereo:
+        family = [c for c in family if c.name.casefold() == query.casefold()]
     if family:
         return family[0].compound_id
 
-    candidates = await suggest_displayable_compounds(db, token, limit=5)
+    candidates = await suggest_displayable_compounds(db, query, limit=5)
     raise PathwayInputError(
         "COMPOUND_NOT_FOUND",
         f"{FIELD_LABELS.get(field, field)}「{token}」未匹配到任何库内可检索化合物",

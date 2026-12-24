@@ -1,6 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { locateCommand, pathCommand } from '../src/lib/assistantPathway.ts'
+import { locateCommand, matchPathway, mayRequestPathway, pathCommand } from '../src/lib/assistantPathway.ts'
+
+test('resolve the two stereoisomers to separate database IDs and confirm fuzzy names', async () => {
+  const catalog = [{ english: 'limonene', zh: '柠檬烯', aliases: [] }]
+  const rows = ['R', 'S'].map(s => ({ name: '(4' + s + ')-limonene', compoundId: 'id' + s }))
+  const request = pathCommand('给我一个4R柠檬烯到4S柠檬烯的通路')
+  const result = await matchPathway(request, catalog, async () => rows)
+  assert.deepEqual(result.command, { kind: 'search', start: 'idR', end: 'idS', via: [] })
+  const fuzzy = await matchPathway({ ...request, start: '4R柠檬稀' }, catalog, async q =>
+    q.includes('稀') ? [rows[0]] : rows)
+  assert.equal(fuzzy.command, undefined)
+  assert.deepEqual(fuzzy.choices[0].command, result.command)
+})
+
+test('conversational pathway requests retain both stereochemical prefixes offline', () => {
+  const text = '给我一个4R柠檬烯到4S柠檬烯的通路'
+  assert.equal(mayRequestPathway(text), true)
+  assert.deepEqual(pathCommand(text), { kind: 'search', start: '4R柠檬烯', end: '4S柠檬烯', via: [] })
+  assert.equal(mayRequestPathway('目标是 B，起点是 A，有通路吗？'), true)
+  assert.equal(mayRequestPathway('不要查从 A 到 B 的通路'), false)
+  assert.equal(mayRequestPathway('如何使用通路检索？'), false)
+})
 
 test('map follow-up reuses the query even when enzymes precede compound hits', () => {
   const reply = { searchQuery: '柠檬烯', references: [

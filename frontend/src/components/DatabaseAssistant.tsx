@@ -5,13 +5,14 @@ import { ArrowRight, Bot, ChevronRight, CircleCheck, CircleHelp, CircleAlert, In
 import { NodeLinkSpin } from './GraphLoader'
 import { useCachedState } from '../lib/browserCache'
 import { assistantShortcuts } from '../lib/assistantShortcuts'
+import { structureInput } from '../lib/assistantStructure'
 import { articleFor, helpRequest, topicKeys, type HelpDestination, type Topic, type TourTarget } from '../lib/assistantHelp'
-import { askDatabaseAssistant, loadTableOrganisms } from '../api'
+import { askDatabaseAssistant, interpretPathway, loadTableOrganisms, suggestCompounds } from '../api'
 import catalog from '../../../backend/app/data/chinese_names.json'
 import { matchingOrganisms, mergeFilters, parseSearch, type LibraryFilters, type SearchPlan } from '../lib/assistantSearch'
 import { organismLabel } from '../lib/chineseNames'
 import { sourceLabel } from '../lib/sourceLabels'
-import { locateCommand, pathCommand, type PathCommand, type PathResult } from '../lib/assistantPathway'
+import { locateCommand, matchPathway, mayRequestPathway, pathCommand, type PathChoice, type PathCommand, type PathResult } from '../lib/assistantPathway'
 import type { AssistantContext, AssistantReply } from '../api'
 import { useLang, translate } from '../lib/i18n'
 
@@ -19,6 +20,7 @@ type Message = {
   help?: Topic | 'index'
   search?: { query?: string; note: string }
   path?: PathResult
+  choices?: PathChoice[]
   queueResult?: QueueResult
   question: string
   reply?: AssistantReply
@@ -69,6 +71,7 @@ export function DatabaseAssistant({
   onOpenEnzyme,
   onOpenCompound,
   onSearch,
+  onStructure,
   onOpenPathway,
 }: {
   onHelp: (target: HelpDestination | TourTarget, guided: boolean) => void
@@ -90,6 +93,7 @@ export function DatabaseAssistant({
   onOpenEnzyme: (id: string) => void
   onOpenCompound: (id: string) => void
   onSearch: (query: string) => void
+  onStructure: (notation: string) => void
   onOpenPathway: (start: string, end: string) => void
 }) {
   const { lang } = useLang()
@@ -172,8 +176,28 @@ export function DatabaseAssistant({
     setBusy(true)
     setMessages((current) => [...current, { question }])
     try {
+      const notation = !topic && !action && structureInput(question)
+      if (notation) {
+        const search = { note: zh ? '已打开结构检索，唯一匹配时自动查看相关酶。' : 'Opened structure search. A unique match opens related enzymes.' }
+        setMessages(current => [...current.slice(0, -1), { question, search }])
+        onStructure(notation)
+        return
+      }
       const previous = messages.at(-1)?.help
-      const help = topic ? { topic } : !action && helpRequest(question, previous === 'index' ? undefined : previous)
+      let command = action ?? pathCommand(question)
+      if (!topic && !action && (!command || command.kind === 'search') && mayRequestPathway(question)) {
+        const intent = await interpretPathway(question).catch(() => ({ status: 'unavailable' as const }))
+        if (intent.status === 'search') {
+          command = { kind: 'search', start: intent.start, end: intent.end, via: intent.via }
+        } else if (intent.status === 'other') {
+          command = undefined
+        } else if (intent.status === 'clarify' || !command) {
+          const path = { text: zh ? '你想从哪种化合物到哪种化合物？请按“从 A 到 B”说明方向。' : 'Which compounds should I search between? Specify the direction as “from A to B”.' }
+          setMessages(current => [...current.slice(0, -1), { question, path }])
+          return
+        }
+      }
+      const help = topic ? { topic } : !command && helpRequest(question, previous === 'index' ? undefined : previous)
       if (help) {
         setMessages(current => [...current.slice(0, -1), { question, help: help.topic }])
         if (help.topic !== 'index') {
@@ -184,7 +208,21 @@ export function DatabaseAssistant({
         return
       }
       const lookup = messages.slice().reverse().find(message => message.reply)?.reply
-      const command = action ?? pathCommand(question) ?? locateCommand(question, lookup)
+      command ??= locateCommand(question, lookup)
+      if (command?.kind === 'search') {
+        const match = await matchPathway(command, catalog.compounds, suggestCompounds).catch(() => null)
+        if (match?.choices) {
+          const path = { text: zh ? '「' + match.token + '」有相近记录，请选择后继续检索。' : 'Select a match for ' + match.token + ' to continue.' }
+          setMessages(current => [...current.slice(0, -1), { question, path, choices: match.choices }])
+          return
+        }
+        if (match?.command) {
+          const path = await runPath(match.command)
+          const text = match.names.join(' → ') + '\n' + path.text
+          setMessages(current => [...current.slice(0, -1), { question, path: { ...path, text } }])
+          return
+        }
+      }
       if (command) {
         const path = command.kind === 'locate' && !command.query
           ? { text: zh ? '请告诉我要标出的名称或编号，也可以点击检索结果下方的图谱按钮。' : 'Specify a name or ID, or use the map button below a search result.' }
@@ -398,6 +436,14 @@ export function DatabaseAssistant({
                 {message.path && <div className="database-assistant-answer assistant-path" role="status">
                   <OperationTitle title={zh ? '图谱操作' : 'Map action'} state={message.path.state ?? (message.path.active ? 'done' : 'info')} />
                   <p>{message.path.text}</p>
+                  {message.choices && <div className="database-assistant-references">
+                    {message.choices.map(({ hit, command }) => (
+                      <button key={hit.compoundId} type="button" disabled={busy}
+                        onClick={() => void ask(hit.name, command)}>
+                        <span>{hit.name}<small>{hit.compoundId}</small></span><ChevronRight size={16} />
+                      </button>
+                    ))}
+                  </div>}
                   {message.path.routes && graph && graph.routeQuery === message.path.query && index === messages.length - 1 && (
                     <>
                       <div className="assistant-routes">
@@ -458,7 +504,11 @@ export function DatabaseAssistant({
                       </div>
                     )}
                     {message.reply.searchQuery && (
-                      <button className="database-assistant-search" type="button" onClick={() => onSearch(message.reply!.searchQuery)}>
+                      <button className="database-assistant-search" type="button" onClick={() => {
+                        const notation = structureInput(message.question)
+                        if (notation) onStructure(notation)
+                        else onSearch(message.reply!.searchQuery)
+                      }}>
                         {lang === 'zh' ? '在检索页查看完整结果' : 'View full search results'} <ArrowRight size={14} />
                       </button>
                     )}

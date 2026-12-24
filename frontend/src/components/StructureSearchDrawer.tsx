@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { inchikeyPattern } from './SearchConsole'
+import { inchikeyPattern } from '../lib/assistantStructure'
 import { Beaker, CornerDownLeft, ExternalLink, Loader2, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { searchStructureByInchikey, type StructureSearchCompoundHit } from '../api'
 import { useLang, useT } from '../lib/i18n'
@@ -24,11 +24,13 @@ export function StructureSearchDrawer({
   guide,
   open,
   initialText,
+  autoSearch,
   onTransferChebi,
 }: {
   guide?: React.ReactNode
   open: boolean
   initialText?: string
+  autoSearch?: boolean
   /** Continue to the library search using the matched compound's ChEBI accession. */
   onTransferChebi?: (chebiId: string) => void
 }) {
@@ -128,8 +130,17 @@ export function StructureSearchDrawer({
     [],
   )
 
-  const analyzeCurrentStructure = async () => {
+  const pending = useRef(false)
+  const active = useRef(0)
+  useEffect(() => {
+    pending.current = Boolean(open && autoSearch && initialText)
+    return () => { active.current++ }
+  }, [open, autoSearch, initialText])
+
+  const analyzeCurrentStructure = async (automatic = false) => {
     if (loading) return
+    pending.current = false
+    const run = ++active.current
     setLoading(true)
     setError(null)
     setCompounds(null)
@@ -140,6 +151,7 @@ export function StructureSearchDrawer({
     try {
       if (text && !byKey) {
         await ketcher.setMolecule(text)
+        if (run !== active.current) return
         setNotation('')
       }
       const smiles = byKey ? '' : String(await ketcher.getSmiles()).trim()
@@ -160,11 +172,17 @@ export function StructureSearchDrawer({
       }
 
       const payload = await searchStructureByInchikey(inchikey)
+      if (run !== active.current) return
       setCurrentSmiles(smiles)
       setCurrentInchikey(inchikey)
       setCompounds(payload.compounds)
       setStatus(payload.compounds.length > 0 ? 'Search complete' : 'No compound matched this structure')
+      if (automatic && payload.compounds.length === 1) {
+        const target = chebiTarget(payload.compounds[0])
+        if (target) onTransferChebi?.(target)
+      }
     } catch (err) {
+      if (run !== active.current) return
       const message = err instanceof Error ? err.message : 'Unknown error'
       setError(message)
       setStatus('Search failed')
@@ -172,6 +190,12 @@ export function StructureSearchDrawer({
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (pending.current && notation === initialText && !loading && (byKey || editorReady)) {
+      void analyzeCurrentStructure(true)
+    }
+  }, [open, autoSearch, initialText, notation, loading, byKey, editorReady])
 
   const clearCanvas = async () => {
     setNotation('')
