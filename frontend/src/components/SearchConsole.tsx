@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ClipboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Dna, Hexagon, Route, Search, X } from 'lucide-react'
 import { useLang, useT } from '../lib/i18n'
@@ -25,9 +25,21 @@ function SearchModes({ mode, onSelect }: { mode: Mode; onSelect: (next: Mode) =>
     ['structure', Hexagon, zh ? '结构' : 'Structure', t('Structure search')],
   ] as const
 
+  const label = zh ? '检索方式' : 'Search mode'
+  const dropdown = <SearchDropdown className="home-search-modes" label={label}
+    value={mode} options={options} onSelect={onSelect} />
+  if (mode === 'blast' || mode === 'structure') return dropdown
   return (
-    <SearchDropdown className="home-search-modes" label={zh ? '检索方式' : 'Search mode'}
-      value={mode} options={options} onSelect={onSelect} />
+    <div className="search-mode-picker">
+      {dropdown}
+      <div className="search-mode-shortcuts" role="group" aria-label={label}>
+        {options.map(([key, Icon, text, description]) => key !== mode && (
+          <button key={key} type="button" title={description} aria-label={description} onClick={() => onSelect(key)}>
+            <Icon size={16} aria-hidden="true" />{text}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -39,6 +51,7 @@ export function SearchConsole({ mode, onModeChange, onOpenTool, views, children 
   children: ReactNode
 }) {
   const body = useRef<HTMLDivElement>(null)
+  const [showModes, setShowModes] = useState(false)
   function selectPage(next: PageMode) {
     onModeChange(next)
     requestAnimationFrame(() => body.current?.querySelector<HTMLInputElement>('.home-search-input, .pw-slot-input')?.focus())
@@ -61,7 +74,19 @@ export function SearchConsole({ mode, onModeChange, onOpenTool, views, children 
     event.preventDefault()
   }
   return (
-    <div className={`home-search-console is-${mode}`}>
+    <div className={`home-search-console is-${mode}`} data-show-modes={showModes || undefined}
+      onFocus={event => { if (event.target instanceof HTMLInputElement) setShowModes(true) }}
+      onBlur={event => {
+        // Keep the clicked shortcut mounted throughout the input → button focus transfer.
+        if (!event.currentTarget.contains(event.relatedTarget)) setShowModes(false)
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+        if (event.target instanceof Element && event.target.closest('.search-mode-shortcuts')) {
+          body.current?.querySelector<HTMLInputElement>('input')?.focus()
+        }
+        setShowModes(false)
+      }}>
       <div className="home-search-toolbar">
         <SearchModes mode={mode} onSelect={select} />
         <div className="home-search-toolbar-right">{views}</div>

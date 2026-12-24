@@ -1,0 +1,160 @@
+/* Latin first so that mixed labels retain the same numerals in both languages. */
+:root {
+  --atlas-ui: "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI",
+    "Microsoft YaHei", system-ui, sans-serif;
+  --atlas-title: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC",
+    "Noto Serif CJK SC", "STSong", "SimSun", serif;
+  --atlas-record: Cambria, var(--atlas-title);
+  --atlas-mono: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, "Liberation Mono",
+    "Noto Sans SC", "Microsoft YaHei UI", monospace;
+  --type-page: clamp(21px, 1.5vw + 6px, 27px);
+  --type-section: clamp(19px, 1vw + 8px, 22px);
+  --type-record: 17px;
+  --type-caption: 13px;
+}
+
+/* Display type is reserved for destinations, section names and short titles. */
+h1, h2, h3, h4,
+.global-nav .global-nav-tab,
+.home-map-page .graph-filter-title,
+.home-map-page .graph-filter-sidebar .mapping-pill > button,
+.atlas-guide > strong,
+.drawer-guide > strong,
+.database-assistant-title,
+.download-dialog-heading > b,
+.pw-drawer-header > div > strong,
+.app-shell:not(.home-shell) .downloads-tabbar .downloads-tab {
+  font-family: var(--atlas-title);
+}
+
+@media (min-width: 961px) {
+  .global-nav .global-nav-tab {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: .035em;
+  }
+  .global-nav .global-nav-tab.is-active { font-weight: 750; }
+}
+
+.atlas-tour h2,
+.home-map-page .home-filter-head .graph-filter-title,
+.search-table-empty-state h2,
+.search-table-no-results h3,
+.app-shell:not(.home-shell) .downloads-page .downloads-sidebar .panel-header h2 {
+  font-size: var(--type-section);
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+
+.home-map-page .graph-filter-sidebar .mapping-pill > button {
+  font-size: 16px;
+  letter-spacing: .025em;
+}
+
+/* Keep interactive labels and dense data legible at small sizes. */
+.global-nav-downloads-badge,
+.global-nav-lang-option,
+.home-map-page .home-filter-label,
+.search-results-table th,
+.search-dropdown button,
+.atlas-tour-label,
+.atlas-tour-actions button {
+  font-family: var(--atlas-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-map-page .home-filter-label,
+.search-dropdown button,
+.home-map-page .atlas-tool,
+.home-map-page .atlas-focus button,
+.search-table-card-check,
+.search-table-ec-caption {
+  font-weight: 500;
+}
+
+.atlas-tour-label,
+.search-table-card-id small,
+.search-table-ec-caption {
+  font-size: var(--type-caption);
+  letter-spacing: .035em;
+  text-transform: none;
+}
+
+.atlas-tour p, .atlas-guide p {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* Scientific names use a compact serif with lining figures. */
+.home-map-page .home-map-node text,
+.home-map-page .popover-heading > strong,
+.home-map-page .live-enzyme-stack > .stack-heading > strong,
+.home-map-page .enzyme-card h3,
+.search-table-card-titles h3,
+.search-table-name-link,
+.search-table-summary-query strong,
+.app-shell:not(.home-shell) .downloads-enzyme-name,
+.enzyme-reference-title {
+  font-family: var(--atlas-record);
+  font-variant-numeric: lining-nums;
+}
+
+.home-map-page .popover-heading > strong,
+.home-map-page .live-enzyme-stack > .stack-heading > strong,
+.search-table-card-titles h3 {
+  font-size: var(--type-record);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* Preserve the graph's user-controlled label size and zoom. */
+.home-map-page .home-edge-label,
+.home-map-page .expanded-edge-label,
+.popover-id,
+.compound-smiles code,
+.search-table-card-id strong,
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot,
+.enzyme-atlas-page .detail-facts .record-id,
+.enzyme-atlas-page .amino-sequence-row,
+code, pre {
+  font-family: var(--atlas-mono);
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+}
+
+.search-table-card-id strong,
+.search-results-table .st-uniprot .st-mono,
+.app-shell:not(.home-shell) .downloads-enzyme-uniprot {
+  font-weight: 600;
+}
+
+.search-table-name-link,
+.app-shell:not(.home-shell) .downloads-enzyme-name {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.search-table-card-titles h3 { font-size: clamp(17px, 1.25vw, 18px); }
+.search-table-card-titles p, .search-results-table td.st-organism {
+  line-height: 1.45;
+}
+.search-results-table thead th, .search-table-result-count strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .025em;
+}
+.search-results-table .st-mono,
+.search-table-ec-chip, .search-table-ec-text {
+  font: 13.5px/1.4 var(--atlas-mono);
+  font-variant-numeric: tabular-nums;
+}
+.search-table-card-id strong, .search-results-table .st-uniprot .st-mono {
+  letter-spacing: .02em;
+}
+.search-table-summary-query strong { font-size: var(--type-record); }
+.home-map-page .popover-fields strong {
+  font: 14px/1.4 var(--atlas-mono);
+  font-variant-numeric: tabular-nums;
+}
+.search-table-card-titles h3:lang(zh), .search-table-name-link:lang(zh) {
+  font-family: Cambria, Georgia, var(--atlas-ui);
+}

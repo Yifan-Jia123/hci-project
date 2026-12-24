@@ -17,8 +17,8 @@ from app.routers import (
 )
 
 app = FastAPI(
-    title="IGEM Metabolic Pathway Database",
-    description="Terpene Atlas — enzyme-reaction-compound graph database",
+    title="Starase Atlas",
+    description="Starase Atlas — enzyme-reaction-compound graph database",
     version="0.1.0",
 )
 

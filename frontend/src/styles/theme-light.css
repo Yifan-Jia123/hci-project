@@ -144,17 +144,13 @@ html[data-theme='light'] .home-map-page .home-map-node.neighbor .home-map-node-d
   stroke-width: 0.22;
 }
 
-/* 选中/高亮：颜色不变，深金色细外环（环只在浅色模式挂载，见 graphExperience）。 */
+/* 纸面主题用深金色外环。 */
 html[data-theme='light'] .home-map-page .home-map-node:is(.selected, .highlighted) .home-map-node-dot {
   stroke: none;
 }
 
 html[data-theme='light'] .home-map-page .home-map-node-ring {
-  fill: none;
   stroke: var(--tl-ring);
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
 }
 
 /* 搜到的那个化合物：半径已由 graphExperience 放大（SEARCH_ANCHOR_SCALE）。纸本底上再给
@@ -722,10 +718,6 @@ html[data-theme='light'] .home-map-page .home-scope-feedback {
   background: var(--tl-card);
   border-color: var(--tl-line);
   box-shadow: 0 14px 32px rgba(31, 42, 58, 0.14);
-  color: var(--tl-ink-2);
-}
-html[data-theme='light'] .home-map-page .home-scope-feedback.scope-loading {
-  border-color: var(--tl-line);
   color: var(--tl-ink-2);
 }
 html[data-theme='light'] .scope-query { color: var(--tl-gold); }

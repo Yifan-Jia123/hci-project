@@ -50,7 +50,7 @@ test('assistant dock preserves the draft and gives the page its own space', asyn
   assert.equal(await page.locator('.database-assistant-trigger').count(), 0)
 })
 
-test('graph search and selection retain the star gradient without a heavy ring', async t => {
+test('graph previews identify a node before selection dims the sky and opens its details', async t => {
   const page = await newPage(t, 1440)
   const graph = {
     nodes: [{ compoundId: 'CHEBI:15384', name: 'limonene' }],
@@ -62,16 +62,30 @@ test('graph search and selection retain the star gradient without a heavy ring',
   await page.goto('/')
   const dot = page.locator('.home-map-node-dot').first()
   await dot.waitFor()
-  for (const state of ['highlighted', 'selected', 'pathway', 'highlighted selected']) {
-    const style = await dot.evaluate((element, state) => {
-      const node = element.parentElement
-      node.setAttribute('class', 'home-map-node ' + state)
-      const computed = getComputedStyle(element)
-      return { fill: computed.fill, width: parseFloat(computed.strokeWidth) }
-    }, state)
-    assert.match(style.fill, /#home-star/, state)
-    assert.ok(style.width < 1, state)
-  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const sky = page.locator('.atlas-live-stage')
+  const opacity = () => sky.evaluate(el => Number(getComputedStyle(el, '::before').opacity))
+  const hint = page.locator('.map-node-hint')
+  assert.equal(await opacity(), 0)
+  await dot.hover()
+  await hint.waitFor()
+  assert.match(await hint.innerText(), /limonene/)
+  assert.equal(await hint.getAttribute('data-id'), 'CHEBI:15384')
+  assert.equal(await page.locator('.compound-structure, .popover-fields').count(), 0)
+  assert.equal(await opacity(), 0)
+  await dot.click()
+  await page.locator('.live-compound-popover .compound-structure').waitFor()
+  assert.equal(await hint.isVisible(), false)
+  assert.ok(await opacity() > 0.5)
+  assert.match(await dot.evaluate(el => getComputedStyle(el).fill), /#home-star-selected/)
+  const ring = page.locator('.home-map-node.selected .home-map-node-ring')
+  assert.deepEqual(await ring.evaluate(el => {
+    const style = getComputedStyle(el)
+    return [style.fill, style.stroke, style.pointerEvents, style.vectorEffect]
+  }), ['none', 'rgb(255, 219, 128)', 'none', 'non-scaling-stroke'])
+  await page.locator('.popover-close-button').click()
+  assert.equal(await ring.count(), 0)
+  assert.equal(await opacity(), 0)
 })
 
 test('trace keeps the next hop clickable and restores the previous view on cancel', async t => {
@@ -151,6 +165,73 @@ async function settleSearchConsole(page) {
   })
 }
 
+test('selected graph labels stay clear of the detail panel and search summary after resize', async t => {
+  const page = await newPage(t, 1366)
+  await page.goto('/?q=P11712')
+  await page.locator('.home-scope-feedback').waitFor()
+  assert.equal(await page.locator('.atlas-live-stage').getAttribute('data-reading'), 'true')
+  const skip = page.locator('.atlas-tour').getByText('跳过')
+  if (await skip.isVisible()) await skip.click()
+  assert.equal(await page.getByText('知道了', { exact: true }).count(), 0)
+  await page.locator('.home-map-node-dot').first().press('Enter')
+  const card = page.locator('.live-compound-popover')
+  await card.waitFor()
+  for (const [width, height] of [[1366, 768], [1024, 768], [390, 844], [320, 640], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await settleSearchConsole(page)
+    await page.waitForFunction(() => {
+      const box = selector => document.querySelector(selector)?.getBoundingClientRect()
+      const panel = box('.live-compound-popover')
+      const summary = box('.home-scope-feedback')
+      const overview = box('.atlas-overview')
+      const clear = (a, b) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom
+      if (!panel || !summary || !overview || !clear(overview, summary) || !clear(panel, summary)) return false
+      if (panel.left < 0 || panel.right > innerWidth || panel.bottom > innerHeight || panel.height < 90) return false
+      return ['.home-map-node-dot', '.home-map-node-name'].every(selector => {
+        const target = box('.home-map-node.selected ' + selector)
+        return target && target.left >= 0 && target.right <= innerWidth && target.top >= summary.bottom &&
+          target.bottom < innerHeight && clear(target, panel) && clear(target, overview)
+      })
+    })
+  }
+  await card.locator('.panel-hide-button').click()
+  await page.locator('.atlas-dock-tab').click()
+  await card.waitFor()
+})
+
+test('one progress message, explicit graph sampling and context-aware result controls', async t => {
+  const page = await newPage(t, 1366)
+  let release
+  const pause = new Promise(resolve => { release = resolve })
+  await page.route('**/graph/map-scope', async route => {
+    await pause
+    await route.continue()
+  })
+  await page.goto('/?q=synthase')
+  const status = page.locator('.map-search-transition')
+  try {
+    await page.getByText('正在检索数据库…', { exact: true }).waitFor()
+    assert.equal(await page.locator('.home-map-feedback:visible, .home-scope-feedback:visible').count(), 1)
+  } finally {
+    release()
+  }
+  const results = page.getByRole('button', { name: '查看全部结果', exact: true })
+  await results.waitFor()
+  assert.equal(await status.count(), 0)
+  assert.match(await page.locator('.scope-count').innerText(), /候选酶 200 个（已达上限）.*12 个代表酶/)
+  await results.click()
+  await page.locator('.search-table-card').first().waitFor()
+  await page.locator('.search-pagination').waitFor()
+  await chooseView(page, '列表')
+  await page.goto('/?q=P11712')
+  await results.click()
+  await page.locator('.search-results-table tbody tr').first().waitFor()
+  assert.equal(await page.locator('.search-table-batch-slot, .search-pagination').count(), 0)
+  await page.goto('/search?q=zzzNoSuchEntry12345')
+  await page.locator('.search-table-no-results').waitFor()
+  assert.equal(await page.locator('.search-table-batch-slot, .search-pagination').count(), 0)
+})
+
 test('map controls clear the sidebar and expanded details fit the available space', async t => {
   const page = await newPage(t, 1366)
   await page.setViewportSize({ width: 1366, height: 768 })
@@ -181,11 +262,25 @@ test('map controls clear the sidebar and expanded details fit the available spac
   assert.ok(await page.locator('.compound-smiles code').innerText())
   await page.locator('.popover-close-button').click()
 
-  // Pick the largest group in this data set. The first multi-edge can have
-  // only two entries, which cannot exercise the drawer's second page.
+  // The local Swiss-Prot-only dataset has no two-page merged group. Keep
+  // the real expansion and supply a deterministic second source for paging.
   const groups = page.locator('.home-edge-label')
   const sizes = (await groups.allTextContents()).map(label => Number(label.match(/×\s*(\d+)/)?.[1] ?? 0))
-  assert.ok(Math.max(...sizes) > 100, 'The graph needs a group spanning multiple pages')
+  if (Math.max(...sizes) <= 100) {
+    await page.route('**/graph/edge-groups/*/edges*', async route => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const [edge] = json.data.edges
+      for (let i = 0; i < 200; i++) {
+        const enzymeId = 'TEST-' + String(i).padStart(3, '0')
+        json.data.edges.push({
+          ...edge, edgeId: enzymeId, enzymeId, sourceType: 'trembl',
+          card: { ...edge.card, enzymeId, uniprotId: enzymeId, sourceType: 'trembl' },
+        })
+      }
+      await route.fulfill({ response, json })
+    })
+  }
   await groups.nth(sizes.indexOf(Math.max(...sizes))).dispatchEvent('click')
   await page.locator('.live-enzyme-stack .enzyme-card').first().waitFor()
   await checkQueueIcon(page.locator('.live-enzyme-stack .card-check[aria-pressed=false]').first())
@@ -239,15 +334,20 @@ test('map controls clear the sidebar and expanded details fit the available spac
 
 test('enzyme details show identity once in the facts table and preserve actions and fonts', async t => {
   const page = await newPage(t, 1366)
+  const response = page.waitForResponse(r => r.url().endsWith('/api/v1/enzymes/ENZ000744') && r.ok())
   await page.goto('/enzymes/ENZ000744')
+  const { data } = await (await response).json()
   const detail = page.locator('.enzyme-detail-page')
   const facts = detail.locator('.detail-facts')
   await facts.waitFor()
   const text = await detail.innerText()
-  for (const value of ['ENZ000744', 'E0D7H5', 'Brassicicene C biosynthetic gene cluster protein 3', await facts.locator('dd').first().innerText()]) {
+  for (const value of ['ENZ000744', data.uniprotId, data.primaryName]) {
+    assert.ok(value)
     assert.equal(text.split(value).length - 1, 1, value)
   }
-  assert.match(await facts.getByRole('link', { name: 'E0D7H5' }).getAttribute('href'), /uniprot\.org\/uniprotkb\/E0D7H5/)
+  const url = new URL(await facts.getByRole('link', { name: data.uniprotId }).getAttribute('href'))
+  assert.match(url.hostname, /(^|\.)uniprot\.org$/)
+  assert.equal(url.pathname, '/uniprotkb/' + data.uniprotId)
   const queue = detail.locator('button[aria-pressed]').first()
   await queue.click()
   assert.equal(await queue.getAttribute('aria-pressed'), 'true')
@@ -255,9 +355,14 @@ test('enzyme details show identity once in the facts table and preserve actions 
   assert.equal(await queue.getAttribute('aria-pressed'), 'false')
   for (const language of ['中文', 'EN']) {
     await page.locator('.global-nav-lang-option').getByText(language).click()
-    const fonts = await detail.locator('h1, h3, button, dt, dd, a, code').evaluateAll(nodes =>
-      [...new Set(nodes.map(node => getComputedStyle(node).fontFamily))])
-    assert.equal(fonts.length, 1)
+    for (const [selector, family] of [
+      ['h1, h3', 'Georgia'], ['button, dt', 'Segoe UI'],
+      ['.detail-facts > div:first-child dd', 'Cambria'], ['.record-id, code', 'Cascadia Mono'],
+    ]) {
+      const fonts = await detail.locator(selector).evaluateAll(nodes =>
+        [...new Set(nodes.map(node => getComputedStyle(node).fontFamily.split(',')[0].replaceAll('"', '')))])
+      assert.deepEqual(fonts, [family], selector)
+    }
   }
   await page.setViewportSize({ width: 320, height: 780 })
   assert.ok(await facts.evaluate(el => el.scrollWidth <= el.clientWidth))
@@ -387,6 +492,11 @@ test('list views switch without refetching and batch selection survives paging',
   })
   await page.goto('/search?q=sample')
   await page.locator('.search-table-card').nth(6).waitFor()
+  const card = page.locator('.search-table-card').first()
+  assert.match(await card.evaluate(el => getComputedStyle(el).backgroundImage), /19, 41, 77/)
+  await page.locator('.global-nav-theme').click()
+  assert.equal(await card.evaluate(el => getComputedStyle(el).backgroundImage), 'none')
+  await page.locator('.global-nav-theme').click()
   const scroller = page.locator('.search-table-scroll')
   const viewSwitch = page.locator('.search-table-page .search-result-view-switch')
   const trigger = viewSwitch.getByRole('button')
@@ -422,7 +532,7 @@ test('list views switch without refetching and batch selection survives paging',
   assert.equal(await firstRow.locator('td.st-check input').isChecked(), false)
   await firstRow.locator('td.st-check input').check()
   assert.equal(await firstRow.evaluate(el => el.classList.contains('is-batch-selected')), true)
-  assert.equal(await firstRow.locator('td.st-check').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(248, 239, 207)')
+  assert.equal(await firstRow.locator('td.st-check').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(52, 68, 103)')
   assert.match(await page.locator('.search-table-batch-bar').innerText(), /已选择 1 条/)
   assert.equal(await firstRow.locator('.search-table-ec-text').count(), 2)
   assert.equal(await firstRow.locator('.search-table-ec-more').innerText(), '+1')
@@ -762,6 +872,13 @@ test('homepage search console switches modes in place and remembers both drafts'
   assert.equal(await page.locator('.home-search-go').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(242, 195, 93)')
 
   await inputLocator.focus()
+  const shortcuts = page.locator('.search-mode-shortcuts')
+  await shortcuts.waitFor()
+  assert.deepEqual(await shortcuts.locator('button').allInnerTexts(), ['通路', 'BLAST', '结构'])
+  await inputLocator.press('Escape')
+  assert.equal(await shortcuts.isVisible(), false)
+  await inputLocator.blur()
+  await inputLocator.focus()
   await page.waitForTimeout(180)
   assert.match(await page.locator('.home-search-field').evaluate(el => getComputedStyle(el).boxShadow), /198, 137, 34/)
   await inputLocator.fill('柠檬烯')
@@ -770,7 +887,7 @@ test('homepage search console switches modes in place and remembers both drafts'
   const beforeCamera = await camera.getAttribute('transform')
   const beforeGraphCount = graphRequests.length
 
-  await chooseMode(page, '通路检索')
+  await shortcuts.getByRole('button', { name: '通路检索' }).click()
   const form = page.locator('.home-pathway-form')
   await form.waitFor()
   assert.equal(await inputLocator.count(), 0)
@@ -901,6 +1018,7 @@ test('search menus support keyboard navigation, dismissal and full-width suggest
   await view.click()
   assert.equal(await mode.getAttribute('aria-expanded'), 'false')
   await page.locator('.home-search-input').fill('limo')
+  assert.equal(await page.locator('.search-mode-shortcuts').isVisible(), false)
   assert.equal(await view.getAttribute('aria-expanded'), 'false')
   await checkSuggestionWidth(page, '.home-search-suggestions')
   await mode.press('ArrowDown')
@@ -1128,15 +1246,15 @@ test('pages stay at the bottom, reach the last match and reuse recently viewed r
   assert.equal(await page.locator('.search-table-card').count(), 7)
   await numbers.last().click()
   await ready(7)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await bottom()
   const input = page.locator('.search-table-search-bar input')
   await input.fill('short')
   await input.press('Enter')
-  await ready(0)
+  await bar.waitFor({ state: 'detached' })
+  await first.filter({ hasText: /^Result 0$/ }).waitFor()
   assert.equal(await page.locator('.search-table-card').count(), 1)
-  await bottom()
-  await page.setViewportSize({ width: 320, height: 720 })
-  await bottom()
-  assert.ok(await numbers.first().isDisabled() && await numbers.last().isDisabled())
+  assert.equal(await bar.count(), 0)
 })
 
 test('table retains all organism choices after refresh and opens the listed references', async t => {

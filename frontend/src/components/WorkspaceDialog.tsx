@@ -47,7 +47,7 @@ export function WorkspaceDialog({ dialog }: { dialog: RefObject<HTMLDialogElemen
             setMessage('')
           }}>
             <option value="cards">{zh ? '卡片' : 'Cards'}</option>
-            <option value="table">{translate('Table')}</option>
+            <option value="table">{translate('List')}</option>
           </select>
         </label>
         <label>{zh ? '每页记录数' : 'Records per page'}

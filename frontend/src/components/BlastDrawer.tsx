@@ -330,11 +330,11 @@ export function BlastDrawer({
             <div className="blast-view-bar">
               <div className="blast-view-copy">
                 <strong>{t("Review in the library results")}</strong>
-                <span>{t('Shown with the same table / map views as a keyword search — the filters work there too.')}</span>
+                <span>{t('View hits as a graph, list or cards. Keyword search filters also apply.')}</span>
               </div>
               <div className="blast-view-actions">
                 <button type="button" className="blast-view-action" onClick={() => onOpenResults(payload, 'table')}>
-                  {t("Table results")} <ArrowUpRight size={13} />
+                  {t("View all results")} <ArrowUpRight size={13} />
                 </button>
                 <button type="button" className="blast-view-action map" onClick={() => onOpenResults(payload, 'map')}>
                   {t("View on map")} <ArrowUpRight size={13} />

@@ -3,7 +3,7 @@
   right: calc(20px + var(--open-graph-drawer, 0px));
   bottom: 20px;
   z-index: 70;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--atlas-ui);
 }
 
 .database-assistant-trigger {

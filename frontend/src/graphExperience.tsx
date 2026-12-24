@@ -593,7 +593,6 @@ export function CompoundGraphHome({
   onResetHome,
   searchSet,
   onSearchSetChange,
-  tourActive,
   onQueueMany,
 }: {
   /**
@@ -635,8 +634,6 @@ export function CompoundGraphHome({
   /** 搜索集（检索范围，`[]` = 全部）。图上的取数、联想、scope 检索、展开、通路都按它圈定。 */
   searchSet: string[]
   onSearchSetChange: (next: string[]) => void
-  /** 新手引导在场时不显示静态提示气泡。 */
-  tourActive?: boolean
 }) {
   const t = useT()
   const [graph, setGraph] = useState<HomeGraphData | null>(null)
@@ -670,7 +667,10 @@ export function CompoundGraphHome({
   const [assistantFocus, setAssistantFocus] = useState<{ card: HomePathwayCard; step?: number } | null>(null)
   const beforeStep = useRef<{ camera: Point; zoom: number } | null>(null)
   const restoreStep = useRef(false)
-  const [pathwaySearchLoading, setPathwaySearchLoading] = useState(false)
+  const [pendingSearch, setPendingSearch] = useState<'enzyme' | 'blast' | 'pathway' | null>(null)
+  const pathwaySearchLoading = pendingSearch === 'pathway'
+  const enzymeSearchLoading = pendingSearch === 'enzyme'
+  const blastLoading = pendingSearch === 'blast'
   /** Soft business errors surfaced into the composer (SAME_COMPOUND & friends). */
   const [pathwayError, setPathwayError] = useState<string | null>(null)
   /** The search console can be collapsed into a compact summary pill so the map
@@ -701,7 +701,7 @@ export function CompoundGraphHome({
    *  than display:none — the latter cannot be transitioned, and unmounting would
    *  drop the filter-menu open/closed state. */
   const [inlineControls, setInlineControls] = useState(() => window.matchMedia('(max-width: 760px)').matches)
-  const [filtersOpen, setFiltersOpen] = useState(!inlineControls)
+  const [filtersOpen, setFiltersOpen] = useState(() => !inlineControls && window.innerHeight > 540)
   const [controlsOpen, setControlsOpen] = useState(false)
   const controlsButtonRef = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
@@ -735,13 +735,18 @@ export function CompoundGraphHome({
   }, [controlsOpen, inlineControls, filtersOpen, hidden])
   useEffect(() => {
     const narrow = window.matchMedia('(max-width: 760px)')
+    const short = window.matchMedia('(max-height: 540px)')
     const sync = () => {
-      setFiltersOpen(!narrow.matches)
+      setFiltersOpen(!narrow.matches && !short.matches)
       setInlineControls(narrow.matches)
       setControlsOpen(false)
     }
     narrow.addEventListener('change', sync)
-    return () => narrow.removeEventListener('change', sync)
+    short.addEventListener('change', sync)
+    return () => {
+      narrow.removeEventListener('change', sync)
+      short.removeEventListener('change', sync)
+    }
   }, [])
   /** The composer unmounts every time it collapses (after a run, or by hand via
    *  the launcher), so its slot text has to live up here — otherwise backing out
@@ -795,8 +800,7 @@ export function CompoundGraphHome({
     reactionCount?: number
   } | null>(null)
   const [noResult, setNoResult] = useState(false)
-  const [noResultMessage, setNoResultMessage] = useState<{ reverse?: PathwayComposerPayload; key: string; params?: Record<string, string | number> } | null>(null)
-  const [enzymeSearchLoading, setEnzymeSearchLoading] = useState(false)
+  const [noResultMessage, setNoResultMessage] = useState<{ reverse?: PathwayComposerPayload; blast?: boolean; key: string; params?: Record<string, string | number> } | null>(null)
   /** Active BLAST scope: the map shows the hit enzymes' neighbourhood subgraph. */
   const [blastScope, setBlastScope] = useState<{ sessionId: number; queryLength: number; searchedSubjects: number; threshold: number; hits: number } | null>(null)
   const [blastHitMap, setBlastHitMap] = useState<Map<string, BlastHit>>(new Map())
@@ -809,7 +813,6 @@ export function CompoundGraphHome({
    *  独立于 `highlightedNodeIds`：后者被点选、通路、连星等手势反复改写甚至清空，
    *  而这个只在一次新检索里重设 —— 放大标记必须比高亮活得久。 */
   const [searchAnchorIds, setSearchAnchorIds] = useState<Set<string>>(new Set())
-  const [blastLoading, setBlastLoading] = useState(false)
   const { lang } = useLang()
   const [order, setOrder] = useState<DisplayOrder | null>(null)
   const displayOrder = order ?? (lang === 'zh' ? 'zh' : 'original')
@@ -822,15 +825,9 @@ export function CompoundGraphHome({
   const [viewSwitch, setViewSwitch] = useState(0)
   const appliedViewSwitch = useRef(0)
   const [guideOpen, setGuideOpen] = useState(false)
-  const [intro, setIntro] = useState(() => {
-    try { return !localStorage.getItem('atlas.guideSeen') } catch { return false }
-  })
-  const dismissIntro = () => {
-    setIntro(false)
-    try { localStorage.setItem('atlas.guideSeen', '1') } catch { /* session only */ }
-  }
   const zh = lang === 'zh'
   const [panelCollapsed, setPanelCollapsed] = useState(false)
+  const [selectionNonce, setSelectionNonce] = useState(0)
   const [selectedOnly, setSelectedOnly] = useState(false)
   const [edgeLoadFailed, setEdgeLoadFailed] = useState(false)
   useEffect(() => {
@@ -896,7 +893,8 @@ export function CompoundGraphHome({
   const nodeDragRef = useRef<NodeDragState | null>(null)
   const panelDragRef = useRef<PanelDragState | null>(null)
   const compoundPanelRef = useRef<HTMLDivElement | null>(null)
-  const positionedCompoundNodeRef = useRef<string | null>(null)
+  const nodeHintRef = useRef<HTMLDivElement>(null)
+  const enzymeStackRef = useRef<HTMLDivElement>(null)
   const graphRef = useRef<HomeGraphData | null>(null)
   const positionsRef = useRef<Record<string, Point>>({})
   const nodeElementsRef = useRef(new Map<string, SVGGElement>())
@@ -939,6 +937,7 @@ export function CompoundGraphHome({
     // A new search set invalidates the result of the same URL, even if the
     // scope was changed on a detail page while the map was hidden.
     appliedMapSearchRef.current = null
+    cancelMapSearch()
     setLoading(true)
     setError(null)
     setFocusMode(null)
@@ -1079,19 +1078,26 @@ export function CompoundGraphHome({
       cameraRef.current = offset
       return
     }
-    const width = Math.min(overview.width, viewportSize.current.width / zoom)
-    const height = Math.min(overview.height, viewportSize.current.height / zoom)
-    const left = clamp((HOME_VIEWBOX_WIDTH - width) / 2 - offset.x / zoom, overview.left, overview.left + overview.width - width)
-    const top = clamp((HOME_VIEWBOX_HEIGHT - height) / 2 - offset.y / zoom, overview.top, overview.top + overview.height - height)
-    cameraRef.current = {
-      x: ((HOME_VIEWBOX_WIDTH - width) / 2 - left) * zoom,
-      y: ((HOME_VIEWBOX_HEIGHT - height) / 2 - top) * zoom,
+    // A detail panel needs room to center even the outermost node. Clip the
+    // overview frame to the graph when the viewport extends past its edges.
+    const inspecting = compoundPanelRef.current || enzymeStackRef.current
+    const width = viewportSize.current.width / zoom
+    const height = viewportSize.current.height / zoom
+    const project = (start: number, extent: number, visible: number, center: number, shift: number) => {
+      const travel = inspecting ? extent / 2 + visible / 4 : Math.max(0, (extent - visible) / 2)
+      const middle = start + extent / 2
+      const value = clamp(center - shift / zoom, middle - travel, middle + travel)
+      const from = Math.max(start, value - visible / 2)
+      return { shift: (center - value) * zoom, from, size: Math.min(start + extent, value + visible / 2) - from }
     }
+    const x = project(overview.left, overview.width, width, HOME_VIEWBOX_WIDTH / 2, offset.x)
+    const y = project(overview.top, overview.height, height, HOME_VIEWBOX_HEIGHT / 2, offset.y)
+    cameraRef.current = { x: x.shift, y: y.shift }
     cameraLayerRef.current?.setAttribute('transform', cameraTransform(cameraRef.current, zoom))
-    frame.setAttribute('x', String(left))
-    frame.setAttribute('y', String(top))
-    frame.setAttribute('width', String(width))
-    frame.setAttribute('height', String(height))
+    frame.setAttribute('x', String(x.from))
+    frame.setAttribute('y', String(y.from))
+    frame.setAttribute('width', String(x.size))
+    frame.setAttribute('height', String(y.size))
   }, [overview])
 
   useLayoutEffect(() => {
@@ -1217,7 +1223,6 @@ export function CompoundGraphHome({
    * 仍是逐酶的真值，筛选和下载都不受影响。
    */
   const expandedRenderUnits = useMemo(() => mergeAutoAnnotatedUnits(expandedEdgeGroups), [expandedEdgeGroups])
-  const enzymeStackRef = useRef<HTMLDivElement>(null)
   const stackPairKeyRef = useRef<string | null>(null)
   const selectedIds = new Set(selectedEdgeIds)
   const unitsByEdgeId = new Map<string, ExpandedEdgeGroup>()
@@ -1557,48 +1562,11 @@ export function CompoundGraphHome({
   }, [trimmedSearchValue, visibleSearchSuggestions, viewModel.nodes])
   const showSearchSuggestions = searchFocused && (trimmedSearchValue.length > 0 || history.length > 0)
   const detailPanelStyle: CSSProperties | undefined = panelPosition
-    ? { left: panelPosition.x, right: 'auto', '--drag-top': `${panelPosition.y}px` } as CSSProperties
+    ? { left: `clamp(8px, ${panelPosition.x}px, 100% - var(--detail-width) - 12px)`, right: 'auto', '--drag-top': `${panelPosition.y}px` } as CSSProperties
     : undefined
   const panelStyle: CSSProperties | undefined = panelPosition
     ? { left: panelPosition.x, top: panelPosition.y, right: 'auto', bottom: 'auto' }
     : undefined
-
-  useLayoutEffect(() => {
-    if (!selectedNodeId || selectedPairKey || panelCollapsed || hidden) {
-      if (!selectedNodeId || selectedPairKey) positionedCompoundNodeRef.current = null
-      return
-    }
-    if (positionedCompoundNodeRef.current === selectedNodeId) return
-    const panel = compoundPanelRef.current
-    const svg = svgRef.current
-    const stage = panel?.closest<HTMLElement>('.atlas-live-stage')
-    if (!panel || !svg || !stage) return
-    const nodeDot = svg.querySelector<SVGCircleElement>('.home-map-node.selected .home-map-node-dot')
-    const stageRect = stage.getBoundingClientRect()
-    const panelRect = panel.getBoundingClientRect()
-    const nodeRect = nodeDot?.getBoundingClientRect()
-    if (!nodeRect || panelRect.width < 1 || stageRect.width < 1) return
-    const anchor = {
-      x: nodeRect.left + nodeRect.width / 2 - stageRect.left,
-      y: nodeRect.top + nodeRect.height / 2 - stageRect.top,
-    }
-    const width = panelRect.width
-    const height = Math.max(panel.offsetHeight, panel.scrollHeight)
-    const margin = 8
-    const gap = 28
-    const minTop = panelSafeTop(stage, stageRect)
-    const maxTop = Math.max(minTop, stageRect.height - panelBottomInset(panel) - height)
-    const rightX = anchor.x + gap
-    const leftX = anchor.x - gap - width
-    const x = rightX + width <= stageRect.width - margin
-      ? rightX
-      : leftX >= margin
-        ? leftX
-        : clamp(anchor.x - width / 2, margin, Math.max(margin, stageRect.width - width - margin))
-    const y = clamp(anchor.y - height / 2, minTop, maxTop)
-    positionedCompoundNodeRef.current = selectedNodeId
-    setPanelPosition({ x, y })
-  }, [selectedNodeId, selectedPairKey, panelCollapsed, hidden])
 
   useEffect(() => {
     setLibrarySuggestions([])
@@ -1661,13 +1629,6 @@ export function CompoundGraphHome({
   const focusCameraOnNode = (compoundId: string, target: Point = { x: 38, y: 54 }) => {
     const point = positionsRef.current[compoundId]
     if (point) focusCameraOnPoint(point, target)
-  }
-
-  const focusCameraOnPair = (pair: PairEntry, target: Point = { x: 38, y: 54 }) => {
-    const source = positionsRef.current[pair.sourceId]
-    const targetNode = positionsRef.current[pair.targetId]
-    if (!source || !targetNode) return
-    focusCameraOnPoint({ x: (source.x + targetNode.x) / 2, y: (source.y + targetNode.y) / 2 }, target)
   }
 
   const expandFromNodeAtEdge = async (nodeId: string, direction: ExpansionDirection) => {
@@ -1752,9 +1713,11 @@ export function CompoundGraphHome({
     if (!matrix || !frame) return
     const inverse = matrix.inverse()
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse)
-    const box = frame.getBBox()
     const grab = event.target === frame
-      ? { x: point.x - box.x - box.width / 2, y: point.y - box.y - box.height / 2 }
+      ? {
+          x: point.x - HOME_VIEWBOX_WIDTH / 2 + cameraRef.current.x / zoomScaleRef.current,
+          y: point.y - HOME_VIEWBOX_HEIGHT / 2 + cameraRef.current.y / zoomScaleRef.current,
+        }
       : { x: 0, y: 0 }
     overviewDrag.current = { pointerId: event.pointerId, inverse, grab }
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -1949,7 +1912,7 @@ export function CompoundGraphHome({
       stageHeight: stageRect.height,
       width: panelRect.width,
       height: panelRect.height,
-      minTop: panelSafeTop(stage, stageRect),
+      minTop: mapHeaderBottom(stage, stageRect) + 12,
       bottomReserve: panelBottomInset(panel),
     }
     const originPoint = { x: panelRect.left - stageRect.left, y: panelRect.top - stageRect.top }
@@ -1992,6 +1955,7 @@ export function CompoundGraphHome({
     const request = ++pairSelectionRequest.current
     setEdgeLoadFailed(false)
     setPanelCollapsed(false)
+    setPanelPosition(null)
     setSelectedPairKey(pair.key)
     setExpandedEdges([])
     setExpandedLoading(false)
@@ -2002,7 +1966,7 @@ export function CompoundGraphHome({
     setSelectedLibraryItem(null)
     setHighlightedNodeIds(new Set())
     setSearchFeedback(null)
-    focusCameraOnPair(pair)
+    setSelectionNonce(value => value + 1)
     let nextEdges: HomeGraphEdge[]
     if (pair.edges.length > 0 && pair.edges.length === pair.count) {
       nextEdges = pair.edges
@@ -2264,7 +2228,7 @@ export function CompoundGraphHome({
     pairSelectionRequest.current += 1
     setExpandedLoading(false)
     setPanelCollapsed(false)
-    if (compoundId !== selectedNodeId) setPanelPosition(null)
+    setPanelPosition(null)
     setSelectedNodeId(compoundId)
     setSelectedPairKey(null)
     setExpandedEdges([])
@@ -2275,7 +2239,7 @@ export function CompoundGraphHome({
     setHighlightedEdgeIds(new Set())
     setHighlightedEdgeGroupIds(new Set())
     setSearchFeedback(null)
-    focusCameraOnNode(compoundId)
+    setSelectionNonce(value => value + 1)
   }
 
   const resetLayout = () => {
@@ -2368,7 +2332,7 @@ export function CompoundGraphHome({
         await selectPair(pair, { enzymeId: suggestion.enzymeId, reactionId: reaction.reactionId })
         setSearchFeedback(t('Focused enzyme: {name}', { name: detail.primaryName }))
       } else {
-        if (sourceId !== selectedNodeId) setPanelPosition(null)
+        setPanelPosition(null)
         setSelectedNodeId(sourceId)
         setSelectedPairKey(null)
         setExpandedEdges([])
@@ -2376,7 +2340,7 @@ export function CompoundGraphHome({
         setHighlightedNodeIds(new Set([sourceId, targetId]))
         setHighlightedEdgeIds(new Set())
         setHighlightedEdgeGroupIds(new Set())
-        focusCameraOnNode(sourceId)
+        setSelectionNonce(value => value + 1)
         setSearchFeedback(t('Loaded neighborhood for {name}', { name: detail.primaryName }))
       }
     } catch (err) {
@@ -2410,7 +2374,7 @@ export function CompoundGraphHome({
     setPathwayError(null)
     setNoResult(false)
     setNoResultMessage(null)
-    setPathwaySearchLoading(false)
+    if (pathwaySearchLoading) cancelMapSearch()
     setHighlightedNodeIds(new Set())
     setHighlightedEdgeIds(new Set())
     setHighlightedEdgeGroupIds(new Set())
@@ -2456,7 +2420,7 @@ export function CompoundGraphHome({
     setSearchAnchorIds(new Set())
     setNoResult(false)
     setNoResultMessage(null)
-    setEnzymeSearchLoading(false)
+    cancelMapSearch()
     setSearchValue('')
     setSearchFocused(false)
     clearPairSelection()
@@ -2492,7 +2456,16 @@ export function CompoundGraphHome({
    */
   const mapSearchControllerRef = useRef<AbortController | null>(null)
   const mapSearchSeqRef = useRef(0)
-  const beginMapSearch = () => {
+  const cancelMapSearch = () => {
+    mapSearchControllerRef.current?.abort()
+    mapSearchControllerRef.current = null
+    mapSearchSeqRef.current++
+    setPendingSearch(null)
+  }
+  const beginMapSearch = (kind: NonNullable<typeof pendingSearch>) => {
+    setPendingSearch(kind)
+    clearPairSelection()
+    setScopeSearch(null)
     mapSearchControllerRef.current?.abort()
     const controller = new AbortController()
     mapSearchControllerRef.current = controller
@@ -2512,13 +2485,12 @@ export function CompoundGraphHome({
     restoreBrowseGraph()
     const currentGraph = graphRef.current
     if (!currentGraph) return
-    const { controller, seq } = beginMapSearch()
+    const { controller, seq } = beginMapSearch('enzyme')
     // A keyword scope supersedes any BLAST scope currently on the map.
     setBlastScope(null)
     setBlastHitMap(new Map())
     setEnzymeScopeHitIds(null)
     setSearchAnchorIds(new Set())
-    setEnzymeSearchLoading(true)
     setSearchFocused(false)
     setNoResult(false)
     setNoResultMessage(null)
@@ -2529,11 +2501,10 @@ export function CompoundGraphHome({
       const emptyGraph = scope.graph.nodes.length === 0 && scope.graph.edgeGroups.length === 0
       if (kind === 'none' || emptyGraph) {
         report(false)
-        setScopeSearch(null)
         setNoResult(true)
         setNoResultMessage({
           key: kind === 'compound' || kind === 'enzyme'
-            ? 'Records were found, but no reaction edges can be drawn. Open the table for details.'
+            ? 'Matching records have no reactions to display on the map.'
             : searchSet.length ? 'No records found in the current search scope. Try all sources.'
               : 'Nothing in the database matches "{query}". Try a compound name, enzyme name, or EC number.',
           params: { query },
@@ -2543,7 +2514,6 @@ export function CompoundGraphHome({
       if (!browseSnapshotRef.current) {
         browseSnapshotRef.current = { graph: currentGraph, positions: positionsRef.current, camera: cameraRef.current, zoom: zoomScaleRef.current }
       }
-      clearPairSelection()
       // Keep the returned neighbourhood compact: the layout above is sized for
       // the pan-around browse canvas, so re-fit it to sit inside the viewport.
       // For a compound search the searched compound is pinned to the visual
@@ -2593,7 +2563,7 @@ export function CompoundGraphHome({
       task?.finish({ state: 'error', text: zh ? '图谱检索失败，请重试。' : 'Map search failed. Please retry.' })
       setMapSearchFeedbackError(t('Map search failed'))
     } finally {
-      if (!mapSearchIsStale(seq)) setEnzymeSearchLoading(false)
+      if (!mapSearchIsStale(seq)) setPendingSearch(null)
     }
   }
 
@@ -2606,8 +2576,7 @@ export function CompoundGraphHome({
     restoreBrowseGraph()
     const currentGraph = graphRef.current
     if (!currentGraph) return
-    const { controller, seq } = beginMapSearch()
-    setBlastLoading(true)
+    const { controller, seq } = beginMapSearch('blast')
     setBlastScope(null)
     setSearchAnchorIds(new Set())
     setNoResult(false)
@@ -2621,7 +2590,7 @@ export function CompoundGraphHome({
       if (emptyGraph) {
         setBlastHitMap(new Map())
         setNoResult(true)
-        setNoResultMessage({ key: 'The BLAST hits do not currently have a usable reaction edge to draw on the map.' })
+        setNoResultMessage({ blast: true, key: 'The BLAST hits do not currently have a usable reaction edge to draw on the map.' })
         return
       }
       if (!browseSnapshotRef.current) {
@@ -2636,7 +2605,6 @@ export function CompoundGraphHome({
       setPositions(layoutPositions)
       setCamera({ x: 0, y: 0 })
       cameraRef.current = { x: 0, y: 0 }
-      setScopeSearch(null)
       setEnzymeScopeHitIds(null)
       // Best E-value per hit enzyme (hits arrive E-value-sorted, so first wins).
       const hitMap = new Map<string, BlastHit>()
@@ -2659,7 +2627,7 @@ export function CompoundGraphHome({
       setEnzymeScopeHitIds(null)
       setMapSearchFeedbackError(t('Unable to draw the BLAST hits on the map.'))
     } finally {
-      if (!mapSearchIsStale(seq)) setBlastLoading(false)
+      if (!mapSearchIsStale(seq)) setPendingSearch(null)
     }
   }
 
@@ -2981,13 +2949,11 @@ export function CompoundGraphHome({
     setPathwayError(null)
     setNoResult(false)
     setNoResultMessage(null)
-    setPathwaySearchLoading(true)
     setBlastScope(null)
     setBlastHitMap(new Map())
     setEnzymeScopeHitIds(null)
-    setScopeSearch(null)
     setSearchAnchorIds(new Set())
-    const { controller, seq } = beginMapSearch()
+    const { controller, seq } = beginMapSearch('pathway')
     try {
       const res = await runPathwaySearchApi({
         startCompoundId: payload.startCompoundId,
@@ -3044,7 +3010,7 @@ export function CompoundGraphHome({
       task?.finish({ state: 'error', text: err instanceof Error ? err.message : (zh ? '通路检索失败。' : 'Pathway search failed.') })
       setPathwayError(err instanceof Error ? err.message : 'Unable to search pathway.')
     } finally {
-      if (!mapSearchIsStale(seq)) setPathwaySearchLoading(false)
+      if (!mapSearchIsStale(seq)) setPendingSearch(null)
     }
   }
 
@@ -3200,6 +3166,43 @@ export function CompoundGraphHome({
   const labelNodes = useMemo(() => focused
     ? viewModel.nodes.filter(node => selectedNeighborIds.has(node.compoundId))
     : viewModel.nodes, [focused, viewModel.nodes, selectedNeighborIds])
+  // Reframe only on selection or layout changes. A user's subsequent pan or
+  // panel drag must not be undone by a render or late structure image.
+  const pairSource = selectedPair?.sourceId
+  const pairTarget = selectedPair?.targetId
+  useLayoutEffect(() => {
+    const svg = svgRef.current
+    const panel = compoundPanelRef.current ?? enzymeStackRef.current
+    if (!svg || !panel || hidden || panelCollapsed || pickerOpen) return
+    const ids = selectedNodeId ? [selectedNodeId] : pairSource && pairTarget ? [pairSource, pairTarget] : []
+    let lastArea = ''
+    const place = () => {
+      if (panelDragRef.current) return
+      const area = mapReadingArea(svg, panel)
+      const points = ids.map(id => positionsRef.current[id]).filter(Boolean)
+      if (!area || !points.length) return
+      const { target, unit, width, height } = area
+      const key = [target.x, target.y, unit, width, height].join(',')
+      if (key === lastArea) return
+      lastArea = key
+      const [a, b = a] = points
+      if (points.length > 1) {
+        const zoom = Math.max(0.08, Math.min(zoomScaleRef.current,
+          width / (unit * (Math.abs(b.x - a.x) + 26)),
+          height / (unit * (Math.abs(b.y - a.y) + 22))))
+        zoomScaleRef.current = zoom
+        setZoomScale(zoom)
+      }
+      focusCameraOnPoint({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, target)
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(svg)
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [selectionNonce, selectedNodeId, pairSource, pairTarget, panelCollapsed, pickerOpen,
+    hidden, filtersOpen, scopeFeedbackHeight, searchBandHeight])
+
   // Fit once per explicit switch. Subsequent panning, zooming and dragging
   // should not snap the camera back to the bounds.
   useLayoutEffect(() => {
@@ -3213,27 +3216,17 @@ export function CompoundGraphHome({
     const points = (focus === 'all' && targets.length ? targets : labelNodes.map(node => node.compoundId))
       .map(id => positions[id]).filter(Boolean)
     if (!svg || !points.length) return
-    const box = svg.getBoundingClientRect()
-    const unit = Math.min(box.width / HOME_VIEWBOX_WIDTH, box.height / HOME_VIEWBOX_HEIGHT)
-    if (!unit) return
-    const page = svg.closest('.home-map-page')
-    const sidebar = page?.querySelector('.graph-filter-sidebar:not(.is-collapsed)')?.getBoundingClientRect()
-    const card = page?.querySelector('.map-draggable-panel')?.getBoundingClientRect()
-    const left = sidebar && sidebar.right < box.left + box.width * 0.5 ? Math.max(box.left, sidebar.right) : box.left
-    const right = card && card.left > left + 140 ? Math.min(box.right, card.left) : box.right
+    const area = mapReadingArea(svg, compoundPanelRef.current ?? enzymeStackRef.current)
+    if (!area) return
+    const { target, unit, width, height } = area
     const xs = points.map(p => p.x), ys = points.map(p => p.y)
     const x = Math.min(...xs), y = Math.min(...ys)
     const w = Math.max(...xs) - x, h = Math.max(...ys) - y
-    const top = Math.max(box.top, scopeFeedbackRef.current?.getBoundingClientRect().bottom ?? box.top)
-    const bottom = Math.min(box.bottom, page?.querySelector('.atlas-tools')?.getBoundingClientRect().top ?? box.bottom)
     const zoom = focus === 'all' ? HOME_INITIAL_ZOOM : Math.max(0.08, Math.min(HOME_INITIAL_ZOOM,
-      (right - left - 32) / (unit * (w + 20)), (box.height - 112) / (unit * (h + 20))))
+      (width - 32) / (unit * (w + 20)), (height - 32) / (unit * (h + 20))))
     zoomScaleRef.current = zoom
     setZoomScale(zoom)
-    focusCameraOnPoint({ x: x + w / 2, y: y + h / 2 }, {
-      x: HOME_VIEWBOX_WIDTH / 2 + (left + right - box.left - box.right) / (2 * unit),
-      y: HOME_VIEWBOX_HEIGHT / 2 + (top + bottom - box.top - box.bottom) / (2 * unit),
-    })
+    focusCameraOnPoint({ x: x + w / 2, y: y + h / 2 }, target)
   }, [viewSwitch, focus, labelNodes, positions, searchAnchorIds, selectedNodeId, selectedPair, highlightedNodeIds])
 
   const overviewPaths = useMemo(() => {
@@ -3386,6 +3379,7 @@ export function CompoundGraphHome({
   const searchSummary = searchMode === 'enzyme'
     ? enzymeQuerySummary
     : pathwayChainSummary || pathwaySession?.query || ''
+  // Keep one progress message while the route, data and layout settle.
   const pendingMapSearch = mapSearchTransitioning
     || enzymeSearchLoading
     || mapExpanding
@@ -3394,9 +3388,40 @@ export function CompoundGraphHome({
     appliedMapSearchRef.current?.nonce !== (mapSearchNonce ?? 0)
   ))
 
+  const mapProgress = loadingFullMap ? (zh ? '正在加载全节点图…' : 'Loading all nodes…')
+    : mapExpanding ? (zh ? '正在扩展图谱…' : 'Expanding map…')
+    : blastLoading ? (zh ? '正在绘制 BLAST 命中结果…' : 'Drawing BLAST hits on the map…')
+    : enzymeSearchLoading ? t('Searching the library…')
+    : pathwaySearchLoading ? (zh ? '正在检索通路…' : 'Searching pathways…')
+    : pendingMapSearch ? t('Updating map…') : null
+  const showMapFeedback = !loading && !error && !mapProgress
+  const readingMap = scopeActive || Boolean(pendingSearch || selectedNode || selectedPair || activePathway || selectedLibraryItem)
+
+  // Keep pointer previews independent of graph rendering and structure requests.
+  function hideNodeHint() {
+    if (nodeHintRef.current) nodeHintRef.current.hidden = true
+  }
+  useLayoutEffect(hideNodeHint, [graph, hidden, selectedNodeId, selectedPairKey, zoomScale, displayOrder])
+  function showNodeHint(dot: EventTarget) {
+    const hint = nodeHintRef.current
+    if (!hint || nodeDragRef.current || panRef.current || !(dot instanceof SVGCircleElement)
+      || !dot.matches('.home-map-node-dot[aria-pressed="false"]')) return
+    const stageElement = hint.parentElement!
+    const stage = stageElement.getBoundingClientRect()
+    const box = dot.getBoundingClientRect()
+    hint.textContent = displayName(dot.getAttribute('aria-label')!, displayOrder)
+    hint.dataset.id = dot.getAttribute('aria-description')!
+    hint.hidden = false
+    const left = box.left + (box.width - hint.offsetWidth) / 2 - stage.left
+    const above = box.top - stage.top - hint.offsetHeight - 10
+    hint.style.left = `${clamp(left, 8, stage.width - hint.offsetWidth - 8)}px`
+    const top = above >= mapHeaderBottom(stageElement, stage) ? above : box.bottom - stage.top + 10
+    hint.style.top = `${clamp(top, 8, stage.height - hint.offsetHeight - 8)}px`
+  }
+
   return (
     <div className={`home-map-page${hidden ? ' map-hidden' : ''}${pendingMapSearch ? ' map-search-pending' : ''}`} style={homeMapStyle}>
-      <section className="atlas-map-stage atlas-live-stage" aria-label={t("Interactive compound graph homepage")}>
+      <section className="atlas-map-stage atlas-live-stage" data-reading={readingMap || undefined} aria-label={t("Interactive compound graph homepage")}>
         <header className="graph-top-nav page-toolbar home-search-header">
           <div ref={searchBandRef} className={`home-search-band${composerOpen ? '' : ' is-collapsed'}`}>
             {composerOpen ? (
@@ -3788,13 +3813,13 @@ export function CompoundGraphHome({
               ))}
             </div>
           )}
-          <button className="atlas-tool" aria-expanded={guideOpen} onClick={() => { dismissIntro(); setGuideOpen(!guideOpen) }}>
+          <button className="atlas-tool" aria-expanded={guideOpen} onClick={() => setGuideOpen(!guideOpen)}>
             {zh ? '图例与操作' : 'Graph guide'}
           </button>
           <button
             className="atlas-tool atlas-tool-export"
             type="button"
-            onClick={() => { dismissIntro(); setGuideOpen(false); setExportOpen(true) }}
+            onClick={() => { setGuideOpen(false); setExportOpen(true) }}
             aria-label={t("Export graph")}
             title={t("Export graph")}
           >
@@ -3807,12 +3832,6 @@ export function CompoundGraphHome({
             svgRef={svgRef}
             label={exportLabel}
           />
-          {intro && !tourActive && !scopeActive && !guideOpen && !selectedPair && !selectedNode && (
-            <div className="atlas-intro">
-              {zh ? '点圆点查看化合物，点连线查看酶，再点「详情」打开记录。' : 'Select a dot for a compound, then a line and Details for an enzyme.'}
-              <button className="atlas-tool" onClick={dismissIntro}>{zh ? '知道了' : 'Got it'}</button>
-            </div>
-          )}
           {guideOpen && <aside className="atlas-guide">
             <button className="atlas-tool" style={{ float: 'right' }} onClick={() => setGuideOpen(false)}>{zh ? '关闭' : 'Close'}</button>
             <strong>{zh ? '图例与操作' : 'Graph guide'}</strong>
@@ -3838,23 +3857,15 @@ export function CompoundGraphHome({
             <button className="home-map-retry" type="button" onClick={() => setGraphRetryNonce((value) => value + 1)}>{t('Retry')}</button>
           </div>
         )}
-        {loadingFullMap && <div role="status" className="home-map-feedback map-expanding-feedback"><NodeLinkSpin size="sm" /> {zh ? '正在加载全节点图…' : 'Loading all nodes…'}</div>}
-        {mapExpanding && !loading && !error && <div className="home-map-feedback map-expanding-feedback"><NodeLinkSpin size="sm" /> {zh ? '正在扩展图谱…' : 'Expanding map…'}</div>}
-        {pendingMapSearch && !loading && !error && <div className="home-map-feedback map-search-transition" role="status"><NodeLinkSpin size="sm" /> {t('Updating map…')}</div>}
-        {searchFeedback && !loading && !error && (
+        {!loading && !error && mapProgress && (
+          <div className="home-map-feedback map-search-transition" role="status">
+            <NodeLinkSpin size="sm" /> {mapProgress}
+          </div>
+        )}
+        {showMapFeedback && searchFeedback && (
           <div className={`home-search-feedback ${searchFeedback.error ? 'is-error' : ''}`} role={searchFeedback.error ? 'alert' : 'status'}>{searchFeedback.text}</div>
         )}
-        {enzymeSearchLoading && !loading && (
-          <div className="home-scope-feedback scope-loading">
-            <NodeLinkSpin size="sm" /> {t('Searching the library…')}
-          </div>
-        )}
-        {blastLoading && !loading && (
-          <div className="home-scope-feedback scope-loading">
-            <NodeLinkSpin size="sm" /> {zh ? '正在绘制 BLAST 命中结果…' : 'Drawing BLAST hits on the map…'}
-          </div>
-        )}
-        {searchMode === 'enzyme' && scopeSearch && !enzymeSearchLoading && (
+        {searchMode === 'enzyme' && scopeSearch && !pendingSearch && (
           <div ref={scopeFeedbackRef} className="home-scope-feedback" role="status">
             <strong className="scope-query">“{scopeSearch.query}”</strong>
             {fullMap && focus === 'all' ? (
@@ -3865,27 +3876,33 @@ export function CompoundGraphHome({
                 {scopeSearch.reactionCount ? ` · ${t('Reactions')}: ${scopeSearch.reactionCount}` : ''}
               </span>
             ) : (
-              <span className="scope-count" title={t('Map searches inspect up to 200 candidates and show up to 12 representative enzymes after grouping equivalent reactions. Open the table for the full search results.')}>
-                {t('Map candidates')}: {scopeSearch.total} · {t('Representative enzymes')}: {scopeSearch.shown} · {t('Full results in table')}
+              <span className="scope-count">
+                {zh
+                  ? `候选酶 ${scopeSearch.total} 个${scopeSearch.total === 200 ? '（已达上限）' : ''} · 展示 ${scopeSearch.shown} 个代表酶`
+                  : `${scopeSearch.total} candidate${scopeSearch.total === 1 ? '' : 's'}${scopeSearch.total === 200 ? ' (limit reached)' : ''} · ${scopeSearch.shown} representative${scopeSearch.shown === 1 ? '' : 's'} shown`}
               </span>
             )}
-            {scopeSearch.kind === 'enzyme' && (
-              <button className="home-scope-action primary" type="button" onClick={() => onOpenSearch(scopeSearch.query)}>{t("Open table")}</button>
-            )}
-            <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Clear search")}</button>
+            <div className="scope-actions">
+              {scopeSearch.kind === 'enzyme' && (
+                <button className="home-scope-action primary" type="button" onClick={() => onOpenSearch(scopeSearch.query)}>{t("View all results")}</button>
+              )}
+              <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Clear search")}</button>
+            </div>
           </div>
         )}
-        {searchMode === 'enzyme' && blastScope && !blastLoading && (
+        {searchMode === 'enzyme' && blastScope && !pendingSearch && (
           <div ref={scopeFeedbackRef} className="home-scope-feedback blast-scope-feedback" role="status">
             <strong className="scope-query">BLASTp</strong>
             <span className="scope-count">
               {blastScope.hits} hit{blastScope.hits === 1 ? '' : 's'} · query {blastScope.queryLength} aa · threshold E-value ≤ {blastScope.threshold === 10 ? '10' : blastScope.threshold.toExponential(0)} · {blastScope.searchedSubjects} subjects
             </span>
-            <button className="home-scope-action primary" type="button" onClick={onOpenBlastTable}>{t("Table results")}</button>
-            <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Clear search")}</button>
+            <div className="scope-actions">
+              <button className="home-scope-action primary" type="button" onClick={onOpenBlastTable}>{t("View all results")}</button>
+              <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Clear search")}</button>
+            </div>
           </div>
         )}
-        {noResult && !enzymeSearchLoading && (
+        {noResult && showMapFeedback && (
           <div className="home-noresult-panel" role="status">
             <h3>{zh ? (searchMode === 'pathway' ? '未找到通路' : '图谱暂无匹配结果') : searchMode === 'pathway' ? 'No pathway found' : 'Nothing matched on the map'}</h3>
             <p>{noResultMessage ? t(noResultMessage.key, noResultMessage.params) : t(searchMode === 'pathway' ? 'Try different start/end compounds or fewer intermediate steps.' : 'Try a different compound name, enzyme name, EC number, or organism.')}</p>
@@ -3901,7 +3918,9 @@ export function CompoundGraphHome({
                   else void runPathwaySearch(reverse)
                 }}>{zh ? '反向检索' : 'Search in reverse'}</button>
               ) : (
-                <button className="home-scope-action" type="button" onClick={() => onOpenSearch(searchValue.trim() || undefined)}>{t("Search table view")}</button>
+                <button className="home-scope-action" type="button" onClick={noResultMessage?.blast ? onOpenBlastTable : () => onOpenSearch(mapSearch?.query || searchValue.trim() || undefined)}>
+                  {t("View all results")}
+                </button>
               )}
               <button className="home-scope-action ghost" type="button" onClick={clearSearchEverywhere}>{t("Clear search")}</button>
             </div>
@@ -3957,6 +3976,15 @@ export function CompoundGraphHome({
           <svg
             ref={svgRef}
             className="home-map-svg home-live-map"
+            onPointerOver={event => {
+              if (event.pointerType !== 'touch' && !event.buttons) showNodeHint(event.target)
+            }}
+            onPointerOut={hideNodeHint}
+            onFocus={event => { if (event.target.matches(':focus-visible')) showNodeHint(event.target) }}
+            onBlur={hideNodeHint}
+            onPointerDownCapture={hideNodeHint}
+            onWheelCapture={hideNodeHint}
+            onKeyDownCapture={hideNodeHint}
             viewBox={`0 0 ${HOME_VIEWBOX_WIDTH} ${HOME_VIEWBOX_HEIGHT}`}
             tabIndex={0}
             role="group"
@@ -3998,6 +4026,12 @@ export function CompoundGraphHome({
                 <stop offset="48%" stopColor="#ffca58" />
                 <stop offset="78%" stopColor="#df9221" />
                 <stop offset="100%" stopColor="#a66514" />
+              </radialGradient>
+              <radialGradient id="home-star-selected">
+                <stop offset="0%" stopColor="#fffef3" />
+                <stop offset="38%" stopColor="#fff1ab" />
+                <stop offset="80%" stopColor="#ffbd38" />
+                <stop offset="100%" stopColor="#ed9518" />
               </radialGradient>
               <radialGradient id="home-star">
                 <stop offset="0%" stopColor="#ffffff" />
@@ -4177,6 +4211,7 @@ export function CompoundGraphHome({
                       <circle
                         className="home-map-node-dot"
                         role="button" tabIndex={-1} aria-label={node.name}
+                        aria-description={node.chebiId || node.compoundId}
                         aria-pressed={selected}
                         onKeyDown={(event) => {
                           if (event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return
@@ -4207,8 +4242,8 @@ export function CompoundGraphHome({
                         onPointerCancel={finishNodeDrag}
                         onLostPointerCapture={finishNodeDrag}
                       />
-                      {theme === 'light' && (selected || highlighted || searchAnchor) && (
-                        <circle className="home-map-node-ring" cx={0} cy={0} r={displayNodeSize + 0.35} aria-hidden="true" />
+                      {(selected || (theme === 'light' && (highlighted || searchAnchor))) && (
+                        <circle className="home-map-node-ring" cx={0} cy={0} r={selected ? displayNodeSize * 1.28 + 0.18 : displayNodeSize + 0.35} aria-hidden="true" />
                       )}
                       {traceGoal && traceReachable && (
                         <circle className="trace-goal-ring" cx={0} cy={0} r={displayNodeSize + 1.45} />
@@ -4219,7 +4254,6 @@ export function CompoundGraphHome({
                       {traceReachable && !traceGoal && (
                         <circle className="trace-candidate-ring" cx={0} cy={0} r={displayNodeSize + 0.92} />
                       )}
-                      <title>{nodeLabel}</title>
                       {!distant && <text x={0} y={displayNodeSize + 3} className={`home-map-node-name ${showNodeLabel ? 'is-visible' : ''}`}>
                         {wrapCompoundLabel(nodeLabel.split(' · ')[0]).map((line, lineIndex) => (
                           <tspan key={`${node.compoundId}:label:${lineIndex}`} x={0} dy={lineIndex === 0 ? 0 : '1.2em'}>{line}</tspan>
@@ -4248,6 +4282,7 @@ export function CompoundGraphHome({
           </svg>
         )}
 
+        {!loading && !error && graph && <div ref={nodeHintRef} className="map-node-hint" hidden aria-hidden="true" />}
         {!loading && !error && graph && overview && (
           <svg
             className="atlas-overview"
@@ -5237,11 +5272,11 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
                         {aliases.length > 0 && (
                           <div><dt>{t("Secondary Names")}</dt><dd>{aliases.join(zh ? '、' : ' · ')}</dd></div>
                         )}
-                        <div><dt>{t("Library code")}</dt><dd>{displayValue(detail.databaseCode)}</dd></div>
+                        <div><dt>{t("Library code")}</dt><dd className="record-id">{displayValue(detail.databaseCode)}</dd></div>
                         <div><dt>{t("Species")}</dt><dd>{displayValue(detail.organismName)}</dd></div>
                         <div>
                           <dt>UniProt</dt>
-                          <dd>{detail.uniprotId ? (
+                          <dd className="record-id">{detail.uniprotId ? (
                             <a href={detail.uniprotUrl || `https://www.uniprot.org/uniprotkb/${detail.uniprotId}`} target="_blank" rel="noreferrer">
                               {detail.uniprotId} <ExternalLink size={13} />
                             </a>
@@ -7263,10 +7298,41 @@ function clampPanelPosition(point: Point, bounds: PanelDragBounds) {
     y: clamp(point.y, bounds.minTop, Math.max(bounds.minTop, bounds.stageHeight - bounds.bottomReserve - bounds.height)),
   }
 }
-function panelSafeTop(stage: HTMLElement, stageRect: DOMRect) {
-  const band = stage.querySelector<HTMLElement>('.home-search-band')
-  const bandBottom = band ? band.getBoundingClientRect().bottom - stageRect.top : 0
-  return Math.max(8, bandBottom + 12)
+function mapReadingArea(svg: SVGSVGElement, panel: HTMLElement | null) {
+  const stage = svg.closest<HTMLElement>('.atlas-live-stage')
+  const box = svg.getBoundingClientRect()
+  const unit = Math.min(box.width / HOME_VIEWBOX_WIDTH, box.height / HOME_VIEWBOX_HEIGHT)
+  if (!stage || !unit) return null
+  const sidebar = stage.querySelector<HTMLElement>('.graph-filter-sidebar:not(.is-collapsed)')
+  const card = panel?.getBoundingClientRect()
+  // The sidebar slides into place. Use its final layout position, not the
+  // intermediate transform returned while the transition is running.
+  let left = box.left
+  if (sidebar && sidebar.offsetWidth < box.width / 2) left += sidebar.offsetLeft + sidebar.offsetWidth
+  let right = box.right
+  let top = box.top + mapHeaderBottom(stage, box)
+  let bottom = stage.querySelector('.atlas-tools')?.getBoundingClientRect().top ?? box.bottom
+  if (card) {
+    const horizontal = Math.max(card.left - left, right - card.right)
+    const vertical = Math.max(card.top - top, bottom - card.bottom)
+    if (horizontal >= 190 && (horizontal > vertical || card.top <= top + 24)) {
+      if (card.left - left >= right - card.right) right = card.left
+      else left = card.right
+    } else if (card.top - top >= bottom - card.bottom) bottom = card.top
+    else top = card.bottom
+  }
+  if (right <= left || bottom <= top) return null
+  return {
+    width: right - left, height: bottom - top, unit,
+    target: {
+      x: HOME_VIEWBOX_WIDTH / 2 + (left + right - box.left - box.right) / (2 * unit),
+      y: HOME_VIEWBOX_HEIGHT / 2 + (top + bottom - box.top - box.bottom) / (2 * unit),
+    },
+  }
+}
+function mapHeaderBottom(stage: HTMLElement, stageRect: DOMRect) {
+  const bar = stage.querySelector('.home-scope-feedback') ?? stage.querySelector('.home-search-band')
+  return Math.max(0, (bar?.getBoundingClientRect().bottom ?? stageRect.top) - stageRect.top)
 }
 function panelBottomInset(panel: HTMLElement) {
   const inset = parseFloat(getComputedStyle(panel).getPropertyValue('--panel-bottom'))

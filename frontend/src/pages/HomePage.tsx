@@ -34,7 +34,6 @@ export function HomePage({
   onResetHome,
   searchSet,
   onSearchSetChange,
-  tourActive,
 }: {
   /** The map stays mounted across routes; this only takes it out of the layout. */
   hidden?: boolean
@@ -73,8 +72,6 @@ export function HomePage({
   /** 搜索集（检索范围）。空数组 = 全部。 */
   searchSet: string[]
   onSearchSetChange: (next: string[]) => void
-  /** 新手引导在场时收起静态提示气泡，避免两层教学同时抢注意力。 */
-  tourActive?: boolean
 }) {
   return (
     <CompoundGraphHome
@@ -101,7 +98,6 @@ export function HomePage({
       onResetHome={onResetHome}
       searchSet={searchSet}
       onSearchSetChange={onSearchSetChange}
-      tourActive={tourActive}
     />
   )
 }

@@ -23,7 +23,7 @@
   font-size: 14px;
 }
 .keyboard-help dd { margin: 0; }
-.keyboard-help kbd { color: #f8db91; font: 600 13px system-ui; }
+.keyboard-help kbd { color: #f8db91; font: 600 13px var(--atlas-ui); }
 .keyboard-help button {
   float: right;
   padding: 8px 18px;

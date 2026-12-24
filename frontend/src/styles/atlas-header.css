@@ -94,7 +94,7 @@
   border: 0;
   background: transparent;
   color: #102748;
-  font: 600 14px/1.2 Inter, system-ui, sans-serif;
+  font: 600 14px/1.2 var(--atlas-ui);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -106,6 +106,37 @@
 .search-dropdown-trigger[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .home-search-modes .search-dropdown-trigger { background: #102748; color: #fff7df; }
 .home-search-modes .search-dropdown-trigger:is(:hover, [aria-expanded="true"]) { background: #203f67; }
+.search-mode-picker { display: flex; align-items: center; gap: 5px; }
+.search-mode-shortcuts { display: none; }
+/* Keep the dropdown usable even when the other modes are exposed. */
+@media (min-width: 1200px) and (min-height: 561px) {
+  .home-search-console[data-show-modes] .search-mode-shortcuts {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .search-mode-shortcuts button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    color: #334766;
+    white-space: nowrap;
+    font: 600 14px/1.25 var(--atlas-ui);
+  }
+  .search-mode-shortcuts button:is(:hover, :focus-visible) {
+    background: #f1e3c4;
+    color: #102748;
+    outline-color: #996412;
+  }
+}
+@container docked-map (max-width: 999px) {
+  .home-search-console[data-show-modes] .search-mode-shortcuts { display: none; }
+}
 .home-result-modes .search-dropdown-trigger { background: var(--cream); }
 .home-result-modes .search-dropdown-trigger:is(:hover, [aria-expanded="true"]) { background: #ecdfc4; }
 .search-dropdown button:focus-visible, .search-tool-header > button:focus-visible {
@@ -276,6 +307,94 @@
   .home-search-console .home-search-toolbar { display: flex; width: 100%; }
   .home-search-console .home-search-toolbar-right { position: static; }
   .home-map-page .atlas-live-stage:has(.home-search-console) .atlas-overview { top: var(--graph-band-gap); }
+}
+/* Keep the overview clear of the result summary and the default detail dock. */
+.home-map-page .atlas-live-stage:has(.home-scope-feedback) .atlas-overview {
+  top: calc(var(--graph-band-bottom) + var(--home-feedback-height) + 4px);
+}
+.atlas-live-stage:has(.live-compound-popover, .live-enzyme-stack) .atlas-overview {
+  width: 88px;
+  right: 368px;
+}
+@container graph (max-width: 899px) {
+  .atlas-live-stage:has(.live-compound-popover, .live-enzyme-stack) .atlas-overview {
+    width: 64px;
+    right: 8px;
+  }
+}
+@container graph (min-width: 761px) and (max-width: 1179px) {
+  .home-map-page .graph-filter-sidebar:not(.is-collapsed) ~ .home-scope-feedback {
+    left: calc(50% + 148px);
+    max-width: calc(100% - 324px);
+  }
+}
+/* Stack the view controls above the other actions, clear of the assistant. */
+@media (max-width: 540px) {
+  .home-map-page .atlas-tools .atlas-focus {
+    margin-right: 54px;
+    max-width: calc(100vw - 84px);
+  }
+  .home-map-page .atlas-tools .atlas-focus button {
+    padding-inline: 4px;
+  }
+  .home-map-page .atlas-live-stage :is(.live-enzyme-stack, .live-compound-popover) {
+    --panel-bottom: 128px;
+    --panel-top-min: calc(var(--graph-band-bottom) + var(--home-feedback-height) + 100px);
+    padding: 10px;
+  }
+  .home-map-page .home-scope-feedback {
+    text-align: center;
+    text-wrap: balance;
+  }
+}
+
+/* Landscape phones have room beside the graph, but not below it. */
+@media (max-height: 540px) and (min-width: 560px) {
+  .app-shell.home-shell .home-map-page .atlas-live-stage .home-search-header > .home-search-band {
+    padding-block: 6px;
+  }
+  .atlas-live-stage .home-search-console.is-enzyme {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .atlas-live-stage .is-enzyme .home-search-toolbar { display: contents; }
+  .atlas-live-stage .is-enzyme .home-search-toolbar-right { order: 1; }
+  .atlas-live-stage:has(.live-compound-popover, .live-enzyme-stack) {
+    --dock-size: min(320px, 43vw);
+  }
+  .home-map-page .atlas-live-stage :is(.live-compound-popover, .live-enzyme-stack) {
+    --panel-top-min: calc(var(--graph-band-bottom) + 4px);
+    --panel-top: var(--panel-top-min);
+    --panel-bottom: 64px;
+    --detail-width: var(--dock-size);
+    min-width: 0;
+    padding: 10px;
+  }
+  .home-map-page .atlas-live-stage:has(.live-compound-popover, .live-enzyme-stack) .home-scope-feedback {
+    left: 10px;
+    transform: none;
+    width: calc(100% - var(--dock-size) - 36px);
+    max-width: none;
+    gap: 4px;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .atlas-live-stage:has(.live-compound-popover, .live-enzyme-stack) .scope-query { display: none; }
+  .atlas-live-stage:has(.live-compound-popover, .live-enzyme-stack) .atlas-overview {
+    right: calc(var(--dock-size) + 22px);
+    width: 54px;
+  }
+  body:has(.atlas-live-stage :is(.live-compound-popover, .live-enzyme-stack)) .database-assistant:not(.is-docked) {
+    bottom: 8px;
+  }
+  body:has(.atlas-live-stage :is(.live-compound-popover, .live-enzyme-stack)) .database-assistant-trigger span {
+    display: none;
+  }
+  .home-map-page .atlas-live-stage .atlas-tools {
+    right: 80px;
+    max-width: calc(100% - 88px);
+  }
 }
 body:has(.database-assistant.is-docked) .app-shell.home-shell .search-table-page .home-search-header > .home-search-band {
   width: min(784px, 100% - 192px);

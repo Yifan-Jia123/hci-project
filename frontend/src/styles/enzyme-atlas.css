@@ -4,7 +4,6 @@
    in app.css / inner-pages.css without editing them. */
 
 .enzyme-atlas-page {
-  --enzyme-font: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
   /* Atlas-ledger palette: deep navy rules, brass accents and warm parchment
      surfaces layered over the light celestial page so each module reads as a
      field plate instead of another flat white card. */
@@ -26,8 +25,8 @@
 }
 
 .app-shell:not(.home-shell) .enzyme-atlas-page,
-.app-shell:not(.home-shell) .enzyme-atlas-page :is(button, input, select, code, h1, h2, h3, h4) {
-  font-family: var(--enzyme-font);
+.app-shell:not(.home-shell) .enzyme-atlas-page :is(button, input, select) {
+  font-family: var(--atlas-ui);
 }
 
 .app-shell:has(.enzyme-atlas-page) {
@@ -160,8 +159,8 @@
   border-radius: 0 6px 6px 0;
   background: transparent;
   color: #b7c7dc;
-  font-size: 16.5px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
@@ -176,7 +175,7 @@
   border-left-color: #e3d089;
   background: linear-gradient(90deg, rgba(237, 227, 175, 0.24), rgba(237, 227, 175, 0.07));
   color: #fbf7e6;
-  font-weight: 750;
+  font-weight: 650;
 }
 
 .enzyme-atlas-main {
@@ -293,15 +292,18 @@
   margin-bottom: 14px;
 }
 
-/* Heading weight carries the module hierarchy (the page is locked to one
-   font family, so no serif display face here). */
 .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-module .section-title-row :is(h1, h3) {
   margin: 0;
   color: var(--atlas-navy);
-  font-size: 24px;
-  line-height: 1.3;
+  font-family: var(--atlas-title);
+  font-size: var(--type-section);
+  line-height: 1.35;
   font-weight: 700;
   letter-spacing: 0.01em;
+}
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-module .section-title-row h1 {
+  font-size: var(--type-page);
 }
 
 .app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-module .section-title-row h3::before {
@@ -378,9 +380,9 @@
   align-items: baseline;
   gap: 8px;
   color: var(--atlas-muted);
-  font-size: 16.5px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.025em;
   line-height: 1.5;
 }
 
@@ -396,14 +398,15 @@
 
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts dd {
   color: var(--atlas-ink);
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 1.6;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.7;
 }
 
 .app-shell:not(.home-shell) .enzyme-atlas-page .detail-facts > div:first-child dd {
   color: var(--atlas-navy);
-  font-size: 21px;
+  font-family: var(--atlas-record);
+  font-size: var(--type-section);
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: -0.005em;
@@ -542,7 +545,7 @@
   background: var(--atlas-navy);
   box-shadow: 0 8px 18px rgba(8, 26, 58, 0.28);
   color: #f6efd6;
-  font-family: var(--enzyme-font);
+  font-family: var(--atlas-ui);
   font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.02em;

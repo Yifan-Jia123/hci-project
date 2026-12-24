@@ -141,7 +141,6 @@ function App() {
     }
   }, [view, blastOpen, structureOpen, assistantOpen, tourStart, tourOrigin])
 
-  const [tourActive, setTourActive] = useState(false)
   const startTour = (target?: TourTarget) => {
     setTourStart(target)
     setAssistantOpen(false)
@@ -620,7 +619,6 @@ function App() {
       />
       {view === 'home' && !blastOpen && !structureOpen && !assistantOpen && (
         <AtlasTour key={tourRequest} replay={tourRequest > 0} startAt={tourStart} onExit={exitTour}
-          onActiveChange={setTourActive}
           auto={!mapSearch && !autoBlastScope} />
       )}
 
@@ -660,7 +658,6 @@ function App() {
               onResetHome={resetHome}
               searchSet={searchSet}
               onSearchSetChange={handleSearchSetChange}
-              tourActive={tourActive}
             />
             )
           })}

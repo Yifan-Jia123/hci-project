@@ -11,3 +11,4 @@
 /* atlas-header 原在 main.tsx 里晚于 styles.css 加载，会压过浅色表；收进来排在浅色表之前。 */
 @import "./styles/atlas-header.css";
 @import "./styles/theme-light.css";
+@import "./styles/typography.css";

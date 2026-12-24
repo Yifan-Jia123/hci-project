@@ -8,8 +8,8 @@
  *      代码里的标识符、注释、数据字段一律不进。
  *   3. **专有名词不翻译**：BLAST / BLASTp / ChEBI / UniProt / InChIKey /
  *      SMILES / Ketcher / EC / GO / Rhea / PubMed / DeepSolNet /
- *      CSV / FASTA / TSV / XLSX / JSON / DOI / Terpene Atlas / Starase Atlas。
- *      品牌名（Terpene Atlas、Starase Atlas、NJU-CHINA 2026）保留原样。
+ *      CSV / FASTA / TSV / XLSX / JSON / DOI / Starase Atlas。
+ *      品牌名（Starase Atlas、NJU-CHINA 2026）保留原样。
  *   4. 拿不准的词条宁可不收 —— 缺词条时 `t()` 回退英文原文，不会显示成空白。
  */
 export const ZH: Record<string, string> = {
@@ -60,7 +60,7 @@ export const ZH: Record<string, string> = {
   'Undo': '撤销',
   'Search': '检索',
   'Download': '下载',
-  'Table': '表格',
+  'List': '列表',
   'Pathway': '通路',
   'Enzyme': '酶',
   'Reactions': '反应',
@@ -125,7 +125,7 @@ export const ZH: Record<string, string> = {
   'Close the entry list': '关闭条目列表',
   'Close the enzyme picker': '关闭选酶面板',
   'Open detail': '打开详情',
-  'Open table': '打开表格',
+  'View all results': '查看全部结果',
   'No enzyme selected': '未选择酶',
   'Edge thickness': '连线粗细',
   'Node size': '节点大小',
@@ -187,10 +187,10 @@ export const ZH: Record<string, string> = {
   'Nothing matches “{query}”.': '没有与“{query}”匹配的记录。',
   'Add all to list ({count})': '全部加入清单（{count}）',
   'No pathway found from “{start}” to “{end}” within {steps} steps. A connection on the map does not guarantee a reverse reaction.': '在 {steps} 步内，未找到从“{start}”到“{end}”的通路。图上有连线，不代表反向也能走通。',
-  'Records were found, but no reaction edges can be drawn. Open the table for details.': '已找到记录，但缺少可绘制的反应边。请在表格中查看详情。',
+  'Matching records have no reactions to display on the map.': '已找到匹配记录，但没有可在图谱上显示的反应。',
   'No records found in the current search scope. Try all sources.': '当前检索范围内未找到记录，可切换到全部来源后重试。',
   'Nothing in the database matches "{query}". Try a compound name, enzyme name, or EC number.': '未找到与“{query}”匹配的记录。请尝试化合物名称、酶名称或 EC 编号。',
-  'The BLAST hits do not currently have a usable reaction edge to draw on the map.': 'BLAST 命中记录目前缺少可绘制的反应边，请在表格中查看详情。',
+  'The BLAST hits do not currently have a usable reaction edge to draw on the map.': 'BLAST 命中记录目前缺少可绘制的反应边。',
   'Try different start/end compounds or fewer intermediate steps.': '请更换起点、终点化合物，或减少途经化合物。',
   'Try a different compound name, enzyme name, EC number, or organism.': '请尝试其他化合物名称、酶名称、EC 编号或物种。',
   'Unable to search pathway.': '通路检索失败，请稍后重试。',
@@ -256,10 +256,7 @@ export const ZH: Record<string, string> = {
   'Next page': '下一页',
   'Page {page}': '第 {page} 页',
   'Rows per page': '每页条数',
-  'Table results': '表格结果',
-  'Table result filters': '表格结果筛选',
-  'Table results navigation': '表格结果导航',
-  'Search table view': '表格检索视图',
+  'Result filters': '结果筛选',
   'Reset filters': '重置筛选',
   'EC number': 'EC 编号',
   'Enter an EC number or prefix, such as 4.2.3. Separate multiple values with commas.': '输入 EC 编号或前缀，例如 4.2.3。多个值可用逗号分隔。',
@@ -437,7 +434,7 @@ export const ZH: Record<string, string> = {
   'Map search failed': '地图检索失败',
   'Export failed. Please try again.': '导出失败，请重试。',
   'BLAST results — {hits} hits from a {length} aa query': 'BLAST 结果：{length} aa 查询命中 {hits} 条',
-  'Threshold E-value ≤ {threshold} · {subjects} subjects searched · ranked by E-value · same table and filters as a keyword search.': '阈值 E-value ≤ {threshold} · 已检索 {subjects} 条序列 · 按 E-value 排序 · 与关键词检索共用同一表格与筛选。',
+  'Threshold E-value ≤ {threshold} · {subjects} subjects searched · ranked by E-value': '阈值 E-value ≤ {threshold} · 已检索 {subjects} 条序列 · 按 E-value 排序',
   'Enriching BLAST hits with reaction rows…': '正在为 BLAST 命中补充反应行…',
   'Found enzyme: {name}': '已找到酶：{name}',
   'Focused enzyme: {name}': '已聚焦酶：{name}',
@@ -464,11 +461,6 @@ export const ZH: Record<string, string> = {
   'Family compounds': '同族化合物',
   'Enzyme hits': '命中酶数',
   'Shown on map': '图谱显示',
-  'More in table': '其余结果见表格',
-  'Map candidates': '图谱候选酶',
-  'Representative enzymes': '展示代表酶',
-  'Full results in table': '完整结果请查看表格',
-  'Map searches inspect up to 200 candidates and show up to 12 representative enzymes after grouping equivalent reactions. Open the table for the full search results.': '图谱最多检查 200 个候选酶，合并同类反应后最多展示 12 个代表酶；表格可查看完整检索结果。',
   'Scope': '当前范围',
   'Compounds in scope': '化合物',
   'Each enzyme-reaction ID is counted once, including grouped edges.': '按酶与反应的关联编号去重，包含折叠连线中的记录。',
@@ -600,7 +592,7 @@ export const ZH: Record<string, string> = {
   'Nothing matched above the E-value threshold (≤ {threshold}). Try a looser threshold or a longer sequence.': '在 E-value 阈值（≤ {threshold}）以上没有匹配结果。请尝试放宽阈值或使用更长的序列。',
   'Query {length} aa · searched {subjects} subjects · threshold ≤ {threshold}': '查询序列 {length} aa · 检索 {subjects} 条序列 · 阈值 ≤ {threshold}',
   '{count} hit': '{count} 条命中',
-  'Shown with the same table / map views as a keyword search — the filters work there too.': '与关键词检索共用表格 / 图谱视图——筛选器同样适用。',
+  'View hits as a graph, list or cards. Keyword search filters also apply.': '可用图谱、列表或卡片查看命中记录，支持与关键词检索相同的筛选条件。',
   'View on map': '在地图上查看',
   'Isoform variant {id}': '同工型变体 {id}',
   'isoform {id} · {length} aa': '同工型 {id} · {length} aa',
@@ -628,7 +620,6 @@ export const ZH: Record<string, string> = {
   'Atom-mapped structure of {id}': '原子映射结构：{id}',
 
   // 表格检索
-  'Table search failed': '表格检索失败',
   'Could not enrich the BLAST hits.': '无法补全 BLAST 命中信息。',
   'Showing per-hit cards.': '已改为逐条卡片显示。',
 
@@ -662,7 +653,6 @@ export const ZH: Record<string, string> = {
   'Cards': '卡片',
   'List layout': '列表布局',
   'Card view': '卡片视图',
-  'Table view': '表格视图',
   'Select row': '选择该条',
   'Select all rows on this page': '选择当前页全部',
   'Batch selection': '批量选择',

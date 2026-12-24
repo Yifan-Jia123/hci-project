@@ -490,7 +490,7 @@ export function SearchResultsPage({
         })
         .catch((err) => {
           if (cancelled) return
-          setError(err instanceof Error ? err.message : t('Table search failed'))
+          setError(err instanceof Error ? err.message : t('Search failed'))
           setPayload(null)
         })
         .finally(() => {
@@ -818,6 +818,7 @@ export function SearchResultsPage({
   }
 
   const hasQuery = activeQuery.length > 0
+  const showBatchBar = batchSelection.size > 0 || (total > 1 && !loading && !blastLoading && !error)
 
   // One result card, shared by the keyword and BLAST branches. A BLAST row adds
   // its E-value (and rank / isoform / alignment stats) so the hit is traceable.
@@ -979,7 +980,7 @@ export function SearchResultsPage({
         </header>
 
         <div className="search-table-body">
-          <section id="table-filters" popover="auto" className="search-table-filter" aria-label={t("Table result filters")}>
+          <section id="table-filters" popover="auto" className="search-table-filter" aria-label={t("Result filters")}>
             <details name="table-filters" className="search-table-filter-dropdown">
               <summary>
                 <span>{t("Result source")}</span>
@@ -1113,7 +1114,7 @@ export function SearchResultsPage({
                         {blastLoading && blastRows === null ? (
                           <>
                             <NodeLinkSpin size="xs" />
-                            Enriching…
+                            {t('Enriching BLAST hits with reaction rows…')}
                           </>
                         ) : (
                           <>
@@ -1148,7 +1149,7 @@ export function SearchResultsPage({
             {comparing && !hidden && batchSelection.size >= 2 && (
               <RecordComparison rows={[...batchSelection.values()]} onClose={() => setComparing(false)} />
             )}
-            {resultView === 'cards' && (
+            {showBatchBar && resultView === 'cards' && (
               <div className="search-table-batch-slot is-cards">
                 {batchSelection.size > 0 ? (
                   <div className="record-compare-bar search-table-batch-actions">
@@ -1162,7 +1163,7 @@ export function SearchResultsPage({
                 )}
               </div>
             )}
-            {resultView === 'table' && (
+            {showBatchBar && resultView === 'table' && (
               <div className="search-table-batch-slot">
                 {batchSelection.size > 0 ? (
                   <BatchSelectionBar
@@ -1192,7 +1193,7 @@ export function SearchResultsPage({
                     <div className="blast-results-context">
                       <div className="blast-results-context-copy">
                         <strong>{t('BLAST results — {hits} hits from a {length} aa query', { hits: blastHitTotal, length: blastPayload.queryLength })}</strong>
-                        <span>{t('Threshold E-value ≤ {threshold} · {subjects} subjects searched · ranked by E-value · same table and filters as a keyword search.', { threshold: blastThresholdLabel(blastPayload.threshold), subjects: blastPayload.searchedSubjects })}</span>
+                        <span>{t('Threshold E-value ≤ {threshold} · {subjects} subjects searched · ranked by E-value', { threshold: blastThresholdLabel(blastPayload.threshold), subjects: blastPayload.searchedSubjects })}</span>
                       </div>
                       <div className="blast-results-context-actions">
                         <button className="blast-results-context-map" type="button" onClick={onOpenBlastMap} title={t("Show the hit enzymes as a scope subgraph on the map")}>
@@ -1210,13 +1211,6 @@ export function SearchResultsPage({
                     <div className="search-table-feedback blast-enrich-note">
                       <X size={15} />
                       {t(blastRowsError)} {t('Showing per-hit cards.')}
-                    </div>
-                  )}
-
-                  {blastLoading && blastRows === null && (
-                    <div className="search-table-feedback">
-                      <NodeLinkSpin size="sm" />
-                      {t('Enriching BLAST hits with reaction rows…')}
                     </div>
                   )}
 
@@ -1301,7 +1295,7 @@ export function SearchResultsPage({
               )}
             </div>
           </div>
-          {(blastMode ? !!blastRows : hasQuery && !!payload) && (
+          {total > 1 && (blastMode ? !!blastRows : hasQuery && !!payload) && (
             <ResultPagination
               page={page} pageSize={pageSize} total={total} busy={loading || blastLoading}
               onPage={setPage} onSize={setPageSize}

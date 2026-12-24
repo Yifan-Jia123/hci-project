@@ -26,7 +26,7 @@ export const topics = {
     steps: [
       ['在搜索栏左侧的下拉菜单选「BLAST 同源检索」。也可以将带标题的 FASTA 直接粘贴到关键词框。', 'Choose BLAST homolog search from the search mode menu or paste a FASTA entry with a header into the keyword field.'],
       ['输入区支持蛋白质序列或 FASTA，也可以点击「示例」。', 'The input accepts a protein sequence or FASTA. An Example button is available.'],
-      ['点击「运行 BLAST」。有命中时，可以在列表或图谱中查看结果。', 'Select Run BLAST. View available hits in the table or on the map.'],
+      ['点击「运行 BLAST」。有命中时，可以在图谱、列表或卡片中查看结果。', 'Select Run BLAST. View hits as a graph, list or cards.'],
     ],
   },
   downloads: {
@@ -73,7 +73,7 @@ export const topics = {
     match: /星图|图谱|光点|连线|箭头|缩放|节点|graph|map|arrows?|zoom/i,
     title: ['读懂星图', 'Reading the map'], tour: 'map',
     steps: [
-      ['光点代表化合物。拖动空白处移动星图，滚轮缩放，点击光点查看详情。', 'Dots represent compounds. Drag to pan, scroll to zoom and click a dot for details.'],
+      ['光点代表化合物。拖动空白处移动星图，滚轮缩放。悬停查看名称和编号，点击查看结构式与属性，金色外圈标示选中的光点。', 'Dots represent compounds. Drag to pan and scroll to zoom. Hover for the name and ID, then click for the structure and properties. A gold ring marks the selection.'],
       ['点击连线或酶标签查看方向。→ 指向产物，↔ 表示双向均有记录，○ 表示方向未知。', 'Click a line or enzyme label for direction. → points to the product, ↔ means both directions are recorded, ○ means unknown.'],
       ['通路高亮和追踪会改变节点与连线的显示。判断反应方向时请看箭头。', 'Highlighting and tracing change the display of nodes and edges. Read arrows for reaction direction.'],
     ],

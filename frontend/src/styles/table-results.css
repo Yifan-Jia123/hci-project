@@ -57,7 +57,7 @@
   border-radius: 6px;
   background: rgba(237, 227, 175, 0.12);
   color: var(--graph-gold, #f0e5b2);
-  font: 600 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 600 14px/1 var(--atlas-ui);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -316,7 +316,7 @@
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   color: rgba(248, 251, 255, 0.88);
-  font: 500 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 500 14px/1 var(--atlas-ui);
   cursor: pointer;
 }
 
@@ -327,10 +327,11 @@
 }
 
 .search-table-card-actions {
-  display: grid;
-  gap: 4px;
-  flex: none;
-  justify-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  width: 100%;
   color: #566880;
   font-size: 14px;
 }
@@ -339,6 +340,7 @@
   min-height: 28px;
   padding: 0;
 }
+.search-table-card-actions .record-compare-toggle { margin-right: auto; }
 
 .search-table-chip:hover {
   border-color: rgba(237, 227, 175, 0.55);
@@ -370,7 +372,7 @@
   outline: 0;
   background: transparent;
   color: #fff;
-  font: 400 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 400 14px/1 var(--atlas-ui);
 }
 
 .search-table-org-search input::placeholder {
@@ -449,7 +451,7 @@
   outline: 0;
   background: rgba(8, 26, 58, 0.3);
   color: #fff;
-  font: 500 14px/1.3 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 500 14px/1.3 var(--atlas-ui);
 }
 
 .search-table-ec-input::placeholder {
@@ -489,7 +491,7 @@
   border-radius: 6px;
   background: transparent;
   color: #425370;
-  font: 500 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 500 14px/1 var(--atlas-ui);
   cursor: pointer;
 }
 
@@ -678,7 +680,7 @@
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.72);
   color: var(--graph-navy, #081a3a);
-  font: 600 13px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 600 13px/1 var(--atlas-ui);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -819,7 +821,7 @@
   border-top: 1px solid #cedbe6;
   color: #3b516c;
   background: #fff;
-  font: 500 14px/1.3 system-ui, sans-serif;
+  font: 500 14px/1.3 var(--atlas-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -924,7 +926,7 @@
   border-radius: 6px;
   background: rgba(214, 137, 16, 0.12);
   color: rgba(248, 251, 255, 0.82);
-  font: 400 13px/1.45 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 400 13px/1.45 var(--atlas-ui);
 }
 
 .search-table-filter-conflict button {
@@ -935,7 +937,7 @@
   border-radius: 5px;
   background: rgba(237, 227, 175, 0.14);
   color: #fff;
-  font: 500 13px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 500 13px/1 var(--atlas-ui);
   cursor: pointer;
 }
 
@@ -1087,7 +1089,7 @@
 .search-table-card-id strong {
   min-width: 0;
   color: var(--graph-navy, #081a3a);
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: var(--atlas-mono);
   font-size: 14.5px;
   /* 只折行、不截断：原来这里的 `white-space: nowrap` 让上面两行换行属性全部失效，
      而 `text-overflow: ellipsis` 又因为没有 `overflow: hidden` 从来不生效 ——
@@ -1123,7 +1125,7 @@
   max-width: 100%;
   overflow-wrap: anywhere;
   color: var(--graph-navy, #081a3a);
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: var(--atlas-mono);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -1136,7 +1138,8 @@
 
 .search-table-card-foot {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   margin-top: auto;
@@ -1150,7 +1153,7 @@
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
 }
 
 .search-table-source-tag {
@@ -1263,7 +1266,7 @@
   border-bottom: 1px solid rgba(237, 227, 175, 0.35);
   background: #0b2148;
   color: #f7fbff;
-  font: 700 13px/1.25 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 700 13px/1.25 var(--atlas-ui);
   letter-spacing: 0.02em;
   text-align: left;
   vertical-align: middle;
@@ -1357,7 +1360,7 @@
   border: 0;
   background: transparent;
   color: var(--graph-navy, #081a3a);
-  font: 700 14px/1.35 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 700 14px/1.35 var(--atlas-ui);
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -1403,7 +1406,7 @@
 }
 
 .st-mono {
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: var(--atlas-mono);
   font-size: 12.5px;
 }
 
@@ -1431,7 +1434,7 @@
 }
 
 .search-table-ec-text {
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: var(--atlas-mono);
   font-size: 12.5px;
   color: var(--graph-navy, #081a3a);
   white-space: nowrap;
@@ -1492,7 +1495,7 @@
   border-radius: 7px;
   background: #ffffff;
   color: var(--graph-navy, #081a3a);
-  font: 600 12.5px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 600 12.5px/1 var(--atlas-ui);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -1518,8 +1521,7 @@
   .search-table-summary-tools { width: 100%; justify-content: space-between; gap: 6px 10px; }
   .search-table-result-count { flex-shrink: 0; font-size: 13px; }
   .search-table-batch-bar { padding: 7px 12px; }
-  .search-table-card-foot { flex-wrap: wrap; }
-  .search-table-card-actions { display: flex; justify-content: space-between; width: 100%; }
+  .search-table-card-actions { gap: 6px 10px; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1575,7 +1577,7 @@
   gap: 5px;
   padding: 6px 12px;
   border-radius: 999px;
-  font: 600 13.5px/1.3 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 600 13.5px/1.3 var(--atlas-ui);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1633,7 +1635,7 @@
 .blast-table-rank {
   flex: 0 0 auto;
   color: rgba(17, 24, 39, 0.5);
-  font: 700 14px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 700 14px/1 var(--atlas-ui);
 }
 
 .blast-table-evalue {
@@ -1643,13 +1645,13 @@
   border-radius: 999px;
   background: rgba(237, 227, 175, 0.55);
   color: var(--graph-navy, #081a3a);
-  font: 700 12.5px/1.5 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 700 12.5px/1.5 var(--atlas-ui);
   white-space: nowrap;
 }
 
 .blast-table-align {
   color: rgba(17, 24, 39, 0.6);
-  font: 500 13px/1.5 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 500 13px/1.5 var(--atlas-ui);
 }
 
 /* The shared subject tags come from blast.css in drawer (dark) tones; restyle
@@ -1744,7 +1746,7 @@
   border-radius: 6px;
   background: rgba(8, 26, 58, 0.22);
   color: rgba(248, 251, 255, 0.9);
-  font: 500 14.5px/1.3 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 500 14.5px/1.3 var(--atlas-ui);
   text-align: left;
   cursor: pointer;
 }
@@ -1766,6 +1768,122 @@
   font-variant-numeric: tabular-nums;
 }
 
+
+/* The dark library shares the download page's backdrop and panel palette.
+   Sticky cells need opaque row colours so scrolled text cannot show through. */
+html[data-theme='dark'] .search-table-body {
+  --result-gold: #ffda87;
+  --result-link: #d8e7ff;
+  --result-button: #243f66;
+  --result-active: #344467;
+  accent-color: var(--result-gold);
+
+  .search-table-summary {
+    border-color: var(--celestial-line);
+    background: #102748;
+  }
+  .search-table-summary-query, .search-table-result-count,
+  .search-table-batch-bar, .record-compare-bar,
+  .search-table-card-titles h3, .search-table-name-link,
+  .search-table-empty-state h2, .search-table-no-results h3 {
+    color: var(--celestial-ink);
+  }
+  .search-table-summary strong, .st-rank strong, .search-table-empty-icon,
+  .search-table-open-link:hover, .search-table-name-link:hover, .search-table-card-title-link:hover {
+    color: var(--result-gold);
+  }
+  .search-table-batch-slot {
+    background: #0b1c39;
+    border-color: var(--celestial-line);
+    color: var(--celestial-ink);
+  }
+  .search-table-batch-hint, .search-table-card-id small, .search-table-card-titles p,
+  .search-table-reaction-count, .search-table-card-actions, .search-table-ec-caption,
+  .search-table-ec-na, .search-table-empty-state p, .search-table-no-results p,
+  .blast-table-rank, .blast-table-align {
+    color: var(--celestial-muted);
+  }
+  .search-table-card, .search-table-feedback, .search-table-empty-state, .search-table-no-results {
+    background: var(--celestial-panel);
+    border-color: var(--celestial-line);
+    box-shadow: 0 6px 18px #00051440;
+    color: var(--celestial-ink);
+  }
+  .search-table-feedback.error-state { color: #ffb5ad; border-color: #da8e84; }
+  .search-table-feedback.blast-enrich-note { color: var(--result-gold); }
+  .blast-results-context {
+    background: var(--celestial-panel);
+    border-color: var(--celestial-line);
+    border-left-color: var(--result-gold);
+  }
+  .blast-results-context-copy strong { color: var(--celestial-ink); }
+  .blast-results-context-copy span { color: var(--celestial-muted); }
+  .blast-results-context-exit { border-color: #6883a8; color: var(--celestial-ink); }
+  .blast-results-context :is(button:hover, .blast-results-context-map) {
+    border-color: var(--result-gold);
+    color: var(--result-gold);
+    background: var(--queue-surface);
+  }
+  .search-table-card:hover { border-color: #829abf; }
+  .search-table-card.selected {
+    border-color: var(--result-gold);
+    background: linear-gradient(125deg, #243f66, #0b1c39);
+    box-shadow: inset 3px 0 var(--result-gold);
+  }
+  .search-table-card-id, .search-table-card-foot { border-color: var(--celestial-line); }
+  .search-table-card-id strong, .st-uniprot .st-mono, .search-table-ec-text,
+  .search-table-open-link { color: var(--result-link); }
+  .search-table-card.has-blast-hit { border-left-color: var(--result-gold); }
+  .search-table-ec-chip, .search-table-ec-more, .search-table-source-more,
+  .search-table-source-tag, .blast-table-hit, .blast-subject-tag.canonical {
+    background: var(--queue-header);
+    color: var(--celestial-ink);
+    border-color: var(--celestial-line);
+  }
+  .search-table-source-tag.swiss_prot { color: #9ee9c6; background: #15443f; }
+  .search-table-source-tag.ai_literature { color: #e2ccff; background: #403661; }
+  .search-table-source-tag.manual_literature { color: #b5ddff; background: #193e66; }
+  .search-table-source-tag.trembl, .blast-subject-tag.isoform, .blast-table-evalue {
+    color: var(--result-gold);
+    background: #47391f;
+  }
+
+  .search-results-table tbody tr { --row-bg: #0a1b37; }
+  .search-results-table tbody tr:nth-child(even) { --row-bg: #102442; }
+  .search-results-table tbody tr:hover { --row-bg: #203b61; }
+  .search-results-table tbody tr.is-highlighted { --row-bg: #28456e; }
+  .search-results-table tbody tr.is-batch-selected { --row-bg: #303a53; }
+  .search-results-table tbody tr.is-batch-selected:is(:hover, .is-highlighted) { --row-bg: var(--result-active); }
+  .search-results-table tbody td {
+    border-color: var(--celestial-line-soft);
+    color: var(--celestial-ink);
+  }
+  .search-results-table tbody tr.is-highlighted > td:first-child {
+    box-shadow: inset 3px 0 var(--result-gold);
+  }
+  .search-results-table input[type="checkbox"] { accent-color: var(--result-gold); }
+
+  .search-table-card-check, .search-table-row-queue, .record-compare-toggle,
+  .search-table-batch-actions button, .search-table-batch-feedback,
+  .search-table-no-results button, .search-page-info input {
+    color: var(--celestial-ink);
+    background: var(--queue-surface);
+    border-color: #6883a8;
+  }
+  :is(.search-table-card-check, .search-table-row-queue, .record-compare-toggle,
+      .search-table-batch-actions button, .search-table-no-results button):hover:not(:disabled) {
+    background: var(--result-button);
+    border-color: var(--result-gold);
+    color: var(--result-gold);
+  }
+  .search-table-card-check.checked, .search-table-row-queue.checked,
+  .record-compare-toggle[aria-pressed="true"], .search-table-batch-actions .search-table-batch-add {
+    background: var(--graph-gold);
+    color: #0b1c39;
+    border-color: var(--graph-gold);
+  }
+  :is(button, input):focus-visible { outline: 2px solid var(--result-gold); outline-offset: 2px; }
+}
 
 /* Side panels can be narrow even on desktop. */
 :is(.merged-enzyme-drawer, .downloads-main) > .search-pagination {
@@ -1803,20 +1921,22 @@
   background: transparent;
 }
 
-.downloads-main > nav.search-pagination {
-  border-color: var(--celestial-line);
-  background: #0b1c39;
-  color: #e1eafb;
-}
-.downloads-main .search-page-numbers button:not([aria-current]) {
-  color: #e1eafb;
-  background: transparent;
-}
-.downloads-main .search-page-numbers button:disabled { opacity: 0.48; }
-.downloads-main .search-page-numbers button:enabled:hover { background: #294267; }
-.downloads-main .search-page-numbers button[aria-current="page"] {
-  background: var(--graph-gold);
-  color: #0b1c39;
+:is(.downloads-main, html[data-theme='dark'] .search-table-body) {
+  > nav.search-pagination {
+    border-color: var(--celestial-line);
+    background: #0b1c39;
+    color: #e1eafb;
+  }
+  .search-page-numbers button:not([aria-current]) {
+    color: #e1eafb;
+    background: transparent;
+  }
+  .search-page-numbers button:disabled { opacity: 0.48; }
+  .search-page-numbers button:enabled:hover { background: #294267; }
+  .search-page-numbers button[aria-current="page"] {
+    background: var(--graph-gold);
+    color: #0b1c39;
+  }
 }
 
 @media (max-width: 640px) {

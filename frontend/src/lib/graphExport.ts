@@ -109,7 +109,7 @@ function computeContentBounds(
   svg.querySelectorAll('.home-map-node').forEach((node) => {
     const muted = node.classList.contains('trace-muted')
     node.querySelectorAll(':scope > circle').forEach((circle) => {
-      if (!options.keepHighlight && circle.classList.contains('selected-ring')) return
+      if (!options.keepHighlight && circle.classList.contains('home-map-node-ring')) return
       if (!options.keepHighlight && (circle.classList.contains('trace-goal-ring') || circle.classList.contains('trace-current-ring') || circle.classList.contains('trace-candidate-ring'))) return
       add(localBoxToRoot(circle as SVGGraphicsElement, inverseRoot))
     })
@@ -203,7 +203,10 @@ function copyComputedStyle(
 function clearHighlights(clone: SVGSVGElement, vectorStrokes: Map<Element, number>) {
   const styleOf = (el: Element) => (el as SVGElement).style
 
-  clone.querySelectorAll('.map-foreground').forEach((el) => el.remove())
+  // Foreground nodes and edges are absent from the base layer. Keep their
+  // geometry when removing the selection styling, including in "only" mode.
+  clone.querySelectorAll('.map-foreground').forEach(el => el.classList.replace('map-foreground', 'map-base'))
+  clone.querySelectorAll('.map-base .home-map-edge-group').forEach(el => styleOf(el).removeProperty('filter'))
   clone.querySelectorAll('.is-distant').forEach((el) => {
     el.classList.remove('is-distant')
     styleOf(el).setProperty('opacity', '1')
@@ -252,9 +255,9 @@ function clearHighlights(clone: SVGSVGElement, vectorStrokes: Map<Element, numbe
 
   clone.querySelectorAll('.home-map-node').forEach((node) => {
     const cls = node.classList
-    if (!(cls.contains('selected') || cls.contains('highlighted') || cls.contains('pathway') || cls.contains('neighbor'))) return
-    cls.remove('selected', 'highlighted', 'pathway', 'neighbor')
-    node.querySelectorAll('.selected-ring').forEach((ring) => ring.remove())
+    if (!node.matches('.selected, .highlighted, .pathway, .neighbor, .search-anchor')) return
+    cls.remove('selected', 'highlighted', 'pathway', 'neighbor', 'search-anchor')
+    node.querySelectorAll('.home-map-node-ring').forEach((ring) => ring.remove())
     const dot = node.querySelector('.home-map-node-dot')
     if (dot) {
       styleOf(dot).setProperty('fill', 'url("#home-star") rgb(255, 224, 154)')
@@ -358,8 +361,8 @@ function applyLightPalette(clone: SVGSVGElement) {
     const neighbor = cls.contains('neighbor')
     node.querySelectorAll('circle').forEach((circle) => {
       const style = (circle as SVGElement).style
-      if (circle.classList.contains('selected-ring')) {
-        style.setProperty('fill', 'rgba(201, 86, 27, 0.16)')
+      if (circle.classList.contains('home-map-node-ring')) {
+        style.setProperty('fill', 'none')
         style.setProperty('stroke', PRINT_PALETTE.highlight)
         return
       }

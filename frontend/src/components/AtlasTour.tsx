@@ -8,8 +8,8 @@ import '../styles/atlas-tour.css'
 const steps = [
   {
     target: 'map',
-    zh: ['探索星图', '拖动空白处移动星图，滚动鼠标滚轮缩放。点击光点查看化合物，点击连线查看参与反应的酶，再点「详情」打开酶记录。'],
-    en: ['Explore the map', 'Drag empty space to pan and scroll to zoom. Click a dot to inspect a compound, a line to see its enzymes, then Details to open an enzyme record.'],
+    zh: ['探索星图', '拖动空白处移动星图，滚轮缩放。悬停光点看名称和编号，点击查看结构式与属性。点击连线可查看参与反应的酶。'],
+    en: ['Explore the map', 'Drag to pan and scroll to zoom. Hover over a dot for its name and ID. Click it for the structure and properties, or click a line to see the enzymes.'],
   },
   {
     target: 'overview',
@@ -18,8 +18,8 @@ const steps = [
   },
   {
     target: 'search',
-    zh: ['选择检索方式', '点搜索栏左侧的「关键词」可切换到通路、BLAST 或结构检索。用右侧的视图菜单切换图谱、列表和卡片。'],
-    en: ['Choose a search mode', 'Open the Text menu on the left to choose Pathway, BLAST or Structure. Use the view menu on the right to switch between Graph, List and Cards.'],
+    zh: ['选择检索方式', '点左侧「关键词」可切换到通路、BLAST 或结构检索。宽屏下点进输入框也能看到这些入口。右侧菜单可切换图谱、列表和卡片。'],
+    en: ['Choose a search mode', 'Open the Text menu to choose Pathway, BLAST or Structure. On wide screens, focus the input to reveal shortcuts. The right menu switches between Graph, List and Cards.'],
   },
   {
     target: 'filters',
@@ -33,7 +33,7 @@ const steps = [
   },
 ]
 
-export function AtlasTour({ replay, auto, onExit, startAt, onActiveChange }: { replay: boolean; auto: boolean; onExit: () => void; startAt?: TourTarget; onActiveChange?: (active: boolean) => void }) {
+export function AtlasTour({ replay, auto, onExit, startAt }: { replay: boolean; auto: boolean; onExit: () => void; startAt?: TourTarget }) {
   const { lang } = useLang()
   const zh = lang === 'zh'
   const [step, setStep] = useState(() => {
@@ -58,10 +58,6 @@ export function AtlasTour({ replay, auto, onExit, startAt, onActiveChange }: { r
   }, [step, ready])
 
   const visible = ready && step !== null && (step >= 0 || auto)
-  useEffect(() => {
-    onActiveChange?.(visible)
-    return () => onActiveChange?.(false)
-  }, [visible, onActiveChange])
   function close() {
     setStep(null)
     onExit()
