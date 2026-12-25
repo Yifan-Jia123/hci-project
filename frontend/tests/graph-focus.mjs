@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 
 // Run from frontend with node --test tests/graph-focus.mjs.
 test('查看全图 restores the current series without requesting the global graph', async t => {
-  const fixture = JSON.parse(await readFile(new URL('../../graph_full.json', import.meta.url), 'utf8'))
+  const fixture = JSON.parse(await readFile(new URL('./fixtures/graph_full.json', import.meta.url), 'utf8'))
   const global = fixture.data ?? fixture
   const anchor = 'CHEBI:15383'
   const edgeGroups = global.edgeGroups.filter(g => [g.sourceCompoundId, g.targetCompoundId].includes(anchor)).slice(0, 2)

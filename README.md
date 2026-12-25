@@ -1,10 +1,78 @@
 # Starase Atlas — IGEM 代谢通路数据库
 
-NJU-CHINA 参加 IGEM 比赛的专用数据库。以萜类合酶及相关化合物为核心，
-构建"酶-反应-化合物"图结构，支持可交互通路浏览、条目/通路检索、同源检索和数据下载。
+以萜类合酶及相关化合物为核心，构建"酶-反应-化合物"图结构，支持可交互通路浏览、条目/通路检索、同源检索和数据下载。
 
-数据规模（2026-09-20 实测）：**95,869 个酶**（1,535 Swiss-Prot + 94,334 TrEMBL）、
+历史全量库规模：**95,869 个酶**（1,535 Swiss-Prot + 94,334 TrEMBL）、
 714 个反应、734 个化合物、20,616 条酶-反应边、3,756,596 行检索索引。
+
+## 本地运行与验收
+
+提交材料包括本仓库的源码、建库脚本、已整理的 TSV 数据和[成员分工.txt](成员分工.txt)。以下命令在 Windows PowerShell 中执行。每个新终端均从项目根目录开始。
+
+### 1. 准备环境和数据
+
+- 使用 Python 3.11（含 pip）、MySQL 8.0 服务及命令行客户端、Node.js 22.12 或更高的 22.x 版本（含 npm）。全量导入建议预留至少 25 GB 磁盘空间。
+- Git 克隆用户在根目录执行 `git lfs install`、`git lfs pull`。提交压缩包应直接包含完整的 `for_enzyme_detail/uniprotkb_master.trembl.tsv`（约 192 MiB）。若该文件只有几行 Git LFS 指针文本，请先补齐数据。
+- 本次检查可直接导入仓库中的 `for_*` 数据。后文“全量部署”中的 UniProt 采集和分段生成仅供重新制作数据时使用。首次安装依赖需要联网，导入时也可能访问 UniProt 补齐字段。
+
+### 2. 安装依赖并配置数据库连接
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt -r etl/requirements.txt
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+notepad backend/.env
+```
+
+在打开的文件中填写本机 MySQL 的 `IGEM_DB_USER` 和 `IGEM_DB_PASSWORD`。默认地址为 `localhost:3306`，库名为 `igem_terpene`，与建库脚本一致。账号需能建库、建表及读写项目数据。默认配置即可用数据库助手检索库内记录；外部模型密钥和 NCBI BLAST+ 分别用于模型摘要和序列比对，可按需配置，见[配置模板](backend/.env.example)。
+
+### 3. 初始化数据库并导入数据
+
+使用单独的本地检查库。ETL 会清理并重载目标库中对应来源的记录。在项目根目录登录 MySQL（如使用其他账号，请替换 `root`）：
+
+```powershell
+mysql --default-character-set=utf8mb4 -h localhost -P 3306 -u root -p
+```
+
+输入密码后，在 `mysql>` 提示符执行：
+
+```sql
+SOURCE sql/schema.sql
+exit
+```
+
+回到 PowerShell，运行以下命令。它先将刚填写的配置载入当前 Python 进程，再运行 ETL，因此后端和导入脚本使用同一组连接参数：
+
+```powershell
+.\.venv\Scripts\python.exe -u -c "from dotenv import load_dotenv; import runpy; load_dotenv('backend/.env', override=True); runpy.run_path('etl/etl_run.py', run_name='__main__')"
+```
+
+等待日志出现 `=== ETL complete ===`。此后日常启动直接从第 4 步开始。
+
+### 4. 启动并检查
+
+在第一个终端启动 API，并保持窗口开启：
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+在第二个终端启动前端：
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+| 检查项 | 操作及预期结果 |
+| --- | --- |
+| 后端与数据库 | 打开 [API 文档](http://127.0.0.1:8000/docs)，再访问[数据来源接口](http://127.0.0.1:8000/api/v1/metadata/filter-options?module=table)。返回的 `data.searchSets` 应列出来源及大于零的记录数。 |
+| 图谱与检索 | 打开[前端首页](http://localhost:5173)（端口被占用时以 Vite 输出的 Local 地址为准）。确认图谱出现，在搜索框输入“柠檬烯”，选择化合物候选并打开详情。 |
+| 数据库助手 | 从检索结果打开一条酶详情，在右下角助手中询问“这个酶来自哪个物种？”，将回答与当前条目的物种字段核对。 |
+| 下载 | 选择一条检索结果加入下载队列，进入下载页，确认所选条目出现并可导出文件。 |
+
+检查完成后，在两个服务窗口分别按 `Ctrl+C` 停止服务。若首页能打开但没有数据，先检查数据来源接口。连接报错时核对 MySQL 服务与 `backend/.env`，修改配置后重启后端；若 `searchSets` 为空，检查导入日志是否完成第 6 步。
 
 ---
 
@@ -18,7 +86,7 @@ NJU-CHINA 参加 IGEM 比赛的专用数据库。以萜类合酶及相关化合�
 
 通路检索的起点、终点和途经点支持词表内的中文名称与别名；输入部分中文名称也会显示对应的库内化合物建议。词表包含柠檬酸（枸橼酸）和柠檬酸根等名称，但只有数据库已收录的化合物才会出现在结果中；未收录的化合物无法生成通路。
 
-## 环境要求
+## 浏览器状态与路由
 
 前端使用浏览器 `localStorage` 自动保存搜索关键词、搜索集、表格筛选条件、最近完成并进入结果页的 BLAST 结果以及下载队列。刷新或重新打开同一站点时自动恢复；清空下载队列也会同步更新缓存。缓存按站点地址隔离，清除站点数据可重置；损坏的缓存会回退为默认值，存储不可用或空间不足时仍可在当前页面正常操作。接口数据仍会重新获取，图上的临时展开、拖拽布局和未提交的通路编辑不在本次缓存范围内。
 
@@ -26,9 +94,11 @@ NJU-CHINA 参加 IGEM 比赛的专用数据库。以萜类合酶及相关化合�
 
 `npm run dev` 和 `npm run preview` 支持这些路径。部署 `dist` 时需为前端启用 SPA 回退（例如 Nginx 的 `location / { try_files $uri $uri/ /index.html; }`），并保留独立的 `/api/` 代理配置，否则直接访问详情 URL 可能返回服务器 404。
 
+## 环境要求
+
 - **Python 3.10+**（含 pip）
 - **MySQL 8.0+**
-- **Node.js 20+**（前端用；以 `frontend/package.json` 的 `engines` 为准）
+- **Node.js 20.19+（20.x）或 22.12+**（前端锁定依赖的版本要求）
 - 磁盘：**稳态运行约 5 GB**；全量重建建议预留 **25 GB 以上**（实测明细见 [`docs/wiki/database-protocol.md`](docs/wiki/database-protocol.md) §3.1）
 
 ---
@@ -224,7 +294,7 @@ npm run dev
 
 ## 注意事项
 
-### A. 磁盘与 MySQL（最容易让全量跑挂的一条）
+### A. 磁盘与 MySQL
 
 - **MySQL 的 datadir / tmpdir 都不许在 C 盘。** 见 §0。全量 ETL 每次写约 **4 GB binlog**
   和数 GB 临时文件，落 C 盘必然撑爆。
@@ -287,18 +357,7 @@ npm run dev
 
 `run_all.py` **默认跳过已存在的输出**；要强制全重跑加 `--force`。
 
-### G. 已删除的旧入口
-
-这两个脚本已于 2026-10-02 从 `update_tool/` 删除，在此留档说明它们为什么不在了：
-
-- **`run_workflow.py` / `run_workflow.sh`** —— 分段改造**之前**的旧入口，已经坏了：
-  它第 ② 步调 `run_all.py --force --out-dir=... <表>` 而不带 `--source`，会直接打印用法退出；
-  它的检索词还写死 `reviewed:true`。**没有去补它**，因为补了等于暗示它还能用。
-- **`update_tool/fetch_inchikey.py`** —— 不接任何流程。它产出 6 列并**原地覆盖**
-  `for_graph/all_nodes.tsv`（现表是 4 列），且绕过 `update_database.py` 的备份。
-  功能已由 `build_all_nodes.py` 承担（它现在读 `chebi_data/structures.tsv.gz`，不联网）。
-
-### H. 修改工具代码时
+### G. 修改工具代码时
 
 - **`--source=<s>` / `--merge` 的边界是「一行是否对应一个 UniProt 条目」**，
   不是"看起来能不能切开"。跨条目聚合的表硬切会产生重复行和重复节点。
@@ -542,26 +601,6 @@ id 里**不含筛选条件**，所以当初若用了 `sourceTypes`/`reviewStatus
 
 ---
 
-## 常见问题
-
-- **问**：`run_all.py` 报"必须指定 `--source=<s>` 或 `--merge`"？
-  **答**：这是设计。见 §注意事项 B —— 分段流程没有"裸跑"这种模式。
-- **问**：`--merge` 拒绝执行，说分段不完整？
-  **答**：安全阀。先把缺的那个来源跑完（它也列出了缺哪些文件）。这是**故意**的：
-  残缺汇合会覆盖掉原本完整的版本。
-- **问**：`update_database.py` 报行数缩减过半？
-  **答**：默认拒绝是保护。确认新数据真的是这个规模（比如换了更窄的检索词）后加 `--allow-shrink`。
-- **问**：重跑后输出行数少了 4 行，正常吗？
-  **答**：正常。`B5A435 / K9Y6Y9 / Q45222 / S0ENM8` 四个条目的 Rhea 注释**被上游撤回了**
-  （它们仍是 Swiss-Prot，只是不再有 Rhea 交叉引用）。它们的 `enzyme` 行与编号都保留，只有边消失。
-- **问**：`fetch_isoform` 对 TrEMBL 产出 0 行，是丢数据了吗？
-  **答**：不是。TrEMBL 的自动注释只写了注释类型、没有 isoform 定义（含 `IsoId` 的行数为 0）。
-  Swiss-Prot 段有 26 条带 `IsoId`，产出 56 行。
-- **问**：ETL 看起来卡住了？
-  **答**：先看日志的 mtime。机器待机也会冻结进程（不是死锁）；跑的时候加 `-u`，
-  避免把"输出憋在缓冲区"误判成卡住。
-
----
 
 ## 许可与署名
 

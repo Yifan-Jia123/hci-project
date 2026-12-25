@@ -1389,11 +1389,7 @@ html[data-theme='dark'] .home-map-page .live-compound-popover {
   transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
 }
 
-/* 品牌图标换成了真正的 logo（`frontend/public/starase-atlas-logo.png`）。
-   该文件是透明底的，图案自带 4 个内边距，所以给 3px 的 padding 让它别贴着
-   `.atlas-logo` 那圈金色描边；`object-fit: contain` 保证 30px（首页地图）
-   和 36px（其它页顶栏）两个尺寸下都不变形。
-   外框（金边 + 淡金底）和 hover 态都沿用原来的 `.atlas-logo`，没有另起一套。 */
+/* 留出图标与描边之间的间距，保持不同导航栏尺寸下的图案比例。 */
 .atlas-logo-mark {
   display: block;
   width: 100%;

@@ -1770,9 +1770,6 @@ body:has(.graph-home-page) {
   display: grid;
   place-items: center;
   border: 1px solid rgba(146, 166, 202, 0.6);
-  /* 里面是真正的 logo（`/starase-atlas-logo.png`）。曾试过垫一层浅底（`#fff8f1`）
-     来提对比度，但配色上不如原来这层冷蓝薄雾好看，已按你的意思改回来。
-     `home-rework.css` 里的 `.atlas-logo-mark` 负责把图案内缩 3px，别贴着这圈描边。 */
   background: rgba(146, 166, 202, 0.18);
   color: #92a6ca;
 }

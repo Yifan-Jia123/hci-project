@@ -1,3 +1,4 @@
+// From frontend/: node tests/verify-layout.mjs
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { spawn } from 'node:child_process'
