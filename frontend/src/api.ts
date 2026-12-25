@@ -710,6 +710,7 @@ export type PathwaySearchParams = {
   startCompoundId: string
   endCompoundId: string
   viaCompoundIds?: string[]
+  excludeCompoundIds?: string[]
   maxSteps?: number
   limit?: number
   /** 搜索集：只在圈定的来源里找通路。 */
@@ -912,6 +913,7 @@ export async function runPathwaySearch(params: PathwaySearchParams): Promise<Pat
       startCompoundId: params.startCompoundId,
       endCompoundId: params.endCompoundId,
       viaCompoundIds: params.viaCompoundIds ?? [],
+      excludeCompoundIds: params.excludeCompoundIds,
       maxSteps: params.maxSteps ?? 6,
       limit: params.limit ?? 40,
       sourceTypes: params.sourceTypes,
@@ -980,11 +982,15 @@ export type AssistantReply = {
   pathway?: { start: string; end: string } | null
 }
 
-export async function interpretPathway(question: string) {
+export async function interpretIntent(question: string) {
   return request<
-    | { status: 'search'; start: string; end: string; via: string[] }
-    | { status: 'unavailable' | 'clarify' | 'other' }
-  >('/assistant/pathway-intent', {
+    | { status: 'search'; start: string; end: string; via: string[]; exclude?: string[] }
+    | { status: 'clarify'; start?: string; end?: string }
+    | { status: 'lookup'; query: string; map: boolean }
+    | { status: 'help'; topic: import('./lib/assistantHelp').Topic }
+    | { status: 'preview'; indices: number[] }
+    | { status: 'unavailable' | 'other' }
+  >('/assistant/intent', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
   })
 }

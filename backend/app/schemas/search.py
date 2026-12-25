@@ -46,6 +46,7 @@ class PathwaySearchRequest(CamelModel):
     start_compound_id: Optional[str] = None
     end_compound_id: Optional[str] = None
     via_compound_ids: List[str] = []
+    exclude_compound_ids: List[str] = Field(default_factory=list, max_length=8)
     max_steps: int = Field(default=6, ge=1, le=8)
     source_types: Optional[List[str]] = None
     review_statuses: Optional[List[str]] = None

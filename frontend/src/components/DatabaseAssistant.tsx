@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { commitQueue, prepareQueue, queuePlan, type QueueControls, type QueueResult } from '../lib/assistantQueue'
+import { commitQueue, prepareQueue, queueNumber, queuePlan, type QueueControls, type QueueResult } from '../lib/assistantQueue'
 import { createPortal } from 'react-dom'
 import { ArrowRight, Bot, ChevronRight, CircleCheck, CircleHelp, CircleAlert, Info, ListPlus, PanelRightOpen, PanelsTopLeft, Pencil, Route, Send, X } from 'lucide-react'
 import { NodeLinkSpin } from './GraphLoader'
 import { useCachedState } from '../lib/browserCache'
 import { assistantShortcuts } from '../lib/assistantShortcuts'
-import { structureInput } from '../lib/assistantStructure'
+import { proteinInput, structureInput } from '../lib/assistantStructure'
+import { combinedRequest, completeRoute, excludedTerms, routeFollowup, type RouteDraft } from '../lib/assistantIntent'
 import { articleFor, helpRequest, topicKeys, type HelpDestination, type Topic, type TourTarget } from '../lib/assistantHelp'
-import { askDatabaseAssistant, interpretPathway, loadTableOrganisms, suggestCompounds } from '../api'
+import { askDatabaseAssistant, interpretIntent, loadTableOrganisms, suggestCompounds } from '../api'
 import catalog from '../../../backend/app/data/chinese_names.json'
 import { matchingOrganisms, mergeFilters, parseSearch, type LibraryFilters, type SearchPlan } from '../lib/assistantSearch'
 import { displayName, organismLabel } from '../lib/chineseNames'
@@ -17,6 +18,9 @@ import type { AssistantContext, AssistantReply } from '../api'
 import { useLang, translate } from '../lib/i18n'
 
 type Message = {
+  route?: RouteDraft
+  waiting?: boolean
+  located?: string
   help?: Topic | 'index'
   search?: { query?: string; note: string }
   path?: PathResult
@@ -72,6 +76,7 @@ export function DatabaseAssistant({
   onOpenCompound,
   onSearch,
   onStructure,
+  onBlast,
   onOpenPathway,
 }: {
   onHelp: (target: HelpDestination | TourTarget, guided: boolean) => void
@@ -94,6 +99,7 @@ export function DatabaseAssistant({
   onOpenCompound: (id: string) => void
   onSearch: (query: string) => void
   onStructure: (notation: string) => void
+  onBlast: (sequence: string) => void
   onOpenPathway: (start: string, end: string) => void
 }) {
   const { lang } = useLang()
@@ -172,32 +178,116 @@ export function DatabaseAssistant({
 
   const ask = async (text: string, action?: PathCommand, topic?: Topic) => {
     const question = text.trim()
-    if (busy || question.length < 2) return
+    if (busy || !question || (question.length < 2 && !messages.at(-1)?.waiting)) return
     setBusy(true)
     setMessages((current) => [...current, { question }])
+    const respond = (data: Omit<Message, 'question'>) =>
+      setMessages(current => [...current.slice(0, -1), { question, ...data }])
     try {
-      const notation = !topic && !action && structureInput(question)
+      const free = !topic && !action
+      const last = messages.at(-1)
+      const replies = messages.flatMap(m => m.reply ?? []).slice(-6)
+      const lookup = replies.at(-1)
+      const source = messages.slice().reverse().find(m => m.located || m.reply || m.search?.query)
+      const localHelp = free ? helpRequest(question, last?.help === 'index' ? undefined : last?.help) : undefined
+      const notation = free && !localHelp && structureInput(question)
+      const protein = free && !localHelp && proteinInput(question)
+      if (protein) {
+        respond({ search: { note: zh ? '已识别序列，打开 BLAST 同源检索。' : 'Opened BLAST for your sequence.' } })
+        onBlast(protein)
+        return
+      }
       if (notation) {
         const search = { note: zh ? '已打开结构检索，唯一匹配时自动查看相关酶。' : 'Opened structure search. A unique match opens related enzymes.' }
         setMessages(current => [...current.slice(0, -1), { question, search }])
         onStructure(notation)
         return
       }
-      const previous = messages.at(-1)?.help
-      let command = action ?? pathCommand(question)
-      if (!topic && !action && (!command || command.kind === 'search') && mayRequestPathway(question)) {
-        const intent = await interpretPathway(question).catch(() => ({ status: 'unavailable' as const }))
-        if (intent.status === 'search') {
-          command = { kind: 'search', start: intent.start, end: intent.end, via: intent.via }
-        } else if (intent.status === 'other') {
-          command = undefined
-        } else if (intent.status === 'clarify' || !command) {
-          const path = { text: zh ? '你想从哪种化合物到哪种化合物？请按“从 A 到 B”说明方向。' : 'Which compounds should I search between? Specify the direction as “from A to B”.' }
-          setMessages(current => [...current.slice(0, -1), { question, path }])
+      if (free && question.length > 500) {
+        respond({ error: zh ? '文字问题限 500 字。请检查序列或结构格式。' : 'Limit text to 500 characters or check the input format.' })
+        return
+      }
+      const pending = last?.queueResult
+      if (free && pending?.pending && /^(取消|算了|确认|确认添加|确认移除|确认清空|confirm|cancel)$/i.test(question)) {
+        respond({ queueResult: /取消|算了|cancel/i.test(question)
+          ? { state: 'cancelled', text: zh ? '已取消，清单未更改。' : 'Cancelled.' }
+          : commitQueue(pending, queue, zh) })
+        return
+      }
+      const change = question.match(/^第([一二三四五六七八九十\d]+)个(?:酶)?(?:不要了)?[，, ]*换成第([一二三四五六七八九十\d]+)个/)
+      if (free && change && pending?.pending === 'add') {
+        const ids = pending.items?.map(i => i.id) ?? []
+        const index = queueNumber(change[1]) - 1
+        const replacement = lookup?.references.filter(r => r.kind === 'enzyme')[queueNumber(change[2]) - 1]
+        if (!ids[index] || !replacement || pending.snapshot !== queue.items) {
+          respond({ error: zh ? '没有匹配的序号或清单已变化，请重新选择。' : 'Check the index or select again.' })
           return
         }
+        ids[index] = replacement.id
+        respond({ queueResult: await prepareQueue({ kind: 'add', ids: [...new Set(ids)] }, queue, zh) })
+        return
       }
-      const help = topic ? { topic } : !command && helpRequest(question, previous === 'index' ? undefined : previous)
+      const compoundQueue = /化合物|CHEBI:|compound/i.test(question) && /加入|加到|添加|放入|加进|放进|移除|删除|\b(add|remove)\b/i.test(question)
+      if (free && compoundQueue && !localHelp && !/相关酶|对应的酶/.test(question)) {
+        respond({ queueResult: { text: zh ? '化合物不能直接加入酶清单。请指定要添加的酶或先查找相关酶。' : 'Choose an enzyme, not a compound, for this list.' } })
+        return
+      }
+      const multi = free && combinedRequest(question)
+      if (multi) {
+        const reply = await askDatabaseAssistant({ question: multi.term, enzymeId: undefined, sourceTypes: searchSet, language: lang, context, history: [] })
+        respond({ reply })
+        const path = multi.map ? await runPath({ kind: 'locate', query: multi.term }) : undefined
+        const plan = multi.add && queuePlan(multi.rest, { ...context, library: undefined }, undefined, [reply], [], [])
+        const queueResult = multi.add ? await prepareQueue({ kind: 'add', ids: plan && plan.kind === 'add' ? plan.ids : [] }, queue, zh) : undefined
+        respond({ reply, path, queueResult, located: path?.state === 'done' ? multi.term : undefined })
+        return
+      }
+      const lastRoute = messages.slice().reverse().find(m => m.route)?.route
+      const follow = free ? routeFollowup(question, lastRoute, last?.waiting) : undefined
+      const exclude = excludedTerms(question)
+      const routeText = exclude ? question.replace(/[，, ]*(?:不要经过|不经过|排除|避开|绕过|avoid(?:ing)?|excluding).*/i, '') : question
+      let command = action ?? pathCommand(question)
+      const askMissing = (route: RouteDraft) => {
+        const text = route.start && !route.end ? (zh ? '起点为 ' + route.start + '，终点是哪个化合物？' : 'Starting at ' + route.start + '. Which destination?')
+          : route.end && !route.start ? (zh ? '终点为 ' + route.end + '，从哪个化合物出发？' : 'Destination ' + route.end + '. Which starting point?')
+          : (zh ? '请按“从 A 到 B”说明通路方向。' : 'Specify the direction as “from A to B”.')
+        respond({ route, waiting: true, path: { text } })
+      }
+      if (follow) {
+        command = completeRoute(follow)
+        if (!command) return askMissing(follow)
+      }
+      const pathway = mayRequestPathway(routeText) || /^(?:请|帮我|搜索|查找|给我|一条|一个)*[^，。]+(?:到|至)[^，。]+$/.test(routeText) && /柠檬烯|CHEBI:|通路|路径/i.test(routeText)
+      let help = topic ? { topic } : localHelp
+      let term = question
+      const lastAdded = messages.find(m => m.queueResult?.undo && m.queueResult.undo === queue.action)?.queueResult?.added ?? []
+      let plan = queuePlan(question, context, enzymeId, replies, queue.items, lastAdded)
+      const previous = { searchQuery: source?.located || source?.search?.query || lookup?.searchQuery || '', references: lookup?.references ?? [] }
+      const locate = locateCommand(question, previous)
+      const conversational = /帮我|能否|能不能|可不可以|想要|我想|能把|有没有|支持|功能|哪里|标注|定位|显示|找出|来一|查一下|could you|can you/i.test(question)
+      if (free && !follow && (!command || command.kind === 'search') &&
+          (pathway || (!localHelp && !locate && !plan && conversational && !parseSearch(question, catalog.organisms)))) {
+        const intent = await interpretIntent(question).catch(() => ({ status: 'unavailable' as const }))
+        if (intent.status === 'search') {
+          command = { kind: 'search', start: intent.start, end: intent.end, via: intent.via, exclude: intent.exclude?.length ? intent.exclude : exclude }
+          help = undefined
+        } else if (intent.status === 'help') {
+          help = { topic: intent.topic }
+        } else if (intent.status === 'clarify') {
+          return askMissing({ start: intent.start, end: intent.end, exclude })
+        } else if (intent.status === 'preview' && !compoundQueue && !/不要|取消|不想|不用/.test(question)) {
+          const hits = previous.references.filter(r => r.kind === 'enzyme')
+          const ids = intent.indices.map(i => hits[i - 1]?.id)
+          plan = { kind: 'add', ids: ids.every(Boolean) ? [...new Set(ids)] : [] }
+        } else if (intent.status === 'lookup' && !pathway) {
+          term = intent.query
+          if (intent.map) command = { kind: 'locate', query: term }
+        } else if (pathway && !localHelp) {
+          const offline = pathCommand(routeText)
+          if (offline?.kind === 'search') command = { ...offline, exclude }
+          else return askMissing({ end: routeText.match(/到\s*(.+?)(?:的)?通路/)?.[1], exclude })
+        }
+      }
       if (help) {
         setMessages(current => [...current.slice(0, -1), { question, help: help.topic }])
         if (help.topic !== 'index') {
@@ -207,8 +297,7 @@ export function DatabaseAssistant({
         }
         return
       }
-      const lookup = messages.slice().reverse().find(message => message.reply)?.reply
-      command ??= locateCommand(question, lookup)
+      command ??= locate
       if (command?.kind === 'search') {
         const match = await matchPathway(command, catalog.compounds, suggestCompounds).catch(() => null)
         if (match?.choices) {
@@ -218,8 +307,8 @@ export function DatabaseAssistant({
         }
         if (match?.command) {
           const path = await runPath(match.command)
-          const text = match.names.join(' → ') + '\n' + path.text
-          setMessages(current => [...current.slice(0, -1), { question, path: { ...path, text } }])
+          const text = match.names.join(' → ') + (match.excluded.length ? (zh ? ' · 排除 ' : ' · excluding ') + match.excluded.join(', ') : '') + '\n' + path.text
+          respond({ route: match.command, path: { ...path, text } })
           return
         }
       }
@@ -229,7 +318,8 @@ export function DatabaseAssistant({
           : command.kind !== 'locate' && command.kind !== 'search' && context.page !== 'home' && !context.savedRoute
           ? { text: zh ? '请先提供通路起点和终点。' : 'Specify a start and end compound first.' }
           : await runPath(command)
-        setMessages(current => [...current.slice(0, -1), { question, path }])
+        respond({ path, route: command.kind === 'search' ? command : undefined,
+          located: command.kind === 'locate' && 'state' in path && path.state === 'done' ? command.query : undefined })
         return
       }
       const searchPlan = parseSearch(question, catalog.organisms)
@@ -238,8 +328,6 @@ export function DatabaseAssistant({
         setMessages(current => [...current.slice(0, -1), { question, search }])
         return
       }
-      const lastAdded = messages.find(m => m.queueResult?.undo && m.queueResult.undo === queue.action)?.queueResult?.added ?? []
-      const plan = queuePlan(question, context, enzymeId, messages.flatMap(m => m.reply ?? []).slice(-6), queue.items, lastAdded)
       if (plan) {
         const prepared = await prepareQueue(plan, queue, zh)
         if (!liveQueue.current) return
@@ -259,7 +347,7 @@ export function DatabaseAssistant({
           .slice(0, 10).map(({ id }) => ({ kind: 'enzyme' as const, id }))
         return [{ question, answer: queueResult.text, references }]
       }).slice(-6)
-      const reply = await askDatabaseAssistant({ question, enzymeId, sourceTypes: searchSet, language: lang, context, history })
+      const reply = await askDatabaseAssistant({ question: term, enzymeId, sourceTypes: searchSet, language: lang, context, history })
       setMessages((current) => current.map((message, index) => index === current.length - 1 ? { ...message, reply } : message))
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Request failed'
@@ -272,7 +360,7 @@ export function DatabaseAssistant({
   if (hidden || (!open && !floating)) return null
 
   const submit = () => {
-    if (busy || draft.trim().length < 2) return
+    if (busy || draft.trim().length < (messages.at(-1)?.waiting ? 1 : 2)) return
     void ask(draft)
     setDraft('')
   }
@@ -551,10 +639,10 @@ export function DatabaseAssistant({
               placeholder={lang === 'zh' ? '询问酶、反应或化合物…' : 'Ask about enzymes, reactions or compounds…'}
               aria-label={lang === 'zh' ? '输入数据库问题' : 'Enter a database question'}
               rows={2}
-              maxLength={500}
+              maxLength={10000}
             />
             <small>Ctrl + Enter</small>
-            <button type="submit" disabled={busy || draft.trim().length < 2} title="Ctrl+Enter" aria-keyshortcuts="Control+Enter">
+            <button type="submit" disabled={busy || draft.trim().length < (latest?.waiting ? 1 : 2)} title="Ctrl+Enter" aria-keyshortcuts="Control+Enter">
               <Send size={16} aria-hidden="true" />{lang === 'zh' ? '发送' : 'Send'}
             </button>
           </form>

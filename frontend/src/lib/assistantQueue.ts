@@ -92,6 +92,7 @@ export function queuePlan(
 ): QueuePlan | undefined {
   const q = text.trim().replace(/[。！!]+$/, '')
   const list = /清单|下载列表|下载队列|download list|queue/i.test(q)
+  if (/化合物|CHEBI:|compound/i.test(q) && /加入|添加|加到|放入|加进|放进|移除|删除|remove|add/i.test(q)) return
   if (/^(?:请|帮我|请帮我)?(?:撤销|撤回|undo)(?:刚才的?|上一次的?|上一步的?|上次的?|清单|操作|添加|删除| last change| last action)*$/i.test(q))
     return { kind: 'undo', ids: [] }
   if (list && !/清空|删除|移除|加入|添加|remove|clear|add/i.test(q) &&
@@ -107,10 +108,13 @@ export function queuePlan(
   if (!remove && !add) return
   const explicit = q.match(/ENZ\d+(?![a-z0-9])/gi)?.map(id => id.toUpperCase()) ?? []
   const checked = /勾选|选中|已选|checked|selected/i.test(q)
-  const ordinal = q.match(/第\s*([一二三四五六七八九十]|\d+)\s*[个条项种]|\b(first|second|third|fourth|fifth)\b/i)
+  const ordinals = [...q.matchAll(/第\s*([一二三四五六七八九十两]|\d+)\s*[个条项种]|\b(first|second|third|fourth|fifth)\b/gi)]
+  const ordinal = ordinals[0]
+  const first = q.match(/前\s*([一二三四五六七八九十两]|\d+)\s*[个条项种]?|(?:刚才的?|这)\s*([两二三四五六七八九十\d])个|\bfirst (\d+)/i)
+  const batch = first || /这些|全部|所有|都加|all (?:these|enzymes)/i.test(q)
   const prior = /刚才|之前|上次|回答|previous|last result/i.test(q)
   const pronoun = /这个酶|当前酶|当前的酶|这条记录|它|this enzyme|current enzyme|\bit\b/i.test(q)
-  if (!list && !explicit.length && !checked && !ordinal && !prior && !pronoun) return
+  if (!list && !explicit.length && !checked && !ordinal && !batch && !prior && !pronoun) return
   if (remove && add && !/刚才添加|刚加入|last added/i.test(q)) return
   const kind = remove ? 'remove' : 'add'
   let ids = explicit
@@ -118,18 +122,18 @@ export function queuePlan(
   if (!ids.length) {
     if (remove && /刚才添加|刚加入|last added/i.test(q)) ids = lastAdded
     else if (checked) ids = context.library?.checked ?? context.graph?.checked ?? []
-    else if (remove && ordinal && !prior) ids = items.map(item => item.id)
-    else if (ordinal && context.library && (!latest.length || /当前页|页面|检索库|表格|on this page/i.test(q))) ids = context.library.visibleIds
-    else if (ordinal) {
-      const refs = replies.slice().reverse().find(r => r.references.length > 1)?.references ?? latest
-      ids = refs.filter(r => r.kind === 'enzyme').map(r => r.id)
+    else if (remove && (ordinal || first) && !prior) ids = items.map(item => item.id)
+    else if ((ordinal || batch) && context.library && (!latest.length || /当前页|页面|检索库|表格|on this page/i.test(q))) ids = context.library.visibleIds
+    else if (ordinal || batch) {
+      ids = latest.filter(r => r.kind === 'enzyme').map(r => r.id)
     } else if (pronoun && current && !prior) ids = [current]
     else if ((pronoun || prior) && latest.length === 1 && latest[0].kind === 'enzyme') ids = [latest[0].id]
-    if (ordinal) {
-      const n = ordinal[1]
-        ? Number(ordinal[1]) || '一二三四五六七八九十'.indexOf(ordinal[1]) + 1
-        : ['first','second','third','fourth','fifth'].indexOf(ordinal[2].toLowerCase()) + 1
-      ids = ids[n - 1] ? [ids[n - 1]] : []
+    if (first) {
+      const n = queueNumber(first[1] || first[2] || first[3])
+      ids = n > ids.length ? [] : ids.slice(0, n)
+    } else if (ordinal) {
+      const picks = ordinals.map(m => ids[queueNumber(m[1] || m[2]) - 1])
+      ids = picks.every(Boolean) ? picks : []
     }
   }
   // Only an unambiguous single add can bypass the preview.
@@ -140,4 +144,11 @@ export function queuePlan(
   const direct = kind === 'add' && ids.length === 1 && !checked && !ordinal && !ambiguous &&
     (singleZh.test(compact) || /^(?:添加|加入)ENZ\d+$/i.test(compact) || singleEn.test(q))
   return { kind, ids: [...new Set(ids)], direct }
+}
+
+export function queueNumber(value: string) {
+  if (/^\d+$/.test(value)) return Number(value)
+  if (value === '两') return 2
+  return '一二三四五六七八九十'.indexOf(value) + 1 ||
+    ['first','second','third','fourth','fifth'].indexOf(value.toLowerCase()) + 1
 }
