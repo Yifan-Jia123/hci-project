@@ -242,9 +242,9 @@ test('map controls clear the sidebar and expanded details fit the available spac
   await welcome.waitFor()
   assert.match(await welcome.innerText(), /光点.+连线/)
   assert.equal(await page.locator('.atlas-intro').count(), 0)
-  await page.locator('.global-nav .database-assistant-trigger').click({ trial: true })
+  await page.locator('.database-assistant-trigger').click({ trial: true })
   await welcome.getByRole('button', { name: '跳过' }).click()
-  const controls = page.locator('.mapping-pill > button')
+  const controls = page.locator('.mapping-pill > button[popovertarget="graph-controls"]')
   const menu = page.locator('.control-home-menu')
   assert.equal(await page.locator('.graph-filter-sidebar .flow-legend').count(), 0)
   const guide = page.getByRole('button', { name: '图例与操作' })
@@ -256,7 +256,7 @@ test('map controls clear the sidebar and expanded details fit the available spac
   const before = await zoomControls.boundingBox()
   await controls.click()
   // The native popover opens before React positions it in the toggle handler.
-  await page.locator('.mapping-pill > button[aria-expanded="true"]').waitFor()
+  await page.locator('.mapping-pill > button[popovertarget="graph-controls"][aria-expanded="true"]').waitFor()
   await menu.waitFor()
   const popup = await menu.boundingBox()
   assert.ok(popup.x >= sidebar.x + sidebar.width && popup.y + popup.height <= 768)
@@ -1461,8 +1461,11 @@ test('scoped graph fills narrow screens and survives navigation without a footer
           const box = overview.getBoundingClientRect()
           return box.y > status.bottom && overview.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
         })
-        await page.locator('.global-nav .database-assistant-trigger').click({ trial: true })
-        await page.locator('.atlas-tools .atlas-tool-export').click({ trial: true })
+        await page.locator('.database-assistant-trigger').click({ trial: true })
+        await page.locator('.home-sidebar-reopen').click()
+        await page.locator('.graph-filter-sidebar:not(.is-collapsed)').waitFor()
+        await page.locator('.home-export-pill > button').click({ trial: true })
+        await page.locator('.home-sidebar-collapse').click()
       }
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
     }
@@ -1706,6 +1709,8 @@ test('download history merges or replaces exported items and supports undo acros
   await page.reload()
   await button('下载历史').click()
   await button('加入下载队列').first().click()
+  // 自选酶清单默认收起，先点向下箭头展开再断言酶 chip。
+  await page.locator('.downloads-pw-enzyme-toggle').click()
   await page.locator('.downloads-pw-enzyme-chip').getByText('Selected enzyme').waitFor()
   assert.match(await tabs.first().innerText(), /1/)
   // 恢复落在通路页，切回酶页清空当前分类：只清这一类，通路那条留着。

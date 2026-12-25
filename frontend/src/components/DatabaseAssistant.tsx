@@ -650,7 +650,7 @@ export function DatabaseAssistant({
       )}
       {/* 下载页不放悬浮入口：清单页的操作都在页内，入口只会挡内容。
           已打开的面板仍跟着用户跨页保留，只是这里不再提供打开它的按钮。 */}
-      {!open && context.page === 'enzyme' && <AssistantTrigger onOpen={() => setOpen(true)} />}
+      {!open && (context.page === 'enzyme' || context.page === 'home') && <AssistantTrigger onOpen={() => setOpen(true)} />}
     </div>,
     document.body,
   )

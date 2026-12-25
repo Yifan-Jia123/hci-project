@@ -1988,21 +1988,39 @@ html[data-theme='dark'] .home-map-page .live-compound-popover {
 
 /* Results list: sits beneath the measured search band, never under it. */
 .home-map-page .pathway-result-card {
-  top: calc(var(--graph-band-bottom) + 16px);
+  /* 限高 + 垂直居中落位：卡片若撑满舞台高度，上下 clamp 余量会被挤到几乎为零，
+     表现为「只能左右拖」。留出上下余量后二维拖拽才真正可用。 */
+  --pw-card-h: min(60%, calc(100% - var(--graph-band-bottom) - 112px));
+  top: calc((100% - var(--pw-card-h)) / 2);
   right: 24px;
   left: auto;
   width: min(470px, calc(100vw - 340px));
-  max-height: calc(100% - var(--graph-band-bottom) - 112px);
+  max-height: var(--pw-card-h);
   /* 与 `.home-map-page .live-*` 一致：标题栏走普通流，不再为它预留顶部内边距。 */
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  transition: top 220ms ease, max-height 220ms ease;
+  /* top 不做过渡：拖拽逐帧写 inline top，过渡会让卡片跟不上指针。 */
+  transition: max-height 220ms ease;
 }
 
 .home-map-page .pathway-result-card .pathway-heading {
   flex: 0 0 auto;
+}
+
+/* 与酶卡栈 / 化合物 popover 的标题同一套排版：主标题 record 衬线 17/700
+   （typography.css），副行 13px 无衬线次级灰，各自独占一行。 */
+.home-map-page .pathway-heading > div > strong {
+  display: block;
+}
+.home-map-page .pathway-heading > div > span {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--atlas-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: #46566e;
 }
 
 .pathway-card-list {
@@ -2083,6 +2101,58 @@ html[data-theme='dark'] .home-map-page .live-compound-popover {
   box-shadow: inset 3px 0 0 var(--graph-gold, #f0e5b2);
 }
 
+/* 连星完成的那条：金标常驻，选中态移走后仍一眼认得出，加清单按钮一并点亮。 */
+.pathway-card-row.is-traced {
+  border-color: rgba(176, 132, 24, 0.55);
+  background: linear-gradient(90deg, rgba(240, 214, 138, 0.34), rgba(255, 255, 255, 0.4));
+}
+
+.pathway-card-row.is-traced.is-active {
+  box-shadow: inset 3px 0 0 #b08418;
+}
+
+.pathway-traced-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid rgba(176, 132, 24, 0.5);
+  border-radius: 999px;
+  background: rgba(240, 214, 138, 0.45);
+  color: #6b4d0e;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  vertical-align: 1px;
+}
+
+.pathway-traced-badge svg {
+  flex: none;
+}
+
+.pathway-card-row.is-traced .pathway-queue-toggle:not(.is-queued) {
+  border-color: rgba(176, 132, 24, 0.7);
+  background: #f3d98b;
+  color: #4a3608;
+  box-shadow: 0 2px 8px rgba(176, 132, 24, 0.35);
+}
+
+.pathway-card-row.is-traced .pathway-queue-toggle:not(.is-queued):hover {
+  background: #ecc964;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pathway-card-row.is-traced {
+    animation: pathway-traced-pop 900ms ease-out 1;
+  }
+
+  @keyframes pathway-traced-pop {
+    from { box-shadow: 0 0 0 0 rgba(214, 164, 40, 0.5); }
+    to { box-shadow: 0 0 0 12px rgba(214, 164, 40, 0); }
+  }
+}
+
 .pathway-row-index {
   display: grid;
   place-items: center;
@@ -2106,9 +2176,10 @@ html[data-theme='dark'] .home-map-page .live-compound-popover {
 
 .pathway-row-summary {
   overflow-wrap: anywhere;
-  font-size: 14px;
-  line-height: 1.45;
-  color: #0e1726;
+  /* 对齐酶卡 h3：record 衬线（typography.css）15px/600，颜色随所在行。 */
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -2116,14 +2187,72 @@ html[data-theme='dark'] .home-map-page .live-compound-popover {
 }
 
 .pathway-row-meta {
-  color: rgba(14, 23, 38, 0.58);
-  font-size: 12.5px;
-  letter-spacing: 0.02em;
+  /* 对齐酶卡正文 p：13px 无衬线次级墨色。 */
+  color: #414852;
+  font-family: var(--atlas-ui);
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .pathway-row-chevron {
   flex: 0 0 auto;
   color: rgba(14, 23, 38, 0.4);
+}
+
+/* 深色星图：酶卡栈是「纸白面板 + 藏青实底酶卡」，通路卡沿用同一结构 ——
+   面板/标题保持纸白（与酶卡栈标题同色），行翻成酶卡同款藏青实底 + 白字，
+   序号圆与加清单按钮借用化合物 popover 的 celestial 控件色（#627ba1 描边、
+   queue-surface 底、悬停/已加金）。金色选中/连星标保留。 */
+html[data-theme='dark'] .home-map-page .pathway-card-row {
+  background: rgba(8, 26, 58, 0.92);
+  color: #ffffff;
+}
+html[data-theme='dark'] .home-map-page .pathway-card-row:hover {
+  background: rgba(16, 40, 78, 0.95);
+}
+html[data-theme='dark'] .home-map-page .pathway-row-meta {
+  color: rgba(255, 248, 241, 0.8);
+}
+html[data-theme='dark'] .home-map-page .pathway-row-chevron {
+  color: rgba(255, 248, 241, 0.55);
+}
+html[data-theme='dark'] .home-map-page .pathway-row-index {
+  background: var(--graph-gold, #f0e5b2);
+  color: var(--graph-navy, #081a3a);
+}
+html[data-theme='dark'] .home-map-page .pathway-queue-toggle {
+  border-color: #627ba1;
+  background: var(--queue-surface);
+  color: var(--celestial-ink);
+}
+html[data-theme='dark'] .home-map-page .pathway-queue-toggle:hover {
+  border-color: #ffda87;
+  background: var(--queue-surface);
+  color: #ffda87;
+}
+html[data-theme='dark'] .home-map-page .pathway-queue-toggle.is-queued {
+  border-color: var(--graph-gold, #f0e5b2);
+  background: var(--graph-gold, #f0e5b2);
+  color: var(--graph-navy, #081a3a);
+}
+html[data-theme='dark'] .home-map-page .pathway-card-row.is-active {
+  border-color: rgba(255, 218, 135, 0.55);
+  background: linear-gradient(90deg, rgba(255, 218, 135, 0.22), rgba(255, 218, 135, 0.08)), rgba(8, 26, 58, 0.92);
+  box-shadow: inset 3px 0 0 var(--graph-gold, #f0e5b2);
+}
+html[data-theme='dark'] .home-map-page .pathway-card-row.is-traced {
+  border-color: rgba(255, 218, 135, 0.6);
+  background: linear-gradient(90deg, rgba(255, 218, 135, 0.26), rgba(8, 26, 58, 0.92));
+}
+html[data-theme='dark'] .home-map-page .pathway-traced-badge {
+  border-color: rgba(255, 218, 135, 0.5);
+  background: rgba(255, 218, 135, 0.2);
+  color: #ffda87;
+}
+html[data-theme='dark'] .home-map-page .pathway-card-row.is-traced .pathway-queue-toggle:not(.is-queued) {
+  border-color: rgba(255, 218, 135, 0.7);
+  background: #f3d98b;
+  color: #4a3608;
 }
 
 /* ---------------------------------------------------------------------------
@@ -3038,6 +3167,13 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   flex: none;
 }
 
+/* 通路结果页签：停在结果卡原来的高度（检索栏下方），避开 50% 处的详情页签，
+   两个页签同时藏着卡片时也不互相盖住。 */
+.home-map-page .pathway-dock-tab {
+  top: calc(var(--graph-band-bottom) + 24px);
+  transform: none;
+}
+
 .home-map-page .atlas-tool.panel-hide-button {
   display: inline-flex;
   align-items: center;
@@ -3643,7 +3779,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   box-shadow: 0 0 0 3px rgba(237, 227, 175, 0.22);
 }
 
-/* 图谱控制：分区标题（方向图例已并入右下角「图例与操作」） */
+/* 图谱控制：分区标题（图例与操作、导出图谱已并入本筛选栏） */
 .home-map-page .graph-filter-sidebar .mapping-pill > button {
   justify-content: flex-start;
   gap: 9px;
@@ -3655,6 +3791,51 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 
 .home-map-page .graph-filter-sidebar .mapping-pill > button svg:last-child {
   margin-left: auto;
+}
+
+/* 图例面板从筛选栏右缘向外展开：侧栏 left 18 + 宽 264，留 10px 缝隙。
+   顶边让到搜索栏下方（搜索栏 z13 盖住舞台顶部 78px），内容自己滚动；
+   收起侧栏时面板一并关闭。 */
+.home-map-page .atlas-guide-side {
+  right: auto;
+  bottom: auto;
+  left: 292px;
+  top: calc(var(--graph-band-bottom) + 8px);
+  width: min(360px, calc(100vw - 312px));
+  max-height: calc(100% - var(--graph-band-bottom) - 8px - var(--filter-bottom));
+  z-index: 6;
+}
+.atlas-guide-side select {
+  background: #fff;
+  border: 1px solid #bacbdb;
+  color: #081a3a;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font: 600 13px/1.4 var(--atlas-ui);
+}
+.home-guide-pill > button > svg:last-child { transition: transform 160ms ease; }
+.home-guide-pill.is-open > button > svg:last-child { transform: rotate(90deg); }
+
+/* 窄屏右侧没有余量：图例改为盖住侧栏的整宽浮层，用面板内「关闭」退出。 */
+@media (max-width: 760px) {
+  .home-map-page .atlas-guide-side {
+    left: 8px;
+    width: calc(100vw - 16px);
+    z-index: 13;
+  }
+}
+
+/* 右下角让位给数据库助手悬浮键：聚焦切换组整体左移到金色胶囊左侧、同底边排成一行。
+   只上移不够 —— 助手键在图谱页也被抬到 bottom:68px，右对齐时两者仍叠在一起。 */
+body:has(.database-assistant .database-assistant-trigger) .home-map-page .atlas-tools {
+  right: calc(170px + var(--open-graph-drawer, 0px));
+  bottom: 68px;
+}
+@media (max-width: 760px) {
+  body:has(.database-assistant .database-assistant-trigger) .home-map-page .atlas-tools {
+    right: 68px;
+    bottom: 12px;
+  }
 }
 
 .home-filter-section-icon {

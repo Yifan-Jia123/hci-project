@@ -67,6 +67,7 @@ import type { MapSearchRoute } from './lib/routes'
 import type { PathTask } from './lib/assistantPathway'
 import { useLang, useT } from './lib/i18n'
 import { GraphLoader, NodeLinkSpin } from './components/GraphLoader'
+import { EnzymeStructureViewer } from './components/EnzymeStructureViewer'
 import { displayName, normalizeLookup, type DisplayOrder, compoundSearchNames, organismMatches } from './lib/chineseNames'
 import organismDomainData from './lib/organism-domains.json'
 
@@ -664,6 +665,11 @@ export function CompoundGraphHome({
   const [searchMode, setSearchMode] = useState<'enzyme' | 'pathway'>('enzyme')
   const [pathwaySession, setPathwaySession] = useState<PathwaySessionData | null>(null)
   const [selectedPathwayId, setSelectedPathwayId] = useState<string | null>(null)
+  /** 结果卡收进右缘页签，但检索会话原封不动 —— 与关掉检索是两回事。 */
+  const [resultsDocked, setResultsDocked] = useState(false)
+  /** 最近一次连星完成的那条路线；金标留在结果行上，直到下一次追踪/检索。 */
+  const [tracedPathwayId, setTracedPathwayId] = useState<string | null>(null)
+  const pathwayListRef = useRef<HTMLDivElement | null>(null)
   const [assistantFocus, setAssistantFocus] = useState<{ card: HomePathwayCard; step?: number } | null>(null)
   const beforeStep = useRef<{ camera: Point; zoom: number } | null>(null)
   const restoreStep = useRef(false)
@@ -2169,6 +2175,7 @@ export function CompoundGraphHome({
     setHighlightedEdgeIds(new Set())
     setHighlightedEdgeGroupIds(new Set())
     setTraceHint(null)
+    setTracedPathwayId(null)
     setTraceChain([traceStartId])
     // Single-node chain: the start ring anchors where the trace begins.
     setActivePathway(makeTracedCard([traceStartId]))
@@ -2195,6 +2202,9 @@ export function CompoundGraphHome({
     const card = makeTracedCard(chain)
     const duplicate = pathwaySession?.cards.find((existing) => sameCompoundChain(existing.compoundIds, chain))
     stopTrace()
+    // 追完一条就把结果卡唤回眼前并打上金标 —— 用户接下来要找到它、加进清单。
+    setResultsDocked(false)
+    setTracedPathwayId((duplicate ?? card).pathwayId)
     if (duplicate) {
       selectPathwayCard(duplicate)
       return
@@ -2202,6 +2212,19 @@ export function CompoundGraphHome({
     setPathwaySession((prev) => (prev ? { ...prev, cards: [card, ...prev.cards] } : prev))
     selectPathwayCard(card)
   }
+
+  /** 把选中行滚进结果列表的可视区：连星完成时匹配项可能埋在长列表深处。
+   *  只滚列表自身，不惊动页面。 */
+  useEffect(() => {
+    if (!selectedPathwayId || resultsDocked || traceChain || detailOpen) return
+    const list = pathwayListRef.current
+    const row = list?.querySelector<HTMLElement>('.pathway-card-row.is-active')
+    if (!list || !row) return
+    const listBox = list.getBoundingClientRect()
+    const rowBox = row.getBoundingClientRect()
+    if (rowBox.top < listBox.top) list.scrollBy({ top: rowBox.top - listBox.top - 8, behavior: 'smooth' })
+    else if (rowBox.bottom > listBox.bottom) list.scrollBy({ top: rowBox.bottom - listBox.bottom + 8, behavior: 'smooth' })
+  }, [selectedPathwayId, resultsDocked, traceChain, detailOpen, pathwaySession])
   /** One node click while tracing. Rules: the pick must be a direct visible
    *  out-neighbour of the current last node, and must not already be on the
    *  chain (no loops). Landing on the session end compound finishes the trace. */
@@ -2373,6 +2396,8 @@ export function CompoundGraphHome({
     // so a stale single-chain graph can never linger after the session is dropped.
     setPathwayDetail(null)
     setPickerOpen(false)
+    setResultsDocked(false)
+    setTracedPathwayId(null)
     preTraceRef.current = { card: null, id: null }
     setPathwaySession(null)
     setSelectedPathwayId(null)
@@ -2782,6 +2807,23 @@ export function CompoundGraphHome({
     setHighlightedEdgeIds(new Set())
     setHighlightedEdgeGroupIds(new Set())
     setSearchFeedback(null)
+  }
+
+  /** 从右缘页签唤回结果卡。若期间点开了节点/酶浮层，先让位：优先重新选中
+   *  原通路（顺带恢复链高亮），否则只关掉浮层，不动检索会话。 */
+  const restorePathwayResults = () => {
+    setResultsDocked(false)
+    if (!selectedNode && !selectedPair) return
+    const current = pathwaySession?.cards.find((card) => card.pathwayId === selectedPathwayId)
+    if (current) {
+      selectPathwayCard(current)
+    } else {
+      setSelectedNodeId(null)
+      setSelectedPairKey(null)
+      setExpandedEdges([])
+      setSelectedEdgeIds([])
+      setSelectedLibraryItem(null)
+    }
   }
 
   /** Open the in-map single-route detail sub-view for one returned card. Swaps
@@ -3695,6 +3737,32 @@ export function CompoundGraphHome({
             )}
           </div>
 
+          <div className={`floating-pill mapping-pill home-guide-pill ${guideOpen ? 'is-open' : ''}`}>
+            <button type="button" aria-expanded={guideOpen} onClick={() => setGuideOpen(!guideOpen)}>
+              <span className="home-filter-section-icon"><BookOpen size={16} aria-hidden="true" /></span>
+              <span>{zh ? '图例与操作' : 'Graph guide'}</span>
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          <div className="floating-pill mapping-pill home-export-pill">
+            <button
+              type="button"
+              onClick={() => { setGuideOpen(false); setExportOpen(true) }}
+              aria-label={t("Export graph")}
+              title={t("Export graph")}
+            >
+              <span className="home-filter-section-icon"><Download size={16} aria-hidden="true" /></span>
+              <span>{t("Export graph")}</span>
+            </button>
+            <GraphExportDialog
+              open={exportOpen}
+              onClose={closeExport}
+              svgRef={svgRef}
+              label={exportLabel}
+            />
+          </div>
+
           <div className="graph-zoom-controls" aria-label={t("Map zoom controls")}>
             <button type="button" onClick={() => adjustZoom(zoomScaleRef.current - 0.1)} aria-label={t("Zoom out")}>−</button>
             <span>{Math.round(zoomScale * 100)}%</span>
@@ -3703,13 +3771,57 @@ export function CompoundGraphHome({
           </div>
         </aside>
 
+        {/* 图例面板从筛选栏右缘向外展开，不占侧栏滚动高度；
+            窄屏下改为盖住侧栏的整宽浮层（右侧没有余量）。 */}
+        {guideOpen && <aside className="atlas-guide atlas-guide-side">
+          <button className="atlas-tool" style={{ float: 'right' }} onClick={() => setGuideOpen(false)}>{zh ? '关闭' : 'Close'}</button>
+          <strong>{zh ? '图例与操作' : 'Graph guide'}</strong>
+          <h4>{zh ? '节点与连线' : 'Nodes and edges'}</h4>
+          <ul className="guide-symbols">
+            <li><i className="guide-dot" />{zh ? '化合物' : 'Compound'}</li>
+            <li><i className="guide-line" />{zh ? '直接反应' : 'Direct reaction'}</li>
+            <li><i className="guide-line dashed" />{zh ? '同一前体的其他产物（最多 3 个）' : 'Other products of a shared precursor (up to 3)'}</li>
+            <li><b>{zh ? '酶 × 22' : 'Enz × 22'}</b>{zh ? '共 22 种不同的酶' : '22 distinct enzymes'}</li>
+          </ul>
+          <h4>{zh ? '反应方向' : 'Reaction direction'}</h4>
+          <div className="guide-hint">{zh ? '点连线或酶标签展开方向。折叠时仅表示有反应记录。' : 'Click a line or enzyme label to reveal direction. Collapsed lines only indicate a record.'}</div>
+          <ul className="guide-symbols">
+            <li><b>→</b>{zh ? '箭头指向产物' : 'Points to the product'}</li>
+            <li><b>↔</b>{zh ? '双向均有记录，催化酶可能不同' : 'Both directions recorded, possibly with different enzymes'}</li>
+            <li><b>○</b>{zh ? '方向未知，检索时两个方向都列为候选' : 'Unknown direction. Both ways are candidates in searches.'}</li>
+          </ul>
+          <details>
+            <summary>{zh ? '如何聚焦关联反应' : 'Focus on related reactions'}</summary>
+            <ul className="guide-symbols">
+              <li><b>{zh ? '突出关联' : 'Highlight'}</b>{zh ? '选中化合物后淡化背景' : 'Fade unrelated items after selecting a compound'}</li>
+              <li><b>{zh ? '仅看关联' : 'Related only'}</b>{zh ? '隐藏无关节点和连线' : 'Hide unrelated nodes and lines'}</li>
+              <li><b>{zh ? '选中连线' : 'Select line'}</b>{zh ? '聚焦该反应和两端化合物' : 'Focus on the reaction and its endpoints'}</li>
+            </ul>
+          </details>
+          <h4>{zh ? '图谱操作' : 'Map controls'}</h4>
+          <ul className="guide-symbols">
+            <li><b>{zh ? '拖动圆点' : 'Drag node'}</b>{zh ? '调整节点位置' : 'Reposition a compound'}</li>
+            <li><b>{zh ? '拖动空白' : 'Drag canvas'}</b>{zh ? '移动图谱' : 'Pan the map'}</li>
+            <li><b>{zh ? '滚轮' : 'Wheel'}</b>{zh ? '放大或缩小' : 'Zoom in or out'}</li>
+            <li><b>Esc</b>{zh ? '收起反应列表' : 'Close reaction list'}</li>
+            <li><b>↑ ↓ ← →</b>{zh ? '聚焦图谱后平移，按 + / − 缩放' : 'Focus map to pan. Use + / − to zoom.'}</li>
+          </ul>
+          <label>{zh ? '名称显示' : 'Names'} <select value={displayOrder} onChange={event => setOrder(event.target.value as DisplayOrder)}>
+            <option value="zh">中文 · English</option>
+            <option value="en">English · 中文</option>
+            <option value="original">{zh ? '仅英文原名' : 'Original only'}</option>
+          </select></label>
+          <h4>{zh ? '术语速查' : 'Glossary'}</h4>
+          {atlasTerms.map(([term, cn, en]) => <details key={term}><summary>{term}</summary>{zh ? cn : en}</details>)}
+        </aside>}
+
         {/* 两个按钮都常驻,只切 `is-hidden` 而不条件渲染 —— 卸载是一帧消失的,没得过渡。
             `is-hidden` 里带 visibility:hidden(延迟到动画结束),所以隐藏的那个不会留在
             tab 顺序里。 */}
         <button
           className={`home-sidebar-collapse ${filtersOpen ? '' : 'is-hidden'}`}
           type="button"
-          onClick={() => { setFiltersOpen(false); setControlsOpen(false) }}
+          onClick={() => { setFiltersOpen(false); setControlsOpen(false); setGuideOpen(false) }}
           aria-label={t("Collapse filters")}
           title={t("Collapse filters")}
         >
@@ -3744,69 +3856,6 @@ export function CompoundGraphHome({
               ))}
             </div>
           )}
-          <button type="button" className="atlas-tool" aria-expanded={guideOpen} aria-label={zh ? '图例与操作' : 'Graph guide'}
-            onClick={() => setGuideOpen(!guideOpen)}>
-            <BookOpen size={15} aria-hidden="true" />
-            <span className="wide-map-label">{zh ? '图例与操作' : 'Graph guide'}</span>
-            <span className="narrow-map-label">{zh ? '图例' : 'Guide'}</span>
-          </button>
-          <button
-            className="atlas-tool atlas-tool-export"
-            type="button"
-            onClick={() => { setGuideOpen(false); setExportOpen(true) }}
-            aria-label={t("Export graph")}
-            title={t("Export graph")}
-          >
-            <Download size={14} />
-            <span>{t("Export graph")}</span>
-          </button>
-          <GraphExportDialog
-            open={exportOpen}
-            onClose={closeExport}
-            svgRef={svgRef}
-            label={exportLabel}
-          />
-          {guideOpen && <aside className="atlas-guide">
-            <button className="atlas-tool" style={{ float: 'right' }} onClick={() => setGuideOpen(false)}>{zh ? '关闭' : 'Close'}</button>
-            <strong>{zh ? '图例与操作' : 'Graph guide'}</strong>
-            <h4>{zh ? '节点与连线' : 'Nodes and edges'}</h4>
-            <ul className="guide-symbols">
-              <li><i className="guide-dot" />{zh ? '化合物' : 'Compound'}</li>
-              <li><i className="guide-line" />{zh ? '直接反应' : 'Direct reaction'}</li>
-              <li><i className="guide-line dashed" />{zh ? '同一前体的其他产物（最多 3 个）' : 'Other products of a shared precursor (up to 3)'}</li>
-              <li><b>{zh ? '酶 × 22' : 'Enz × 22'}</b>{zh ? '共 22 种不同的酶' : '22 distinct enzymes'}</li>
-            </ul>
-            <h4>{zh ? '反应方向' : 'Reaction direction'}</h4>
-            <div className="guide-hint">{zh ? '点连线或酶标签展开方向。折叠时仅表示有反应记录。' : 'Click a line or enzyme label to reveal direction. Collapsed lines only indicate a record.'}</div>
-            <ul className="guide-symbols">
-              <li><b>→</b>{zh ? '箭头指向产物' : 'Points to the product'}</li>
-              <li><b>↔</b>{zh ? '双向均有记录，催化酶可能不同' : 'Both directions recorded, possibly with different enzymes'}</li>
-              <li><b>○</b>{zh ? '方向未知，检索时两个方向都列为候选' : 'Unknown direction. Both ways are candidates in searches.'}</li>
-            </ul>
-            <details>
-              <summary>{zh ? '如何聚焦关联反应' : 'Focus on related reactions'}</summary>
-              <ul className="guide-symbols">
-                <li><b>{zh ? '突出关联' : 'Highlight'}</b>{zh ? '选中化合物后淡化背景' : 'Fade unrelated items after selecting a compound'}</li>
-                <li><b>{zh ? '仅看关联' : 'Related only'}</b>{zh ? '隐藏无关节点和连线' : 'Hide unrelated nodes and lines'}</li>
-                <li><b>{zh ? '选中连线' : 'Select line'}</b>{zh ? '聚焦该反应和两端化合物' : 'Focus on the reaction and its endpoints'}</li>
-              </ul>
-            </details>
-            <h4>{zh ? '图谱操作' : 'Map controls'}</h4>
-            <ul className="guide-symbols">
-              <li><b>{zh ? '拖动圆点' : 'Drag node'}</b>{zh ? '调整节点位置' : 'Reposition a compound'}</li>
-              <li><b>{zh ? '拖动空白' : 'Drag canvas'}</b>{zh ? '移动图谱' : 'Pan the map'}</li>
-              <li><b>{zh ? '滚轮' : 'Wheel'}</b>{zh ? '放大或缩小' : 'Zoom in or out'}</li>
-              <li><b>Esc</b>{zh ? '收起反应列表' : 'Close reaction list'}</li>
-              <li><b>↑ ↓ ← →</b>{zh ? '聚焦图谱后平移，按 + / − 缩放' : 'Focus map to pan. Use + / − to zoom.'}</li>
-            </ul>
-            <label>{zh ? '名称显示' : 'Names'} <select value={displayOrder} onChange={event => setOrder(event.target.value as DisplayOrder)}>
-              <option value="zh">中文 · English</option>
-              <option value="en">English · 中文</option>
-              <option value="original">{zh ? '仅英文原名' : 'Original only'}</option>
-            </select></label>
-            <h4>{zh ? '术语速查' : 'Glossary'}</h4>
-            {atlasTerms.map(([term, cn, en]) => <details key={term}><summary>{term}</summary>{zh ? cn : en}</details>)}
-          </aside>}
         </div>
         {loading && <GraphLoader />}
         {error && !loading && (
@@ -3978,6 +4027,11 @@ export function CompoundGraphHome({
             onLostPointerCapture={finishMapPan}
             onWheel={handleMapWheel}
           >
+            {/* 渐变 id 是文档级 url(#) 引用：通路 session 存在时 App 会同时挂
+                「 parked 主图 + 临时浏览图」两个实例，若隐藏实例也渲染 defs，
+                url(#home-star) 会命中 display:none 子树里的 paint server 而失效，
+                可见图的星点就退化成无渐变无光晕的平色。defs 只跟可见实例走。 */}
+            {!hidden && (
             <defs>
               <radialGradient id="home-star-light">
                 <stop offset="0%" stopColor="#fffef1" />
@@ -4000,6 +4054,7 @@ export function CompoundGraphHome({
                 <stop offset="100%" stopColor="#ffad42" stopOpacity="0" />
               </radialGradient>
             </defs>
+            )}
             <rect className="home-map-pan-layer" x="0" y="0" width={HOME_VIEWBOX_WIDTH} height={HOME_VIEWBOX_HEIGHT} />
 
             {/* transform 故意从 ref 取值而不从 camera/zoomScale state：拖动中 state 尚未
@@ -4426,7 +4481,7 @@ export function CompoundGraphHome({
           </div>
         )}
 
-        {searchMode === 'pathway' && pathwaySession && !traceChain && !detailOpen && !selectedPair && !selectedNode && (
+        {searchMode === 'pathway' && pathwaySession && !traceChain && !detailOpen && !selectedPair && !selectedNode && !resultsDocked && (
           <div className="pathway-result-card live-pathway-card map-draggable-panel" style={panelStyle}>
             <div className="stack-heading pathway-heading map-panel-drag-handle" onPointerDown={handlePanelPointerDown} onPointerMove={handlePanelPointerMove} onPointerUp={finishPanelDrag} onPointerCancel={finishPanelDrag}>
               <div>
@@ -4434,14 +4489,20 @@ export function CompoundGraphHome({
                 <span>{t('{count} routes', { count: pathwaySession.total })} · {pathwaySession.query}</span>
               </div>
               <div className="pathway-heading-actions">
+                <button className="atlas-tool panel-hide-button" type="button" onClick={() => setResultsDocked(true)}
+                  title={zh ? '把结果卡隐藏到屏幕右侧，随时原样唤回' : 'Hide results to the right edge; restore any time'}>
+                  <PanelRightClose size={15} />
+                  <span>{zh ? '隐藏' : 'Hide'}</span>
+                </button>
                 <button className="stack-close-button" type="button" onClick={clearSearchEverywhere} title={t("Close pathway results and clear the search")}>
                   <X size={18} />
                 </button>
               </div>
             </div>
-            <div className="pathway-card-list">
+            <div className="pathway-card-list" ref={pathwayListRef}>
               {pathwaySession.cards.map((card, index) => {
                 const isActive = card.pathwayId === selectedPathwayId
+                const isTraced = card.pathwayId === tracedPathwayId
                 const firstId = card.compoundIds[0]
                 const lastId = card.compoundIds[card.compoundIds.length - 1]
                 const queued = isQueued(card.pathwayId)
@@ -4463,7 +4524,7 @@ export function CompoundGraphHome({
                   },
                 }
                 return (
-                  <div key={card.pathwayId} className={`pathway-card-row ${isActive ? 'is-active' : ''}`}>
+                  <div key={card.pathwayId} className={`pathway-card-row ${isActive ? 'is-active' : ''} ${isTraced ? 'is-traced' : ''}`}>
                     <button
                       type="button"
                       className="pathway-card-main"
@@ -4475,6 +4536,7 @@ export function CompoundGraphHome({
                         <span className="pathway-row-summary">{compoundName(firstId)} → {compoundName(lastId)}</span>
                         <span className="pathway-row-meta">
                           {card.stepCount} {t('steps')} · {routeStatus(card.compoundIds)}
+                          {isTraced && <span className="pathway-traced-badge"><Link2 size={11} />{zh ? '连星标记' : 'Traced'}</span>}
                         </span>
                       </span>
                       <ChevronRight size={14} className="pathway-row-chevron" />
@@ -4487,7 +4549,7 @@ export function CompoundGraphHome({
                         onToggleQueue(queueEntity)
                       }}
                       aria-pressed={queued}
-                      title={queued ? t('Remove route from downloading table') : t('Add route to downloading table')}
+                      title={queued ? t('Remove route from downloading table') : isTraced ? (zh ? '把这条追踪的通路加入下载清单' : 'Add this traced route to the downloading table') : t('Add route to downloading table')}
                     >
                       {queued ? <Check size={14} /> : <ListPlus size={16} />}
                     </button>
@@ -4496,6 +4558,17 @@ export function CompoundGraphHome({
               })}
             </div>
           </div>
+        )}
+        {searchMode === 'pathway' && pathwaySession && !traceChain && !detailOpen && resultsDocked && (
+          <button
+            type="button"
+            className="atlas-dock-tab pathway-dock-tab"
+            onClick={restorePathwayResults}
+            title={zh ? '展开隐藏的通路结果' : 'Restore the hidden pathway results'}
+          >
+            <PanelRightOpen size={15} />
+            <span className="atlas-dock-tab-label">{zh ? `通路结果 · ${pathwaySession.total}` : `${pathwaySession.total} routes`}</span>
+          </button>
         )}
 
         {selectedLibraryItem && !selectedPair && !selectedNode && !activePathway && (
@@ -4930,6 +5003,7 @@ const ENZYME_MODULES = [
   { id: 'basic', label: 'Basic Information' },
   { id: 'reactions', label: 'Reactions' },
   { id: 'sequence', label: 'Sequence' },
+  { id: 'structure', label: 'Structure' },
   { id: 'process', label: 'Biological Process' },
   { id: 'xref', label: 'Cross-references' },
   { id: 'references', label: 'References' },
@@ -5348,7 +5422,13 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
                     })}
                   </section>
 
-                  {/* 4. 生物过程 — the GO table has no aspect column, and in this
+                  {/* 4. 三维结构 — AlphaFold 预测，滚动到附近才拉取 */}
+                  <section className="enzyme-module" data-module="structure" id="enzyme-module-structure">
+                    <div className="section-title-row"><h3>{t("Structure")}</h3></div>
+                    <EnzymeStructureViewer uniprotId={detail.uniprotId} />
+                  </section>
+
+                  {/* 5. 生物过程 — the GO table has no aspect column, and in this
                       dataset every term is a biological process, so the module
                       renders `goTerms` as-is. */}
                   <section className="enzyme-module" data-module="process" id="enzyme-module-process">
@@ -5370,7 +5450,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
                     ) : <p className="muted-copy">{t("No biological process annotations available.")}</p>}
                   </section>
 
-                  {/* 5. 相关序列编号及链接 — nucleotide paired with its protein */}
+                  {/* 6. 相关序列编号及链接 — nucleotide paired with its protein */}
                   <section className="enzyme-module" data-module="xref" id="enzyme-module-xref">
                     <div className="section-title-row"><h3>{t("Cross-references")}</h3></div>
                     {sequenceXrefRows.length > 0 ? (
@@ -5389,7 +5469,7 @@ export function EnzymeDetailView({ enzymeId, showReferences, onBack, onOpenLibra
                     ) : <p className="muted-copy">{t("No sequence links available.")}</p>}
                   </section>
 
-                  {/* 6. 参考文献 */}
+                  {/* 7. 参考文献 */}
                   <section className="enzyme-module" data-module="references" id="enzyme-module-references">
                     <div className="section-title-row"><h3>{t("References")} ({detail.evidence.length})</h3></div>
                     <div className="detail-reference-list">

@@ -1,3 +1,4 @@
+import re
 import time
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
@@ -118,4 +119,64 @@ async def get_compound_structure(chebi_id: str, db: AsyncSession = Depends(get_d
     except Exception:
         if cached:
             return Response(content=cached[0], media_type=cached[2])
+        return Response(content="", status_code=502)
+
+
+# --- AlphaFold predicted structures -----------------------------------------
+# The prediction API resolves the current model version (v4, v5, v6 …) per
+# accession, so we never hardcode a file URL. Structures are immutable per
+# version, hence the long TTL; the entry cap keeps a few hundred MB of PDB
+# text from accumulating in a long-lived process.
+_af_cache: dict[str, tuple[bytes, float]] = {}
+AF_CACHE_TTL = 24 * 3600
+AF_CACHE_MAX = 48
+AF_TIMEOUT = 40
+# AlphaFold's CDN 403s the default httpx/curl user-agent.
+AF_HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; StaraseAtlas/1.0; terpene pathway database)"}
+UNIPROT_ACCESSION = re.compile(
+    r"[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2}"
+)
+
+
+@router.get("/assets/enzymes/{uniprot_id}/structure.pdb")
+async def get_enzyme_structure(uniprot_id: str):
+    acc = uniprot_id.upper()
+    if not UNIPROT_ACCESSION.fullmatch(acc):
+        return Response(content="", status_code=404)
+
+    now = time.time()
+    cached = _af_cache.get(acc)
+    headers = {"Cache-Control": "public, max-age=86400"}
+    if cached and cached[1] > now:
+        return Response(content=cached[0], media_type="chemical/x-pdb", headers=headers)
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=AF_TIMEOUT, follow_redirects=True, headers=AF_HEADERS
+        ) as client:
+            meta = await client.get(f"https://alphafold.ebi.ac.uk/api/prediction/{acc}")
+            if meta.status_code == 404:
+                return Response(content="", status_code=404)
+            meta.raise_for_status()
+            entries = meta.json()
+            pdb_url = entries[0].get("pdbUrl") if entries else None
+            # Keep the proxy scoped to AlphaFold's own file host even though
+            # the URL comes from its API.
+            if not pdb_url or not pdb_url.startswith("https://alphafold.ebi.ac.uk/files/"):
+                return Response(content="", status_code=404)
+            resp = await client.get(pdb_url)
+            if resp.status_code == 404:
+                return Response(content="", status_code=404)
+            resp.raise_for_status()
+            data = resp.content
+            if not data.lstrip().startswith(b"HEADER"):
+                raise ValueError("AlphaFold did not return a PDB file")
+            if len(_af_cache) >= AF_CACHE_MAX:
+                oldest = min(_af_cache, key=lambda key: _af_cache[key][1])
+                _af_cache.pop(oldest, None)
+            _af_cache[acc] = (data, now + AF_CACHE_TTL)
+            return Response(content=data, media_type="chemical/x-pdb", headers=headers)
+    except Exception:
+        if cached:
+            return Response(content=cached[0], media_type="chemical/x-pdb", headers=headers)
         return Response(content="", status_code=502)

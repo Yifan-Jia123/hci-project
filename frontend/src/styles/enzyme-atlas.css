@@ -928,6 +928,323 @@
   font-weight: 600;
 }
 
+/* --- Structure: AlphaFold prediction plate --------------------------------- */
+/* Same fixed-height reasoning as the atom map: the PDB arrives late, and a
+   viewport that grows on arrival would drop every rail jump below it short. */
+
+.app-shell:not(.home-shell) .enzyme-atlas-page .enzyme-structure-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.enzyme-structure-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--atlas-hairline);
+  background:
+    radial-gradient(420px 120px at 18% 0%, rgba(237, 227, 175, 0.22), transparent 75%),
+    var(--atlas-parchment);
+}
+
+.enzyme-structure-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--atlas-muted);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.enzyme-structure-field select {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid rgba(12, 35, 72, 0.22);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--atlas-navy);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.enzyme-structure-field select:hover:not(:disabled) {
+  border-color: rgba(177, 141, 61, 0.7);
+}
+
+.enzyme-structure-field select:focus-visible {
+  outline: 2px solid rgba(177, 141, 61, 0.65);
+  outline-offset: 1px;
+}
+
+.enzyme-structure-field.is-slider input[type='range'] {
+  width: 110px;
+  accent-color: var(--atlas-brass);
+}
+
+.enzyme-structure-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.enzyme-structure-actions.is-end {
+  margin-left: auto;
+}
+
+.enzyme-structure-toggle,
+.enzyme-structure-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid rgba(12, 35, 72, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--atlas-navy);
+  font-size: 14.5px;
+  font-weight: 700;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.enzyme-structure-icon {
+  width: 32px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.enzyme-structure-toggle:hover:not(:disabled),
+.enzyme-structure-icon:hover:not(:disabled) {
+  border-color: rgba(177, 141, 61, 0.7);
+  background: rgba(237, 227, 175, 0.4);
+  color: var(--atlas-brass-deep);
+}
+
+.enzyme-structure-toggle[aria-pressed='true'] {
+  border-color: var(--atlas-navy);
+  background: var(--atlas-navy);
+  color: var(--atlas-gold);
+}
+
+.enzyme-structure-toggle[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--atlas-navy-2);
+  color: var(--atlas-gold);
+}
+
+.enzyme-structure-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 1px solid var(--atlas-navy);
+  border-radius: 8px;
+  background: linear-gradient(135deg, #0c2348 0%, #173a69 100%);
+  color: var(--atlas-gold);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: filter 0.15s ease;
+}
+
+.enzyme-structure-download:hover:not(:disabled) {
+  filter: brightness(1.22);
+}
+
+.enzyme-structure-toolbar :is(button, select, input):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.enzyme-structure-viewport {
+  position: relative;
+  height: 480px;
+  background:
+    radial-gradient(560px 300px at 50% 42%, rgba(237, 227, 175, 0.16), transparent 78%),
+    #fdfaf1;
+}
+
+.enzyme-structure-viewport.is-dark {
+  background:
+    radial-gradient(640px 360px at 50% 40%, rgba(23, 58, 105, 0.85), transparent 80%),
+    linear-gradient(160deg, #081a3a 0%, #0c2348 100%);
+}
+
+.enzyme-structure-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.enzyme-structure-canvas canvas {
+  cursor: grab;
+}
+
+.enzyme-structure-canvas canvas:active {
+  cursor: grabbing;
+}
+
+.enzyme-structure-score {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border: 1px solid var(--atlas-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--atlas-navy);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.enzyme-structure-score i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.enzyme-structure-viewport.is-dark .enzyme-structure-score {
+  border-color: rgba(237, 227, 175, 0.4);
+  background: rgba(8, 26, 58, 0.72);
+  color: var(--atlas-gold);
+}
+
+.enzyme-structure-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  color: var(--atlas-muted);
+  font-size: 15.5px;
+  text-align: center;
+}
+
+.enzyme-structure-state p {
+  margin: 0;
+  max-width: 420px;
+}
+
+.enzyme-structure-state div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.enzyme-structure-state button {
+  min-height: 34px;
+  padding: 5px 16px;
+  border: 1px solid rgba(12, 35, 72, 0.22);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--atlas-navy);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.enzyme-structure-state button:hover {
+  border-color: rgba(177, 141, 61, 0.7);
+  background: rgba(237, 227, 175, 0.4);
+}
+
+.enzyme-structure-state a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #2b5d8a;
+  font-weight: 600;
+}
+
+.enzyme-structure-foot {
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--atlas-hairline);
+  background: var(--atlas-parchment);
+}
+
+.enzyme-structure-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 9px;
+}
+
+.enzyme-structure-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--atlas-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.enzyme-structure-legend i {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(12, 35, 72, 0.18);
+}
+
+.enzyme-structure-credit {
+  margin: 0;
+  color: var(--atlas-muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.enzyme-structure-credit a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #2b5d8a;
+  font-weight: 600;
+}
+
+.enzyme-structure-card:fullscreen {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  background: var(--atlas-parchment);
+}
+
+.enzyme-structure-card:fullscreen .enzyme-structure-viewport {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+@media (max-width: 600px) {
+  .enzyme-structure-viewport {
+    height: 340px;
+  }
+
+  .enzyme-structure-toolbar {
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  .enzyme-structure-actions.is-end {
+    margin-left: 0;
+  }
+
+  .enzyme-structure-field.is-slider input[type='range'] {
+    width: 84px;
+  }
+}
+
 /* --- References ----------------------------------------------------------- */
 
 /* Each citation is an index card: warm paper, a brass rule on the binding edge

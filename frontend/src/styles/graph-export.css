@@ -290,17 +290,6 @@
   cursor: default;
 }
 
-/* Toolbar trigger: icon + text on desktop, icon only on small screens. */
-.home-map-page .atlas-tool.atlas-tool-export {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.home-map-page .atlas-tool.atlas-tool-export svg {
-  flex: 0 0 auto;
-}
-
 @media (max-width: 720px) {
   .graph-export-dialog {
     padding: 16px 16px 14px;
@@ -323,16 +312,5 @@
 
   .graph-export-preview-frame img {
     max-height: 220px;
-  }
-}
-
-@media (max-width: 760px) {
-  .home-map-page .atlas-tool.atlas-tool-export {
-    padding: 7px 9px;
-    gap: 0;
-  }
-
-  .home-map-page .atlas-tool.atlas-tool-export span {
-    display: none;
   }
 }

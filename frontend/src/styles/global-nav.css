@@ -278,23 +278,16 @@
   color: #fff;
 }
 
-.global-nav-divider {
-  width: 1px;
-  height: 20px;
-  margin: 0 6px;
-  background: rgba(255, 255, 255, 0.16);
-}
-
 .global-nav-downloads-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
   display: grid;
   place-items: center;
   border-radius: 999px;
   background: #ede3af;
   color: #14203a;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }
 
@@ -493,10 +486,6 @@
   .global-nav-tool {
     padding: 0 7px;
     font-size: 14px;
-  }
-
-  .global-nav-divider {
-    display: none;
   }
 }
 

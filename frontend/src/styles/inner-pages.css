@@ -1184,7 +1184,7 @@ html[data-theme='dark'] .search-table-stage {
 }
 
 .app-shell:not(.home-shell) .downloads-pw-group-head .queue-copy strong {
-  font-size: 15px;
+  font-size: 16px;
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
@@ -1211,7 +1211,7 @@ html[data-theme='dark'] .search-table-stage {
 
 .app-shell:not(.home-shell) .downloads-pw-group-body {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   padding: 10px 12px 12px;
 }
 
@@ -1246,10 +1246,11 @@ html[data-theme='dark'] .search-table-stage {
 .app-shell:not(.home-shell) .downloads-pw-chain {
   display: flex;
   flex-wrap: wrap;
-  gap: 0;
+  /* 折行后的上下两排胶囊必须留出呼吸空间，row-gap 0 会让边框贴在一起。 */
+  gap: 5px 0;
   align-items: center;
   min-width: 0;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .app-shell:not(.home-shell) .downloads-pw-node {
@@ -1318,7 +1319,10 @@ html[data-theme='dark'] .search-table-stage {
   }
 
   .app-shell:not(.home-shell) .downloads-pw-node {
-    font-size: 13px;
+    font-size: 14px;
+    /* 窄屏放不下整条长名时折行显示全名，而不是截断成省略号。 */
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -1348,7 +1352,8 @@ html[data-theme='dark'] .search-table-stage {
 
 /* The enzyme listing is the route card's LAST grid child on purpose: it is
    pinned to its own second row (explicit row/column), so appending it after the
-   remove button never disturbs the header row's auto-placement. */
+   remove button never disturbs the header row's auto-placement. It only mounts
+   while the row's arrow toggle is open, and slides in on mount. */
 .app-shell:not(.home-shell) .downloads-pw-route-enzymes {
   grid-column: 2 / -1;
   grid-row: 2;
@@ -1356,6 +1361,53 @@ html[data-theme='dark'] .search-table-stage {
   gap: 7px;
   padding: 6px 2px 2px;
   border-top: 1px dashed rgba(173, 150, 60, 0.45);
+  animation: downloads-pw-enzymes-in 240ms ease;
+}
+
+@keyframes downloads-pw-enzymes-in {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Down-arrow toggle beside the "Enzymes picked" badge: collapsed by default,
+   the chevron flips up while the per-step enzyme list is open. */
+.app-shell:not(.home-shell) .downloads-pw-enzyme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 7px;
+  padding: 0;
+  border: 1px solid rgba(173, 150, 60, 0.55);
+  border-radius: 999px;
+  background: var(--queue-header);
+  color: var(--celestial-navy);
+  cursor: pointer;
+  vertical-align: -6px;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.app-shell:not(.home-shell) .downloads-pw-enzyme-toggle svg {
+  transition: transform 220ms ease;
+}
+
+.app-shell:not(.home-shell) .downloads-pw-enzyme-toggle.is-open svg {
+  transform: rotate(180deg);
+}
+
+.app-shell:not(.home-shell) .downloads-pw-enzyme-toggle:hover {
+  background: rgba(237, 227, 175, 0.55);
+  border-color: rgba(173, 150, 60, 0.85);
+}
+
+.app-shell:not(.home-shell) .downloads-pw-enzyme-toggle.is-open {
+  background: var(--celestial-gold);
+  border-color: rgba(173, 150, 60, 0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell:not(.home-shell) .downloads-pw-route-enzymes { animation: none; }
+  .app-shell:not(.home-shell) .downloads-pw-enzyme-toggle svg { transition: none; }
 }
 
 .app-shell:not(.home-shell) .downloads-pw-enzyme-step {
@@ -1369,7 +1421,7 @@ html[data-theme='dark'] .search-table-stage {
 .app-shell:not(.home-shell) .downloads-pw-enzyme-step-label {
   flex: 0 0 auto;
   color: var(--celestial-ink, #16233a);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -1385,19 +1437,19 @@ html[data-theme='dark'] .search-table-stage {
   align-items: baseline;
   gap: 6px;
   max-width: 100%;
-  padding: 2px 9px;
+  padding: 3px 9px;
   border: 1px solid var(--celestial-line);
   border-radius: 999px;
   background: rgba(237, 227, 175, 0.12);
   color: var(--celestial-ink, #16233a);
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
 .app-shell:not(.home-shell) .downloads-pw-enzyme-chip em {
   color: var(--celestial-muted, #68758a);
   font-style: normal;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .app-shell:not(.home-shell) .downloads-pw-enzyme-missing {
@@ -1409,6 +1461,19 @@ html[data-theme='dark'] .search-table-stage {
   .app-shell:not(.home-shell) .downloads-pw-route-enzymes {
     grid-column: 2;
     grid-row: 3;
+  }
+
+  /* 长化合物名与酶名在窄屏必须折行，nowrap 会把它们顶出卡片右缘。 */
+  .app-shell:not(.home-shell) .downloads-pw-enzyme-step-label {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell:not(.home-shell) .downloads-pw-enzyme-chip {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

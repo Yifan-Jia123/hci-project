@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
   CircleHelp,
   Download,
   ExternalLink,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react'
 import type { Entity } from '../types'
 import { enzymeAccession, getExternalRecordUrl } from '../lib/entities'
-import { organismLabel } from '../lib/chineseNames'
+import { compoundLabel, organismLabel } from '../lib/chineseNames'
 import { createDownload, fetchDownloadFields } from '../api'
 import type {
   DownloadFieldCatalog,
@@ -227,6 +228,8 @@ export function DownloadsPage({
   }, [])
 
   // Keep the complete groups for export and group removal, even across page boundaries.
+  /** 自选酶路线的酶清单默认收起，点向下箭头展开；按路线 id 记住各自的开合。 */
+  const [openEnzymeRoutes, setOpenEnzymeRoutes] = useState<Record<string, boolean>>({})
   const { enzymeItems, pathwayItems, pathwayEntities, groups } = useMemo(() => {
     const enzymeItems = downloadedItems.filter(item => item.kind === 'enzyme')
     const pathwayEntities = downloadedItems.filter(item => item.kind === 'pathway')
@@ -693,14 +696,17 @@ export function DownloadsPage({
                 </div>
               )
             ) : pathwayItems.length > 0 ? (
-              groups.filter(group => group.start < end && group.start + group.routes.length > offset).map((group) => (
+              groups.filter(group => group.start < end && group.start + group.routes.length > offset).map((group) => {
+                const headMeta = group.routes[0].pathway!
+                const headLabel = `${compoundLabel(headMeta.startId, headMeta.compoundNames[0], lang)} → ${compoundLabel(headMeta.endId, headMeta.compoundNames[headMeta.compoundNames.length - 1], lang)}`
+                return (
                 <article key={group.key} className="downloads-pw-group">
                   <div className="downloads-pw-group-head">
                     <span className="queue-icon pathway">
                       <Route size={15} />
                     </span>
                     <span className="queue-copy">
-                      <strong>{group.name}</strong>
+                      <strong>{headLabel}</strong>
                       <small>
                         {t(group.routes.length === 1 ? '{count} route' : '{count} routes', { count: group.routes.length })}
                       </small>
@@ -726,13 +732,17 @@ export function DownloadsPage({
                       // appending it after the remove button never disturbs the header
                       // row's auto-placement.
                       const hasEnzymes = Boolean(meta.enzymesByStep && meta.enzymesByStep.length > 0)
+                      const enzymesOpen = hasEnzymes && Boolean(openEnzymeRoutes[route.id])
+                      const pickedEnzymeCount = hasEnzymes
+                        ? meta.enzymesByStep!.reduce((count, step) => count + step.enzymes.length, 0)
+                        : 0
                       return (
                         <div key={route.id} className={`downloads-pw-route ${hasEnzymes ? 'has-enzymes' : ''}`}>
                           <span className="downloads-pw-route-index">{Math.max(0, offset - group.start) + routeIndex + 1}</span>
                           <span className="downloads-pw-chain">
                             {meta.compoundNames.map((name, i) => (
                               <span key={`${route.id}-${i}`} className="downloads-pw-node" title={meta.compoundIds[i]}>
-                                {name}
+                                {compoundLabel(meta.compoundIds[i], name, lang)}
                               </span>
                             ))}
                           </span>
@@ -740,12 +750,24 @@ export function DownloadsPage({
                             {t(meta.stepCount === 1 ? '{count} step' : '{count} steps', { count: meta.stepCount })}
                             {hasEnzymes ? (
                               <span className="downloads-pw-route-badge" title={t("A specific enzyme is picked for every step")}>
-                                {t("Enzymes picked")}
+                                {t("Enzymes picked")}{pickedEnzymeCount > 0 ? ` · ${pickedEnzymeCount}` : ''}
                               </span>
                             ) : (
                               <span className="downloads-pw-route-badge is-auto" title={t("No per-step picks; the export uses every enzyme in the database that can catalyse that step")}>
                                 {t("Auto")}
                               </span>
+                            )}
+                            {hasEnzymes && (
+                              <button
+                                type="button"
+                                className={`downloads-pw-enzyme-toggle ${enzymesOpen ? 'is-open' : ''}`}
+                                aria-expanded={enzymesOpen}
+                                aria-controls={`pw-enzymes-${route.id}`}
+                                title={enzymesOpen ? t('Hide picked enzymes') : t('Show picked enzymes')}
+                                onClick={() => setOpenEnzymeRoutes((prev) => ({ ...prev, [route.id]: !prev[route.id] }))}
+                              >
+                                <ChevronDown size={15} />
+                              </button>
                             )}
                           </span>
                           <button
@@ -755,12 +777,12 @@ export function DownloadsPage({
                           >
                             <X size={15} />
                           </button>
-                          {hasEnzymes && meta.enzymesByStep && (
-                            <div className="downloads-pw-route-enzymes">
+                          {hasEnzymes && enzymesOpen && meta.enzymesByStep && (
+                            <div className="downloads-pw-route-enzymes" id={`pw-enzymes-${route.id}`}>
                               {meta.enzymesByStep.map((step) => (
                                 <div key={step.step} className="downloads-pw-enzyme-step">
                                   <span className="downloads-pw-enzyme-step-label">
-                                    {step.step}. {step.sourceName} → {step.targetName}
+                                    {step.step}. {compoundLabel(step.sourceId, step.sourceName, lang)} → {compoundLabel(step.targetId, step.targetName, lang)}
                                   </span>
                                   <span className="downloads-pw-enzyme-row">
                                     {step.enzymes.length === 0 ? (
@@ -792,7 +814,8 @@ export function DownloadsPage({
                     })}
                   </div>
                 </article>
-              ))
+                )
+              })
             ) : (
               <div className="empty-home downloads-empty">
                 <p>{t('No pathway records yet.')}</p>

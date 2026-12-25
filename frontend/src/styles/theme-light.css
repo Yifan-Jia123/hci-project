@@ -1233,8 +1233,13 @@ html[data-theme='light'] .home-map-page .enzyme-card .enzyme-card-score-chip {
 
 html[data-theme='light'] .home-map-page .pathway-result-card p { color: var(--tl-ink-2); }
 
-html[data-theme='light'] .home-map-page .pathway-card-row { background: var(--tl-sub); }
-html[data-theme='light'] .home-map-page .pathway-card-row:hover { background: #efe8d3; }
+/* 浅色行对齐酶卡：纸白实底 + 细描边 + 主墨色，悬停才落到次级纸面。 */
+html[data-theme='light'] .home-map-page .pathway-card-row {
+  background: var(--tl-card);
+  border-color: var(--tl-line);
+  color: var(--tl-ink);
+}
+html[data-theme='light'] .home-map-page .pathway-card-row:hover { background: var(--tl-sub); }
 
 html[data-theme='light'] .home-map-page .pathway-card-row.is-active {
   background: #f3ecd8;
@@ -1257,6 +1262,21 @@ html[data-theme='light'] .home-map-page .pathway-queue-toggle.is-queued {
   background: var(--tl-primary);
   border-color: var(--tl-primary);
   color: var(--tl-on-primary);
+}
+
+html[data-theme='light'] .home-map-page .pathway-card-row.is-traced {
+  border-color: rgba(176, 132, 24, 0.55);
+  background: linear-gradient(90deg, rgba(240, 214, 138, 0.4), var(--tl-sub));
+}
+
+html[data-theme='light'] .home-map-page .pathway-card-row.is-traced.is-active {
+  box-shadow: inset 3px 0 0 var(--tl-gold);
+}
+
+html[data-theme='light'] .home-map-page .pathway-card-row.is-traced .pathway-queue-toggle:not(.is-queued) {
+  border-color: rgba(176, 132, 24, 0.7);
+  background: #f3d98b;
+  color: #4a3608;
 }
 
 /* ---------- 操作反馈弹窗与下载页换页栏 ----------

@@ -90,6 +90,8 @@ h1, h2, h3, h4,
 .home-map-page .home-map-node text,
 .home-map-page .popover-heading > strong,
 .home-map-page .live-enzyme-stack > .stack-heading > strong,
+.home-map-page .pathway-heading strong,
+.home-map-page .pathway-row-summary,
 .home-map-page .enzyme-card h3,
 .search-table-card-titles h3,
 .search-table-name-link,
@@ -102,6 +104,7 @@ h1, h2, h3, h4,
 
 .home-map-page .popover-heading > strong,
 .home-map-page .live-enzyme-stack > .stack-heading > strong,
+.home-map-page .pathway-heading strong,
 .search-table-card-titles h3 {
   font-size: var(--type-record);
   font-weight: 700;

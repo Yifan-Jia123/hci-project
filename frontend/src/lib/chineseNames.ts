@@ -27,6 +27,13 @@ export function organismMatches(name: string, query: string): boolean {
 
 export type DisplayOrder = 'zh' | 'en' | 'original'
 
+/** 中文优先的纯标签：zh 模式有中文名就用中文名，否则回退原名。
+ *  与 displayName 的双语拼接不同——供下载清单胶囊这类空间紧凑处使用。 */
+export function compoundLabel(id: string, fallback: string, lang: string): string {
+  if (lang !== 'zh') return fallback
+  return compoundsById.get(id.toUpperCase())?.zh || fallback
+}
+
 export function displayName(name: string, order: DisplayOrder, organism = false, id = '') {
   if (order === 'original') return name
   const translated = organism ? organismEntry(name)?.zh : compoundsById.get(id.toUpperCase())?.zh
