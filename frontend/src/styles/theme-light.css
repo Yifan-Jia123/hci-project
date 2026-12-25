@@ -243,6 +243,7 @@ html[data-theme='light'] .home-map-page .graph-filter-sidebar {
 }
 
 html[data-theme='light'] .home-map-page .home-filter-head,
+html[data-theme='light'] .home-map-page .home-filter-head-icon,
 html[data-theme='light'] .home-map-page .home-filter-head .graph-filter-title,
 html[data-theme='light'] .home-map-page .graph-filter-sidebar .mapping-pill > button {
   color: var(--tl-ink);
@@ -796,6 +797,19 @@ html[data-theme='light'] .pw-enzyme-drawer {
 
 html[data-theme='light'] .pw-enzyme-drawer :is(h3, h4) {
   color: var(--tl-gold);
+}
+
+html[data-theme='light'] .pw-drawer-header strong {
+  color: var(--tl-title);
+}
+
+html[data-theme='light'] .pw-drawer-header span {
+  color: var(--tl-ink-2);
+}
+
+html[data-theme='light'] .pw-drawer-count,
+html[data-theme='light'] .pw-drawer-candidates-search input {
+  color: var(--tl-ink);
 }
 
 /* ---------- 弹窗与浮层 ---------- */
