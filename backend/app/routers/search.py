@@ -192,6 +192,7 @@ async def search_pathways_endpoint(
             start_compound_id=request.start_compound_id,
             end_compound_id=request.end_compound_id,
             via_compound_ids=request.via_compound_ids,
+            exclude_compound_ids=request.exclude_compound_ids,
             max_steps=request.max_steps,
             source_types=request.source_types,
             review_statuses=request.review_statuses,

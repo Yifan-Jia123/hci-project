@@ -57,7 +57,7 @@ PATHWAY_BAD_ID = "BAD_ID"
 PATHWAY_UNKNOWN_COMPOUND = "UNKNOWN_COMPOUND"
 PATHWAY_NOT_REACHABLE = "NOT_REACHABLE"
 
-FIELD_LABELS = {"start": "起点", "end": "终点", "via": "中间点"}
+FIELD_LABELS = {"start": "起点", "end": "终点", "via": "中间点", "exclude": "排除点"}
 
 
 class PathwayInputError(Exception):
@@ -79,6 +79,7 @@ async def search_pathways(
     source_types: Optional[List[str]] = None,
     review_statuses: Optional[List[str]] = None,
     limit: int = 10,
+    exclude_compound_ids: Optional[List[str]] = None,
 ) -> Tuple[List[PathwayCard], GraphPayload, int]:
     """Return ``(cards, union_graph_payload, total)`` for the pathway query.
 
@@ -129,9 +130,14 @@ async def search_pathways(
             },
         )
 
+    excluded = {await _resolve_token(db, name.strip(), "exclude") for name in (exclude_compound_ids or [])}
+    if excluded.intersection([start_id, end_id, *via_ids]):
+        raise PathwayInputError("INVALID_RANGE", "起点、终点或必经点不能同时作为排除点。")
     adjacency, pair_rows = await _load_edge_pair_graph(
         db, source_types, review_statuses
     )
+    if excluded:
+        adjacency = {src: targets - excluded for src, targets in adjacency.items() if src not in excluded}
 
     chains = _enumerate_paths(
         adjacency, start_id, end_id, via_ids, max_steps=max_steps, cap=_MAX_COLLECT

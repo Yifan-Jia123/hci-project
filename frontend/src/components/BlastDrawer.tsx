@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Check, Download, ExternalLink, FlaskConical, ListPlus, Loader2, ScanSearch, X } from 'lucide-react'
 import { NodeLinkSpin } from './GraphLoader'
 import { loadBlastSubjects, loadEnzymeDetail, runBlastSearch } from '../api'
@@ -94,6 +94,7 @@ export function BlastDrawer({
   guide,
   open,
   initialText,
+  autoSearch,
   onOpenDownloads,
   onOpenEnzyme,
   onToggleQueue,
@@ -105,6 +106,7 @@ export function BlastDrawer({
   guide?: React.ReactNode
   open: boolean
   initialText?: string
+  autoSearch?: boolean
   onOpenDownloads: () => void
   onOpenEnzyme: (enzymeId: string) => void
   onToggleQueue: (entry: string | Entity) => void
@@ -192,6 +194,15 @@ export function BlastDrawer({
       setRunning(false)
     }
   }
+
+  const submitted = useRef(false)
+  useEffect(() => {
+    if (!open || !autoSearch) submitted.current = false
+    else if (!submitted.current && initialText && draft === initialText && !invalidReason && !running) {
+      submitted.current = true
+      void runSearch()
+    }
+  }, [open, autoSearch, draft, initialText, invalidReason, running])
 
   const hits = payload?.hits ?? []
   const hitCount = hits.length

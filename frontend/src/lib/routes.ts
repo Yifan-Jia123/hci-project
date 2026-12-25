@@ -16,6 +16,7 @@ export type MapSearchRoute = {
   start: string
   end: string
   via: string[]
+  exclude?: string[]
 }
 
 export type AppRoute = {
@@ -47,7 +48,8 @@ function parseMapSearch(params: URLSearchParams): MapSearchRoute | null {
   if (!query && !wantsPathway && !start && !end && via.length === 0) return null
   // `mode` 由有没有关键词推出来, 不单独存 —— 这样 `routeUrl(parseRoute(url))`
   // 一定等于规范形式, `syncRoute` 不会每次 popstate 都 replaceState 一遍。
-  return { mode: query ? 'enzyme' : 'pathway', query, start, end, via }
+  const exclude = params.getAll('exclude').filter(Boolean)
+  return { mode: query ? 'enzyme' : 'pathway', query, start, end, via, ...(exclude.length ? { exclude } : {}) }
 }
 
 /** 固定顺序 `q, mode, start, end, via` —— 顺序不稳会让上一条的规范化反复触发。 */
@@ -59,6 +61,7 @@ function serializeMapSearch(spec: MapSearchRoute, params: URLSearchParams) {
   // `via` 用重复参数而不是逗号拼接: 这里的 token 可能是没解析出来的原始文本,
   // 而真实化合物名里就有逗号(实测标签 `2-cis,6-cis-farnesyl diphosphate(3−)`)。
   spec.via.filter((token) => token !== '').forEach((token) => params.append('via', token))
+  spec.exclude?.forEach(token => params.append('exclude', token))
 }
 
 export function parseRoute(url: URL): AppRoute {

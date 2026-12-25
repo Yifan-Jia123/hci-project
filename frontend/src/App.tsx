@@ -540,7 +540,7 @@ function App() {
         return
       }
       exitBlastSession()
-      runMapSearch({ mode: 'pathway', query: '', start: command.start, end: command.end, via: command.via })
+      runMapSearch({ mode: 'pathway', query: '', start: command.start, end: command.end, via: command.via, exclude: command.exclude })
     } else if (savedPathway && !showingPathway) {
       setMapSearchNonce(savedPathway.nonce)
       navigate({ view: 'home', mapSearch: savedPathway.spec })
@@ -736,6 +736,7 @@ function App() {
           guide={blastOpen && assistantTool?.tool === 'blast' && assistantTool.guided && <DrawerGuide tool="blast" onExit={closeSearchTool} />}
           open={blastOpen}
           initialText={blastOpen ? searchTool.text : undefined}
+          autoSearch={blastOpen && searchTool.autoSearch}
           onOpenDownloads={() => goFromBlast('downloads')}
           onOpenEnzyme={(id) => goFromBlast('enzyme', id)}
           onToggleQueue={toggleQueue}
@@ -795,6 +796,10 @@ function App() {
         onOpenEnzyme={(id) => goTo('enzyme', id)}
         onOpenCompound={(id) => openMapSearch(id)}
         onSearch={openLibrarySearch}
+        onBlast={text => {
+          setAssistantOpen(false)
+          openSearchTool({ tool: 'blast', text, autoSearch: true })
+        }}
         onStructure={text => {
           setAssistantOpen(false)
           openSearchTool({ tool: 'structure', text, autoSearch: true })

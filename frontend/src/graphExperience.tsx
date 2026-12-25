@@ -526,6 +526,7 @@ type PathwayComposerPayload = {
   startCompoundId: string
   endCompoundId: string
   viaCompoundIds: string[]
+  excludeCompoundIds?: string[]
 }
 
 /** One composer slot. ``id`` is the compound the autocomplete resolved (null
@@ -554,7 +555,7 @@ const emptyPathwayDraft = (): PathwayDraft => ({
 function mapSearchKey(spec: MapSearchRoute | null | undefined): string {
   if (spec === undefined) return 'off-home'
   if (spec === null) return 'none'
-  return [spec.mode, spec.query, spec.start, spec.end, ...spec.via].join('\u0000')
+  return JSON.stringify([spec.mode, spec.query, spec.start, spec.end, spec.via, spec.exclude])
 }
 
 /** One oriented step (source→target compound pair) of the single route shown in
@@ -2710,6 +2711,7 @@ export function CompoundGraphHome({
         startCompoundId: mapSearch.start,
         endCompoundId: mapSearch.end,
         viaCompoundIds: mapSearch.via,
+        excludeCompoundIds: mapSearch.exclude,
       })
       return
     }
@@ -2955,6 +2957,7 @@ export function CompoundGraphHome({
         startCompoundId: payload.startCompoundId,
         endCompoundId: payload.endCompoundId,
         viaCompoundIds: payload.viaCompoundIds,
+        excludeCompoundIds: payload.excludeCompoundIds,
         maxSteps: 6,
         // Backend caps results at 40; ask for the full window so long routes
         // are not silently dropped from the returned card list.
@@ -2964,11 +2967,12 @@ export function CompoundGraphHome({
       })
       if (mapSearchIsStale(seq)) return
       const queryLabel = [payload.startCompoundId, ...payload.viaCompoundIds, payload.endCompoundId].join(' → ')
+        + (payload.excludeCompoundIds?.length ? (zh ? ' · 排除 ' : ' · excluding ') + payload.excludeCompoundIds.join(', ') : '')
       if (res.items.length === 0) {
         task?.finish({ text: zh ? '已检索 ' + queryLabel + '。当前范围内未找到 6 步以内的通路。' : 'No pathway within 6 steps in the current scope for ' + queryLabel + '.' })
         setNoResult(true)
         setNoResultMessage({
-          reverse: { startCompoundId: payload.endCompoundId, endCompoundId: payload.startCompoundId, viaCompoundIds: [...payload.viaCompoundIds].reverse() },
+          reverse: { startCompoundId: payload.endCompoundId, endCompoundId: payload.startCompoundId, viaCompoundIds: [...payload.viaCompoundIds].reverse(), excludeCompoundIds: payload.excludeCompoundIds },
           key: 'No pathway found from “{start}” to “{end}” within {steps} steps. A connection on the map does not guarantee a reverse reaction.',
           params: { start: payload.startCompoundId, end: payload.endCompoundId, steps: 6 },
         })
@@ -3866,7 +3870,7 @@ export function CompoundGraphHome({
                   const draft = pathwayDraftRef.current
                   pathwayDraftRef.current = { start: draft.end, end: draft.start, vias: [...draft.vias].reverse() }
                   setComposerOpen(false)
-                  if (onMapSearch) onMapSearch({ mode: 'pathway', query: '', start: reverse.startCompoundId, end: reverse.endCompoundId, via: reverse.viaCompoundIds })
+                  if (onMapSearch) onMapSearch({ mode: 'pathway', query: '', start: reverse.startCompoundId, end: reverse.endCompoundId, via: reverse.viaCompoundIds, exclude: reverse.excludeCompoundIds })
                   else void runPathwaySearch(reverse)
                 }}>{zh ? '反向检索' : 'Search in reverse'}</button>
               ) : (

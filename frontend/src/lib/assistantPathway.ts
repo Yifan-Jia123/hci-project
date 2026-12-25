@@ -1,21 +1,23 @@
 export type PathCommand =
   | { kind: 'locate'; query: string }
-  | { kind: 'search'; start: string; end: string; via: string[] }
+  | { kind: 'search'; start: string; end: string; via: string[]; exclude?: string[] }
   | { kind: 'select' | 'step'; number: number }
   | { kind: 'detail' | 'clear' | 'restore' | 'trace' | 'cancelTrace' | 'back' }
 
 export type PathResult = { text: string; routes?: string[]; active?: number; query?: string; state?: 'done' | 'error' }
 export type PathTask = { command: PathCommand; finish: (result: PathResult) => void }
 
-type Search = Extract<PathCommand, { kind: 'search' }>
+export type Search = Extract<PathCommand, { kind: 'search' }>
 type Hit = { compoundId: string; name: string }
 export type PathChoice = { hit: Hit; command: Search }
 
 export async function matchPathway(command: Search, catalog: { english: string; zh: string; aliases: string[] }[],
   suggest: (term: string) => Promise<Hit[]>) {
-  const tokens = [command.start, ...command.via, command.end]
+  const end = command.via.length + 1
+  const tokens = [command.start, ...command.via, command.end, ...command.exclude ?? []]
   const build = (values: string[]): Search => ({
-    kind: 'search', start: values[0], via: values.slice(1, -1), end: values[values.length - 1],
+    kind: 'search', start: values[0], via: values.slice(1, end), end: values[end],
+    ...(command.exclude?.length ? { exclude: values.slice(end + 1) } : {}),
   })
   const results = await Promise.all(tokens.map(async token => {
     const raw = token.normalize('NFKC').trim()
@@ -36,7 +38,8 @@ export async function matchPathway(command: Search, catalog: { english: string; 
     }))
     return { token: tokens[index], choices }
   }
-  return { command: build(ids), names: results.map((result, i) => result.exact?.name ?? tokens[i]) }
+  const labels = results.map((result, i) => result.exact?.name ?? tokens[i])
+  return { command: build(ids), names: labels.slice(0, end + 1), excluded: labels.slice(end + 1) }
 }
 
 function ordinal(value: string) {
@@ -63,12 +66,12 @@ export function locateCommand(text: string, previous?: Lookup): PathCommand | un
     ?? request.match(/^(它|这个|它们|ENZ\d+|CHEBI:\d+)(?:标出来|高亮显示)$/i)?.[1]
     ?? request.match(/^(?:show|mark|highlight|locate)\s+(.+?)\s+on (?:the )?(?:map|graph)$/i)?.[1]
   if (target === undefined) return
-  let query = target.trim().replace(/(?:一下|吧|好吗|可以吗)$/, '').trim()
+  let query = target.trim().replace(/^(?:一下|搜索|查找|检索|搜一下|把|将|\s)+/, '').replace(/(?:一下|吧|好吗|可以吗|并且|并|然后|，)+$/, '').trim()
   const nth = query.match(/^第\s*([一二三四五六七八九十\d]+)\s*(?:个|条)?\s*(酶|化合物|结果)?$/)
   if (nth) {
     const kind = nth[2] === '酶' ? 'enzyme' : nth[2] === '化合物' ? 'compound' : null
     query = previous?.references.filter(r => !kind || r.kind === kind)[ordinal(nth[1]) - 1]?.id ?? ''
-  } else if (/^(?:它|这个|它们|刚才的结果|上面的结果|it|this|them)?$/i.test(query)) {
+  } else if (/^(?:它|这个|它们|刚才的?那个|刚才的结果|上面的结果|上一个|it|this|them)?$/i.test(query)) {
     query = previous?.searchQuery.trim() || (previous?.references.length === 1 ? previous.references[0].id : '')
   }
   return { kind: 'locate', query }

@@ -12,9 +12,10 @@ type Article = {
 // The assistant and the drawer walkthroughs share the same application copy.
 export const topics = {
   structure: {
-    match: /结构检索|结构搜索|画结构|结构编辑器|ketcher|smiles|structure search/i,
+    match: /结构检索|结构搜索|画结构|结构编辑器|ketcher|smiles|inchikey|structure search/i,
     title: ['结构检索', 'Structure search'], open: 'structure', tour: 'structure',
     steps: [
+      ['SMILES 用文本表示分子结构，InChIKey 是结构标识符。这里支持这两种文本输入，不支持直接上传 PDB 文件。', 'SMILES describes a molecular structure in text. InChIKey identifies it. Both are accepted here. PDB upload is unavailable.'],
       ['在搜索栏左侧的下拉菜单选「结构检索」，输入 SMILES 或 InChIKey，也可以绘制结构或载入示例。', 'Choose Structure search from the search mode menu. Enter SMILES or an InChIKey, draw a molecule or load the example.'],
       ['按回车提交文本，或绘制完成后点击「检索数据库」。', 'Press Enter for text, or choose Search database after drawing.'],
       ['在匹配结果中查看化合物。有 ChEBI 编号时，可点击「检索相关酶」进入检索库。', 'Review matched compounds. For a ChEBI match, use Find related enzymes to open the library.'],
@@ -123,7 +124,8 @@ export function helpRequest(text: string, previous?: Topic): { topic: Topic | 'i
   if (!topic && guide) return { topic: previous ?? 'tour', guide: true }
   if (!topic) return
   const article = articleFor(topic)
-  const question = /怎么|怎样|如何|在哪|哪里|找不到|不会用|什么意思|什么含义|代表什么|有什么用|区别|教程|使用方法|教我|帮助手册|\b(?:how|where|help|tutorial|what does|what do)\b/i.test(q)
+  const question = /怎么|怎样|如何|在哪|哪里|找不到|不会用|什么意思|什么含义|代表什么|有什么用|有什么功能|干什么|做什么用|支持什么|支持哪些|什么格式|区别|教程|使用方法|教我|帮助手册|\b(?:how|where|help|tutorial|what does|what do|what formats)\b/i.test(q)
+    || /^(?:SMILES|InChIKey|BLAST|结构检索|金框)\s*是什么|^什么是\s*(?:SMILES|InChIKey|BLAST|结构检索|金框)|^what is (?:smiles|inchikey|blast)/i.test(q)
   if (question && !guide) return { topic }
   if (guide || (topic === 'tour' && (open || q === '新手引导'))) return { topic, guide: true }
   if (open && article.open && !/详情|第[一二三四五六七八九十\d]|搜索.+|检索库.+/.test(q)) return { topic, open: true }
