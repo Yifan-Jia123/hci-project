@@ -975,8 +975,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 14px 16px 11px;
+  gap: 12px;
+  padding: 18px 18px 14px;
   border: 1px solid rgba(8, 26, 58, 0.22);
   border-radius: 12px;
   background: #ffffff;
@@ -1092,21 +1092,34 @@
   color: var(--graph-navy, #081a3a);
 }
 
-.search-table-card-id {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
-  padding: 8px 10px;
-  background: #f2f6fa;
-  border-radius: 6px;
+.search-table-card-id,
+.search-table-card .search-table-ec-panel {
+  display: grid;
+  grid-template-columns: minmax(6.5em, 30%) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
 }
 
-.search-table-card-id > div {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
+.search-table-card-id {
+  border-top: 1px solid var(--tl-line, var(--celestial-line, #8193aa55));
+  padding-top: 14px;
+}
+
+.search-table-card-id > div { display: contents; }
+
+.search-table-card .search-table-card-actions {
+  width: 100%;
+  justify-content: space-between;
+  border-top: 1px solid var(--tl-line, var(--celestial-line, #8193aa55));
+  padding-top: 12px;
+}
+
+.search-table-card .search-table-card-id small,
+.search-table-card .search-table-ec-caption {
+  font: 600 13px/1.45 var(--atlas-ui, sans-serif);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .search-table-card-id small {
@@ -1869,9 +1882,6 @@ html[data-theme='dark'] .search-table-body {
     border-color: rgba(173, 203, 245, 0.4);
     box-shadow: 0 10px 24px rgba(0, 4, 16, 0.5), inset 0 1px 0 rgba(173, 203, 245, 0.1);
   }
-  /* Recessed identity strip: the light-mode #f2f6fa must not leak into dark,
-     where the value text is pale blue. */
-  .search-table-card-id { background: rgba(5, 14, 32, 0.55); }
   .search-table-feedback.error-state { color: #ffb5ad; border-color: #da8e84; }
   .search-table-feedback.blast-enrich-note { color: var(--result-gold); }
   .blast-results-context {

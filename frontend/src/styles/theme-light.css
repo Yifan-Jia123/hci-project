@@ -663,7 +663,7 @@ html[data-theme='light'] .app-shell:not(.home-shell) {
 }
 
 html[data-theme='light'] .search-table-stage {
-  background: var(--tl-page);
+  background: url('../assets/light-map-bg.jpg') center / cover no-repeat var(--tl-page);
 }
 
 html[data-theme='light'] .search-table-empty-state,
@@ -1358,7 +1358,7 @@ html[data-theme='light'] .enzyme-record-context i { color: var(--tl-ink-2); }
 html[data-theme='light'] .enzyme-record-context strong,
 html[data-theme='light'] .downloads-edit-fields,
 html[data-theme='light'] .downloads-template-toggle { color: var(--tl-gold); }
-html[data-theme='light'] .search-table-card-id { background: var(--tl-sub); }
+
 
 
 /* 键盘帮助与图谱共用纸面色板。 */

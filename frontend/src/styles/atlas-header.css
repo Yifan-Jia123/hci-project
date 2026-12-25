@@ -420,3 +420,23 @@ body:has(.database-assistant.is-docked) .search-table-page .search-filter-trigge
   .search-table-page .database-assistant-trigger span { display: none; }
 }
 
+
+.search-table-page .home-search-toolbar-right .database-assistant-trigger {
+  width: 46px;
+  height: 46px;
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+}
+.search-table-page .database-assistant-trigger span { display: none; }
+.search-table-page .home-search-toolbar-right .database-assistant-trigger svg {
+  width: 50%;
+  height: 50%;
+}
+@media (min-width: 1040px) {
+  .search-table-page .home-search-toolbar-right .database-assistant-trigger {
+    height: 100%;
+    width: auto;
+    aspect-ratio: 1;
+  }
+}

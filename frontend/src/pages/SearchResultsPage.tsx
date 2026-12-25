@@ -951,7 +951,7 @@ export function SearchResultsPage({
               views={<>
                 <ResultViewSwitch view={resultView} onGraph={() => {
                   if (blastSession) onOpenBlastMap()
-                  else onOpenGraph(draft.trim())
+                  else onOpenGraph(query.trim())
                 }} />
                 {!hidden && <AssistantTrigger onOpen={onOpenAssistant} />}
               </>}>

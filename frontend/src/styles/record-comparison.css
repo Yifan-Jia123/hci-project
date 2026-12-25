@@ -77,8 +77,8 @@
 .comparison-scroll th:first-child { left: 0; min-width: 104px; width: clamp(104px, 16vw, 180px); }
 .comparison-scroll thead th { top: 0; background: #dbe6f5; }
 .comparison-scroll thead th:first-child { z-index: 2; }
-.comparison-scroll .is-different { background: #fffbef; }
-.comparison-scroll .is-different th { background: #f8edcd; }
+.comparison-scroll tbody tr.is-different > :is(th, td) { background: #fff1b8; }
+
 .comparison-scroll small { display: block; color: #695321; }
 .comparison-scroll p { text-align: center; }
 @media (max-width: 600px) {

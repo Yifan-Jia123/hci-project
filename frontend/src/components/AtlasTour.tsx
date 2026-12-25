@@ -18,8 +18,8 @@ const steps = [
   },
   {
     target: 'search',
-    zh: ['选择检索方式', '点左侧「关键词」可切换到通路、BLAST 或结构检索。宽屏下点进输入框也能看到这些入口。右侧菜单可切换图谱、列表和卡片。'],
-    en: ['Choose a search mode', 'Open the Text menu to choose Pathway, BLAST or Structure. On wide screens, focus the input to reveal shortcuts. The right menu switches between Graph, List and Cards.'],
+    zh: ['选择检索方式', '在左侧展开的菜单里切换检索方式。点击「关键词」可再次展开，选择通路、BLAST 或结构检索。右侧菜单可切换图谱、列表和卡片。'],
+    en: ['Choose a search mode', 'Switch search modes in the open menu on the left. Click Text to reopen it and choose Pathway, BLAST or Structure. The right menu switches between Graph, List and Cards.'],
   },
   {
     target: 'filters',
@@ -58,6 +58,19 @@ export function AtlasTour({ replay, auto, onExit, startAt }: { replay: boolean; 
   }, [step, ready])
 
   const visible = ready && step !== null && (step >= 0 || auto)
+  const showModes = visible && steps[step]?.target === 'search'
+  useEffect(() => {
+    if (!showModes) return
+    const trigger = document.querySelector<HTMLButtonElement>(
+      '.home-map-page:not(.map-hidden) .home-search-modes .search-dropdown-trigger',
+    )
+    if (!trigger || trigger.ariaExpanded === 'true') return
+    trigger.click()
+    return () => {
+      if (trigger.ariaExpanded === 'true') trigger.click()
+    }
+  }, [showModes])
+
   function close() {
     setStep(null)
     onExit()

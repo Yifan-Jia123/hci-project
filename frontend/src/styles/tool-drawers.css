@@ -213,3 +213,7 @@
 .structure-drawer .structure-drawer-hit-img {
   color: #081a3a;
 }
+
+#search-tool-title {
+  font-family: "SimHei", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}

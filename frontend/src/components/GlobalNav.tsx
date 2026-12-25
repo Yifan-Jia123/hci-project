@@ -140,17 +140,21 @@ export function GlobalNav({
 
   return (
     <header className="global-nav" role="banner">
-      <button
-        type="button"
+      <a
+        href="/"
         className="global-nav-brand"
-        onClick={() => onNavigate('home')}
+        onClick={event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          onNavigate('home')
+        }}
         title={t('Back to the Atlas home map')}
       >
         <span className="global-nav-logo">
           <img src="/atlas-symbol.png" alt="" />
         </span>
         <Wordmark key={pageUrl} />
-      </button>
+      </a>
 
       <nav className="global-nav-primary" aria-label={t('Global navigation')}>
         {PRIMARY.map(({ view: target, label, icon: Icon, hint }) => {
