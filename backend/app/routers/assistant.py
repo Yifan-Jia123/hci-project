@@ -15,7 +15,7 @@ from app.services.entity_service import load_enzyme_detail
 from app.services.graph_service import suggest_displayable_compounds
 from app.services.pathway_service import PathwayInputError, search_pathways
 from app.services.search_service import search_enzyme_table
-from app.utils.chinese_names import compound_name, resolve_chinese_name
+from app.utils.chinese_names import compound_matches, compound_name, resolve_chinese_name
 
 
 router = APIRouter()
@@ -497,7 +497,7 @@ async def ask_assistant(request: AskRequest, db: AsyncSession = Depends(get_db))
             answer = "找到以下相近的库内化合物，请选择你要查看的条目。" if zh else "Select a similar compound below."
         return ApiResponse(data={
             "answer": answer, "mode": "database", "grounded": True, "enzymeTotal": 0,
-            "searchQuery": label if exact else "", "pathway": None,
+            "searchQuery": exact[0].compound_id if len(exact) == 1 else "", "pathway": None,
             "references": [{"kind": "compound", "id": c.compound_id, "label": c.name} for c in compound_hits],
         })
     facts = {
@@ -515,8 +515,9 @@ async def ask_assistant(request: AskRequest, db: AsyncSession = Depends(get_db))
     # A fresh keyword lookup needs only current matches. Keep conversational
     # context for references and questions about the UI.
     keyword = resolve_chinese_name(question.strip()).casefold()
+    alias_ids = compound_matches(question.strip())
     lookup = not ref and any(
-        keyword in (item["id"].casefold(), (item["name"] or "").casefold())
+        item["id"] in alias_ids or keyword in (item["id"].casefold(), (item["name"] or "").casefold())
         for item in facts["compoundHits"] + facts["enzymeHits"]
     )
     workspace = None if lookup else request.context

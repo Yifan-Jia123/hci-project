@@ -10,7 +10,7 @@ import { articleFor, helpRequest, topicKeys, type HelpDestination, type Topic, t
 import { askDatabaseAssistant, interpretPathway, loadTableOrganisms, suggestCompounds } from '../api'
 import catalog from '../../../backend/app/data/chinese_names.json'
 import { matchingOrganisms, mergeFilters, parseSearch, type LibraryFilters, type SearchPlan } from '../lib/assistantSearch'
-import { organismLabel } from '../lib/chineseNames'
+import { displayName, organismLabel } from '../lib/chineseNames'
 import { sourceLabel } from '../lib/sourceLabels'
 import { locateCommand, matchPathway, mayRequestPathway, pathCommand, type PathChoice, type PathCommand, type PathResult } from '../lib/assistantPathway'
 import type { AssistantContext, AssistantReply } from '../api'
@@ -440,7 +440,7 @@ export function DatabaseAssistant({
                     {message.choices.map(({ hit, command }) => (
                       <button key={hit.compoundId} type="button" disabled={busy}
                         onClick={() => void ask(hit.name, command)}>
-                        <span>{hit.name}<small>{hit.compoundId}</small></span><ChevronRight size={16} />
+                        <span>{displayName(hit.name, zh ? 'zh' : 'en', false, hit.compoundId)}<small>{hit.compoundId}</small></span><ChevronRight size={16} />
                       </button>
                     ))}
                   </div>}
@@ -495,7 +495,7 @@ export function DatabaseAssistant({
                             key={reference.kind + reference.id}
                             onClick={() => reference.kind === 'enzyme' ? onOpenEnzyme(reference.id) : onOpenCompound(reference.id)}
                           >
-                            <span>{reference.label}<small>
+                            <span>{reference.kind === 'compound' ? displayName(reference.label, zh ? 'zh' : 'en', false, reference.id) : reference.label}<small>
                               {reference.kind === 'enzyme' ? (lang === 'zh' ? '酶' : 'Enzyme') : (lang === 'zh' ? '化合物' : 'Compound')} · {reference.id}
                             </small></span>
                             <ChevronRight size={16} />
@@ -562,7 +562,7 @@ export function DatabaseAssistant({
       )}
       {/* 下载页不放悬浮入口：清单页的操作都在页内，入口只会挡内容。
           已打开的面板仍跟着用户跨页保留，只是这里不再提供打开它的按钮。 */}
-      {!open && context.page !== 'downloads' && <AssistantTrigger onOpen={() => setOpen(true)} />}
+      {!open && context.page === 'enzyme' && <AssistantTrigger onOpen={() => setOpen(true)} />}
     </div>,
     document.body,
   )

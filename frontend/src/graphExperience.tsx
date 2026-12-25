@@ -1,7 +1,6 @@
 import { SearchConsole, type SearchToolRequest } from './components/SearchConsole'
 import { graphFocus } from './lib/graphFocus'
 import { ResultPagination, useLocalPagination } from './components/ResultPagination'
-import { AssistantTrigger } from './components/DatabaseAssistant'
 import { GraphExportDialog } from './components/GraphExportDialog'
 import { ResultViewSwitch } from './components/ResultViewSwitch'
 import { useWorkspace } from './lib/workspace'
@@ -10,6 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   ArrowLeft,
   ArrowLeftRight,
+  BookOpen,
   ArrowUpRight,
   Check,
   ChevronDown,
@@ -578,7 +578,6 @@ export function CompoundGraphHome({
   onOpenEnzyme,
   onOpenTool,
   onOpenBlastTable,
-  onOpenAssistant,
   onToggleQueue,
   isQueued,
   mapSearch,
@@ -607,7 +606,6 @@ export function CompoundGraphHome({
   onOpenEnzyme: (enzymeId: string) => void
   onOpenTool: (request: SearchToolRequest) => void
   onOpenBlastTable: () => void
-  onOpenAssistant?: () => void
   onToggleQueue: (entry: string | Entity) => void
   /** 批量入队（合并抽屉的「Queue all」）。逐条调 `onToggleQueue` 是 O(n²)。 */
   onQueueMany: (entries: Entity[]) => void
@@ -788,10 +786,17 @@ export function CompoundGraphHome({
   const traceView = useRef<{ zoom: number; camera: Point } | null>(null)
   /** One-line guidance shown in the trace bar (illegal pick, current hint...). */
   const [traceHint, setTraceHint] = useState<string | null>(null)
-  const [searchFeedback, setSearchFeedbackState] = useState<{ text: string; error: boolean } | null>(null)
+  const [searchFeedback, setSearchFeedbackState] = useState<{ text: string; error: boolean; durationMs?: number } | null>(null)
   // 中性提示与失败提示共用一条横幅，但失败必须长得像失败：错误配色 + role=alert。
-  const setSearchFeedback = (text: string | null) => setSearchFeedbackState(text ? { text, error: false } : null)
+  const setSearchFeedback = (text: string | null, durationMs?: number) => setSearchFeedbackState(text ? { text, error: false, durationMs } : null)
   const setMapSearchFeedbackError = (text: string) => setSearchFeedbackState({ text, error: true })
+  useEffect(() => {
+    if (!searchFeedback?.durationMs) return
+    const timer = window.setTimeout(() => {
+      setSearchFeedbackState(current => current === searchFeedback ? null : current)
+    }, searchFeedback.durationMs)
+    return () => window.clearTimeout(timer)
+  }, [searchFeedback])
   const [scopeSearch, setScopeSearch] = useState<{
     query: string
     total: number
@@ -1282,7 +1287,7 @@ export function CompoundGraphHome({
     return sourceOptionsFromUnits(sourceTypesFromApi, seen, searchSet.length > 0 ? searchSet : null)
   }, [viewModel, groupItemMap, sourceTypesFromApi, searchSet])
   const compoundName = (compoundId: string) => viewModel.nodes.find((node) => node.compoundId === compoundId)?.name || compoundId
-  const compoundTitle = (id: string) => displayName(compoundName(id), displayOrder)
+  const compoundTitle = (id: string) => displayName(compoundName(id), displayOrder, false, id)
   // ---- 连星 support data -------------------------------------------------
   // Every server-returned card begins at the session start compound and ends at
   // the session end compound, so those anchor the trace. Legal hops come from the
@@ -1531,7 +1536,7 @@ export function CompoundGraphHome({
     [trimmedSearchValue, graph, viewModel.pairs, searchFilter],
   )
   const visibleSearchSuggestions = useMemo(() => {
-    const all = [...localSearchSuggestions, ...librarySuggestions]
+    const all = [...librarySuggestions.filter(item => item.kind === 'compound'), ...localSearchSuggestions, ...librarySuggestions.filter(item => item.kind !== 'compound')]
     return (['compound', 'enzyme', 'reaction'] as const).flatMap((kind) => {
       if (searchFilter !== 'all' && searchFilter !== kind) return []
       const unique = new Map<string, HomeSearchSuggestion>()
@@ -1648,7 +1653,11 @@ export function CompoundGraphHome({
       positionsRef.current = nextPositions
       setGraph(merged)
       setPositions(nextPositions)
-      setSearchFeedback(zh ? (addedCount ? `已新增 ${addedCount} 个化合物` : '附近没有更多化合物') : addedCount > 0 ? `Expanded around ${compoundName(nodeId)} (+${addedCount})` : `No new compounds beyond ${compoundName(nodeId)}`)
+      if (addedCount > 0) {
+        setSearchFeedback(zh ? `已新增 ${addedCount} 个化合物` : `Expanded around ${compoundName(nodeId)} (+${addedCount})`)
+      } else {
+        setSearchFeedback(zh ? '本次展开没有新增化合物' : 'No compounds added in this expansion', 1500)
+      }
     } catch (err) {
       console.error('[map] expand failed', err)
       setMapSearchFeedbackError(t('Unable to expand this map area.'))
@@ -2258,8 +2267,8 @@ export function CompoundGraphHome({
   const handleSearchSuggestionSelect = async (suggestion: HomeSearchSuggestion) => {
     const query = suggestion.kind === 'reaction' ? suggestion.reactionId ?? suggestion.title
       : suggestion.nodeId ?? suggestion.enzymeId ?? suggestion.title
-    remember(suggestion.title)
-    setSearchValue(suggestion.title)
+    remember(suggestion.kind === 'compound' ? query : suggestion.title)
+    setSearchValue(suggestion.kind === 'compound' ? query : suggestion.title)
     if ((suggestion.nodeId && !positions[suggestion.nodeId]) || (suggestion.kind === 'reaction' && !suggestion.pairKey)) {
       await handleSearchSubmit(query)
       return
@@ -3186,7 +3195,7 @@ export function CompoundGraphHome({
   )
   /** 右缘页签的短标签：一眼看出这条页签后面藏的是哪张卡片。 */
   const dockSource = selectedNode
-    ? displayName(selectedNode.name, displayOrder).split(' · ')[0]
+    ? displayName(selectedNode.name, displayOrder, false, selectedNode.compoundId).split(' · ')[0]
     : zh ? `${expandedEdgeGroups.length} 种酶` : `${expandedEdgeGroups.length} enzymes`
   const dockLabel = dockSource.length > 12 ? `${dockSource.slice(0, 12)}…` : dockSource
   const drawnUnits = selectedOnly && selectedUnits.size
@@ -3333,7 +3342,7 @@ export function CompoundGraphHome({
     const stageElement = hint.parentElement!
     const stage = stageElement.getBoundingClientRect()
     const box = dot.getBoundingClientRect()
-    hint.textContent = displayName(dot.getAttribute('aria-label')!, displayOrder)
+    hint.textContent = displayName(dot.getAttribute('aria-label')!, displayOrder, false, dot.getAttribute('data-compound-id') ?? '')
     hint.dataset.id = dot.getAttribute('aria-description')!
     hint.hidden = false
     const left = box.left + (box.width - hint.offsetWidth) / 2 - stage.left
@@ -3417,7 +3426,7 @@ export function CompoundGraphHome({
                                 ref={(element) => { if (element && index === activeSuggestion) element.scrollIntoView({ block: 'nearest' }) }}
                                 onClick={() => void handleSearchSuggestionSelect(item)}>
                                 <span>
-                                  <strong>{item.kind === 'compound' ? displayName(item.title, displayOrder) : item.title}</strong>
+                                  <strong>{item.kind === 'compound' ? displayName(item.title, displayOrder === 'original' ? 'en' : displayOrder, false, item.nodeId) : item.title}</strong>
                                   <small>{item.subtitle}</small>
                                 </span>
                               </button>
@@ -3682,12 +3691,6 @@ export function CompoundGraphHome({
             )}
           </div>
 
-          <div className="flow-legend">
-            <strong>{zh ? '点击连线或酶标签查看方向' : 'Click a line or enzyme label to see direction'}</strong>
-            <div><b>→</b>{zh ? '沿箭头生成产物' : 'Points to product'}</div>
-            <div><b>↔</b>{zh ? '两个方向均有记录' : 'Both directions recorded'}</div>
-            <div><b>○</b>{zh ? '方向未知，仅作候选' : 'Unknown · candidate only'}</div>
-          </div>
           <div className="graph-zoom-controls" aria-label={t("Map zoom controls")}>
             <button type="button" onClick={() => adjustZoom(zoomScaleRef.current - 0.1)} aria-label={t("Zoom out")}>−</button>
             <span>{Math.round(zoomScale * 100)}%</span>
@@ -3737,8 +3740,9 @@ export function CompoundGraphHome({
               ))}
             </div>
           )}
-          <button className="atlas-tool" aria-expanded={guideOpen} aria-label={zh ? '图例与操作' : 'Graph guide'}
+          <button type="button" className="atlas-tool" aria-expanded={guideOpen} aria-label={zh ? '图例与操作' : 'Graph guide'}
             onClick={() => setGuideOpen(!guideOpen)}>
+            <BookOpen size={15} aria-hidden="true" />
             <span className="wide-map-label">{zh ? '图例与操作' : 'Graph guide'}</span>
             <span className="narrow-map-label">{zh ? '图例' : 'Guide'}</span>
           </button>
@@ -3752,7 +3756,6 @@ export function CompoundGraphHome({
             <Download size={14} />
             <span>{t("Export graph")}</span>
           </button>
-          {onOpenAssistant && <AssistantTrigger onOpen={() => { setGuideOpen(false); onOpenAssistant() }} />}
           <GraphExportDialog
             open={exportOpen}
             onClose={closeExport}
@@ -4143,7 +4146,7 @@ export function CompoundGraphHome({
                   const related = selectedNeighborIds.has(node.compoundId)
                   if ((focused ? related : pairEndpoint) !== foreground) return null
                   const distant = focused && !related
-                  const nodeLabel = displayName(node.name, displayOrder)
+                  const nodeLabel = displayName(node.name, displayOrder, false, node.compoundId)
                   const selected = pairEndpoint || node.compoundId === selectedNodeId
                   const highlighted = !selected && highlightedNodeIds.has(node.compoundId)
                   const searchAnchor = searchAnchorIds.has(node.compoundId)
@@ -4162,7 +4165,7 @@ export function CompoundGraphHome({
                     <g key={node.compoundId} style={starStyle(node.compoundId)} ref={(element) => { if (element) nodeElementsRef.current.set(node.compoundId, element); else nodeElementsRef.current.delete(node.compoundId) }} transform={`translate(${pos.x} ${pos.y})`} className={`home-map-node ${focusedChain && !(focusedStep ?? focusedChain).includes(node.compoundId) ? 'assistant-muted' : ''} ${distant ? 'is-distant' : ''} ${selected ? 'selected' : ''} ${highlighted ? 'highlighted' : ''} ${searchAnchor ? 'search-anchor' : ''} ${pathway ? 'pathway' : ''} ${neighbor ? 'neighbor' : ''} ${traceCurrent ? 'trace-current' : ''} ${traceReachable ? 'trace-reachable' : ''} ${traceGoal ? 'trace-goal' : ''} ${traceMuted ? 'trace-muted' : ''} ${activeNodeDragId === node.compoundId ? 'dragging' : ''}`}>
                       <circle
                         className="home-map-node-dot"
-                        role="button" tabIndex={-1} aria-label={node.name}
+                        role="button" tabIndex={-1} aria-label={node.name} data-compound-id={node.compoundId}
                         aria-description={node.chebiId || node.compoundId}
                         aria-pressed={selected}
                         onKeyDown={(event) => {
@@ -4284,7 +4287,7 @@ export function CompoundGraphHome({
                   <X size={18} />
                 </button>
               </div>
-              <strong title={selectedNode.name}>{displayName(selectedNode.name, displayOrder)}</strong>
+              <strong title={selectedNode.name}>{displayName(selectedNode.name, displayOrder, false, selectedNode.compoundId)}</strong>
             </div>
             <div className="compound-structure">
               {compoundImageUrl(selectedNode) && !failedStructureIds.has(selectedNode.compoundId)
@@ -4715,7 +4718,8 @@ function PathwaySearchComposer({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'Enter') {
-      if (suggestions.length > 0) {
+      if (suggestions.length > 1) return
+      if (suggestions.length === 1) {
         pickSuggestion(suggestions[0])
       } else {
         setActive(null)
@@ -4905,7 +4909,7 @@ function PathwaySuggestions({
       {items.length > 0 ? (
         items.map((item) => (
           <button key={item.compoundId} type="button" onClick={() => onPick(item)}>
-            <strong>{item.name}</strong>
+            <strong>{displayName(item.name, 'zh', false, item.compoundId)}</strong>
             <small>{item.chebiId || item.compoundId}</small>
           </button>
         ))
@@ -5588,11 +5592,12 @@ function pairSequenceLinks(links: EnzymeSequenceLink[]): SequenceXrefRow[] {
  *  (`/chebi/CHEBI%3A57310` is a 404), so it must not be passed through `encodeURIComponent`. */
 function CompoundTag({ compound }: { compound: HomeGraphCompound }) {
   const t = useT()
-  if (!compound.chebiUrl && !compound.chebiId) return <span className="tag">{compound.name}</span>
+  const label = displayName(compound.name, useLang().lang === 'zh' ? 'zh' : 'original', false, compound.compoundId)
+  if (!compound.chebiUrl && !compound.chebiId) return <span className="tag">{label}</span>
   const href = compound.chebiUrl || `https://www.ebi.ac.uk/chebi/searchId.do?chebiId=${compound.chebiId}`
   return (
     <a className="tag is-chebi" href={href} target="_blank" rel="noreferrer" title={t('Open {name} in ChEBI', { name: compound.chebiId || compound.name })}>
-      {compound.name}
+      {label}
       <ExternalLink size={9} />
     </a>
   )
@@ -6808,7 +6813,7 @@ function buildHomeSearchSuggestions(query: string, graph: HomeGraphData | null, 
 
   if (!rheaId && includeKind('compound')) {
     graph.nodes.forEach((node) => {
-      const values = [node.name, ...compoundSearchNames(node.name), node.compoundId, node.chebiId, node.formula, node.smiles]
+      const values = [node.name, ...compoundSearchNames(node.compoundId), node.compoundId, node.chebiId, node.formula, node.smiles]
       if (!homeValuesMatch(normalizedQuery, values)) return
       suggestions.push({
         id: `compound:${node.compoundId}`,

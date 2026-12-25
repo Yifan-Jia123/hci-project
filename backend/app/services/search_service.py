@@ -18,7 +18,7 @@ from app.schemas.enzyme import EnzymeCard, TableEnzymeCard
 from app.schemas.common import Pagination
 from app.utils.query_parser import parse_query, SearchClause, SearchCondition, detect_input_type
 from app.utils.compound_filters import EXCLUDED_COMMON_COMPOUND_IDS
-from app.utils.chinese_names import resolve_chinese_name
+from app.utils.chinese_names import compound_matches, resolve_chinese_name
 
 
 # Fields sorted by weight (exact ID match → text match)
@@ -118,6 +118,15 @@ TABLE_FILTER = {
 }
 
 
+def _query_clauses(q: str, input_type: Optional[str]) -> List[SearchClause]:
+    if input_type in (None, "auto", "compound", "compound_name") and re.search(r"[㐀-鿿]", q):
+        ids = compound_matches(q)
+        if ids:
+            return [SearchClause(conditions=[SearchCondition(field="compound_id", value=cid)])
+                    for cid in sorted(ids)]
+    return parse_query(q)
+
+
 async def search_entries(
     db: AsyncSession,
     q: str,
@@ -137,7 +146,7 @@ async def search_entries(
         if detected:
             input_type = detected
 
-    clauses = parse_query(q)
+    clauses = _query_clauses(q, input_type)
     if not clauses:
         return [], Pagination(page=page, page_size=page_size, total=0, total_pages=0), None
 
@@ -248,7 +257,7 @@ async def _table_matches(db: AsyncSession, q: str, input_type: Optional[str],
                          scope: "ScopeFilters", limit: Optional[int]) -> "ScoredEnzymes":
     if not input_type or input_type == "auto":
         input_type = detect_input_type(q) or input_type
-    clauses = parse_query(q)
+    clauses = _query_clauses(q, input_type)
     if not clauses:
         return ScoredEnzymes([], 0)
     if len(clauses) == 1 and len(clauses[0].conditions) == 1:
@@ -597,6 +606,8 @@ async def _search_single(
 ) -> ScoredEnzymes:
     """Search for one condition, return this page's ``(enzyme_id, score)`` + true total."""
 
+    if cond.field in {"compound_id", "chebi"} and re.fullmatch(r"CHEBI:[0-9]+", cond.value, re.I):
+        input_type = "compound_id"
     value = _normalized_search_value(cond, input_type)
     if value.upper() in EXCLUDED_COMMON_COMPOUND_IDS:
         return ScoredEnzymes([], 0)
@@ -737,7 +748,8 @@ async def _search_single_index(
     # above its prefix and a prefix above a plain substring for the same row.
     # Apply scope in both branches to allow selective enzyme-index lookups.
     exact_rhea = fields_to_search == ["rhea_id"] and re.fullmatch(r"RHEA:[0-9]+", value)
-    partial_matches = "" if exact_rhea else f"""
+    exact_chebi = "compound_id" in fields_to_search and re.fullmatch(r"CHEBI:[0-9]+", value, re.I)
+    partial_matches = "" if exact_rhea or exact_chebi else f"""
             UNION ALL
             SELECT enzyme_id, CASE WHEN field_value LIKE :prefix_value
                                    THEN weight * 2 ELSE weight END AS score
@@ -827,6 +839,8 @@ async def _search_single_legacy(
             f"WHERE {alias}.{col} = :{p}{filter_sql}"
         )
 
+        if field in {"compound_id", "chebi_id"} and re.fullmatch(r"CHEBI:[0-9]+", value, re.I):
+            continue
         if field == "rhea_id" and re.fullmatch(r"RHEA:[0-9]+", value):
             continue
 

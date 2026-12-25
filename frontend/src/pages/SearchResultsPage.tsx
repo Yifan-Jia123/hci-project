@@ -6,12 +6,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { isString, isStringArray, useCachedState } from '../lib/browserCache'
 import { ArrowUpRight, Check, ListPlus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { NodeLinkSpin } from '../components/GraphLoader'
-import { loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
+import { suggestCompounds, loadMetadataFilters, loadTableOrganisms, searchTableEnzymes, searchTableEnzymesByIds } from '../api'
 import type { AssistantLibrary, BlastHit, BlastSession, TableEnzymePayload, TableEnzymeRow } from '../api'
 import { sourceLabel, sourceOptions } from '../lib/sourceLabels'
 import type { Entity } from '../types'
 import { useLang, useT } from '../lib/i18n'
-import { organismLabel, organismMatches } from '../lib/chineseNames'
+import { displayName, organismLabel, organismMatches } from '../lib/chineseNames'
 import { BatchSelectionBar } from '../components/BatchSelectionBar'
 import { RecordComparison } from '../components/RecordComparison'
 import { AssistantTrigger } from '../components/DatabaseAssistant'
@@ -256,6 +256,18 @@ export function SearchResultsPage({
   const t = useT()
   const { lang } = useLang()
   const [draft, setDraft] = useState(query)
+  const [showCandidates, setShowCandidates] = useState(false)
+  const [candidates, setCandidates] = useState<Awaited<ReturnType<typeof suggestCompounds>>>([])
+  useEffect(() => {
+    setCandidates([])
+    if (!showCandidates || !draft.trim()) return
+    let active = true
+    const timer = window.setTimeout(async () => {
+      const items = await suggestCompounds(draft.trim(), 12).catch(() => [])
+      if (active) setCandidates(items)
+    }, 180)
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [draft, showCandidates])
   const [payload, setPayload] = useState<TableEnzymePayload | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -786,6 +798,7 @@ export function SearchResultsPage({
 
   const submitSearch = (text: string) => {
     const trimmed = text.trim()
+    setShowCandidates(false)
     setDraft(trimmed)
     if (trimmed === activeQuery) {
       // Same query → a new result set is not coming; keep the filters.
@@ -955,18 +968,31 @@ export function SearchResultsPage({
                 }} />
                 {!hidden && <AssistantTrigger onOpen={onOpenAssistant} />}
               </>}>
-              <div className="home-search-field search-table-search-bar">
+              <div className="home-search-field search-table-search-bar"
+                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setShowCandidates(false) }}>
                 <input
                   className="home-search-input"
+                  onFocus={() => setShowCandidates(true)}
                   value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
+                  onChange={(event) => { setDraft(event.target.value); setShowCandidates(true) }}
                   onKeyDown={(event) => {
                     if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                    if (event.key === 'Escape') setShowCandidates(false)
                     if (event.key === 'Enter') submitKeywordSearch(draft)
                   }}
                   placeholder={lang === 'zh' ? '酶名、化合物、物种或编号' : 'Name or ID'}
                   aria-label={t("Search the enzyme library")}
                 />
+                {showCandidates && candidates.length > 0 && (
+                  <div className="home-search-suggestions">
+                    <div className="home-search-result-list">
+                      {candidates.map(item => <button key={item.compoundId} type="button"
+                        onClick={() => submitKeywordSearch(item.compoundId)}>
+                        <span><strong>{displayName(item.name, 'zh', false, item.compoundId)}</strong><small>{item.compoundId}</small></span>
+                      </button>)}
+                    </div>
+                  </div>
+                )}
                 <button className="search-filter-trigger" type="button" popoverTarget="table-filters"
                   title={t('Filters')} aria-label={anyFilterActive ? `${t('Filters')} (${filterCount})` : t('Filters')}>
                   <SlidersHorizontal size={16} />

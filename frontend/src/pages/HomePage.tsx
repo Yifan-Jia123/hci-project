@@ -18,7 +18,6 @@ export function HomePage({
   onOpenEnzyme,
   onOpenTool,
   onOpenBlastTable,
-  onOpenAssistant,
   onToggleQueue,
   onQueueMany,
   openRecord: _openRecord,
@@ -50,7 +49,6 @@ export function HomePage({
   onOpenEnzyme: (id: string) => void
   onOpenTool: (request: SearchToolRequest) => void
   onOpenBlastTable: () => void
-  onOpenAssistant?: () => void
   onToggleQueue: (entry: string | Entity) => void
   /** 批量入队（合并抽屉的「Queue all」）。 */
   onQueueMany: (entries: Entity[]) => void
@@ -84,7 +82,6 @@ export function HomePage({
       onOpenEnzyme={onOpenEnzyme}
       onOpenTool={onOpenTool}
       onOpenBlastTable={onOpenBlastTable}
-      onOpenAssistant={onOpenAssistant}
       onToggleQueue={onToggleQueue}
       onQueueMany={onQueueMany}
       isQueued={isQueued}

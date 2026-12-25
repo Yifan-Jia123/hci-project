@@ -7,6 +7,7 @@ from app.schemas.common import CamelModel
 class CompoundCard(CamelModel):
     compound_id: str
     name: str
+    chinese_name: Optional[str] = None
     chebi_id: Optional[str] = None
     formula: Optional[str] = None
     charge: Optional[float] = None

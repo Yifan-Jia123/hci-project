@@ -606,6 +606,7 @@ function App() {
     <div className={`app-shell ${view === 'home' || view === 'search' ? 'home-shell' : ''}`}>
       {/* 全局导航：所有页面共用这一条，页面自己的顶栏只剩「这一页做什么」。 */}
       <GlobalNav
+        onOpenAssistant={view === 'home' && !assistantOpen ? () => setAssistantOpen(true) : undefined}
         pageUrl={routeUrl(route)}
         dialogRequest={dialogRequest}
         view={view}
@@ -643,7 +644,6 @@ function App() {
               onOpenEnzyme={(id) => goTo('enzyme', id)}
               onOpenTool={openSearchTool}
               onOpenBlastTable={openBlastTable}
-              onOpenAssistant={view === 'home' && !parked && !assistantOpen ? () => setAssistantOpen(true) : undefined}
               onToggleQueue={toggleQueue}
               onQueueMany={queueEntities}
               openRecord={openRecord}

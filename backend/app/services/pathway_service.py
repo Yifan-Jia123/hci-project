@@ -35,7 +35,7 @@ from app.models import (
 from app.schemas.pathway import PathwayCard, PathwaySegment
 from app.schemas.graph import GraphPayload
 from app.utils.compound_filters import displayable_compound_filters
-from app.utils.chinese_names import compound_name
+from app.utils.chinese_names import compound_matches, compound_name
 from app.services.graph_service import (
     DIRECTION_ALLOWS_SUBSTRATE_TO_PRODUCT,
     DIRECTION_ALLOWS_PRODUCT_TO_SUBSTRATE,
@@ -194,18 +194,24 @@ async def _resolve_token(db: AsyncSession, token: str, field: str) -> str:
     generic metabolite of the family. Raises COMPOUND_NOT_FOUND otherwise.
     """
     # A stereo-specific endpoint must never fall back to another family member.
-    query = compound_name(token)
+    shared_ids = compound_matches(token)
+    query = next(iter(shared_ids)) if len(shared_ids) == 1 else compound_name(token)
     stereo = re.match(r"^\(\d+[RS]\)-", query)
     family = await resolve_compound_family(db, query)
+    if len(shared_ids) == 1:
+        family = [c for c in family if c.compound_id == query]
     if stereo:
         family = [c for c in family if c.name.casefold() == query.casefold()]
-    if family:
+    shared_alias = len(shared_ids) > 1 and not any(c.name.casefold() == token.strip().casefold() for c in family)
+    if family and not shared_alias:
         return family[0].compound_id
 
-    candidates = await suggest_displayable_compounds(db, query, limit=5)
+    candidates = await suggest_displayable_compounds(db, token if shared_alias else query, limit=None if shared_alias else 5)
+    if shared_alias:
+        candidates = [c for c in candidates if c.compound_id in shared_ids]
     raise PathwayInputError(
-        "COMPOUND_NOT_FOUND",
-        f"{FIELD_LABELS.get(field, field)}「{token}」未匹配到任何库内可检索化合物",
+        "COMPOUND_AMBIGUOUS" if shared_alias else "COMPOUND_NOT_FOUND",
+        "多个化合物共用此名称，请选择 ChEBI ID" if shared_alias else f"{FIELD_LABELS.get(field, field)}「{token}」未匹配到任何库内可检索化合物",
         details={
             "field": field,
             "token": token,

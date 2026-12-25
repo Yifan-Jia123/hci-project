@@ -71,7 +71,7 @@ class DatabaseAssistantTests(unittest.IsolatedAsyncioTestCase):
                 result = (await assistant.ask_assistant(assistant.AskRequest(question=term), db=None)).data
                 self.assertEqual([ref["id"] for ref in result["references"]], ["idR"])
                 if "呢" in term:
-                    self.assertEqual(result["searchQuery"], "(4R)-limonene")
+                    self.assertEqual(result["searchQuery"], "idR")
             model.assert_not_awaited()
 
     async def test_fresh_lookup_ignores_previous_map_request(self):

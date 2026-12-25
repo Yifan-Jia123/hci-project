@@ -11,7 +11,7 @@ type Search = Extract<PathCommand, { kind: 'search' }>
 type Hit = { compoundId: string; name: string }
 export type PathChoice = { hit: Hit; command: Search }
 
-export async function matchPathway(command: Search, catalog: { english: string; zh: string; aliases: string[] }[],
+export async function matchPathway(command: Search, catalog: { id?: string; english: string; zh: string; aliases: string[] }[],
   suggest: (term: string) => Promise<Hit[]>) {
   const tokens = [command.start, ...command.via, command.end]
   const build = (values: string[]): Search => ({
@@ -21,8 +21,17 @@ export async function matchPathway(command: Search, catalog: { english: string; 
     const raw = token.normalize('NFKC').trim()
     const stereo = raw.match(/^\(?\s*(\d+)\s*([RS])\s*\)?\s*[-‐‑–]?\s*(.+)$/i)
     const base = stereo?.[3] ?? raw
-    const name = catalog.find(entry => entry.zh === base || entry.aliases.includes(base))?.english ?? base
-    const query = stereo ? '(' + stereo[1] + stereo[2].toUpperCase() + ')-' + name : name
+    const canonicalEnglish = catalog.filter(entry => entry.english.toLowerCase() === raw.toLowerCase())
+    const matches = canonicalEnglish.length ? canonicalEnglish : catalog.filter(entry =>
+      entry.zh === raw || entry.aliases.some(alias => alias.toLowerCase() === raw.toLowerCase()))
+    if (matches.length > 1) {
+      const ids = new Set(matches.map(entry => entry.id))
+      const hits = (await suggest(raw)).filter(hit => ids.has(hit.compoundId))
+      return { hits, exact: undefined }
+    }
+    const baseTerms = catalog.filter(entry => entry.zh === base)
+    const name = baseTerms.length === 1 ? baseTerms[0].english : base
+    const query = matches.length === 1 && matches[0].id ? matches[0].id : stereo ? '(' + stereo[1] + stereo[2].toUpperCase() + ')-' + name : name
     const hits = await suggest(query)
     const exact = hits.filter(hit => [hit.name, hit.compoundId, hit.compoundId.replace(/^CHEBI:/i, '')]
       .some(value => value.toLowerCase() === query.toLowerCase()))
@@ -31,7 +40,7 @@ export async function matchPathway(command: Search, catalog: { english: string; 
   const ids = results.map((result, i) => result.exact?.compoundId ?? tokens[i])
   const index = results.findIndex(result => !result.exact && result.hits.length)
   if (index >= 0) {
-    const choices = results[index].hits.slice(0, 5).map(hit => ({
+    const choices = results[index].hits.map(hit => ({
       hit, command: build(ids.map((id, i) => i === index ? hit.compoundId : id)),
     }))
     return { token: tokens[index], choices }

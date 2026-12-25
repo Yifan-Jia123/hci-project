@@ -598,20 +598,6 @@
   }
 }
 
-.flow-legend {
-  margin: 6px 10px 0;
-  border-top: 1px solid #98b5d44d;
-  padding: 8px 0 0;
-  color: #e0edff;
-  font-size: 12px;
-  line-height: 1.6;
-}
-.flow-legend b {
-  display: inline-block;
-  width: 38px;
-  font: bold 16px var(--atlas-ui);
-  color: #ffe4a7;
-}
 .home-map-page .home-edge-label.is-visible,
 .home-map-page .home-map-edge-group:hover .home-edge-label {
   pointer-events: auto;
@@ -3070,6 +3056,11 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
 .home-map-page .atlas-tool:hover, .home-map-page .atlas-tool[aria-pressed=true] {
   background: #f8edc4;
 }
+.home-map-page .atlas-tools > .atlas-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .atlas-guide {
   position: absolute;
   right: 0;
@@ -3208,13 +3199,6 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.atlas-tools .database-assistant-trigger {
-  min-height: 38px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 14px;
-}
-.atlas-tools .database-assistant-trigger svg { width: 18px; height: 18px; }
 .narrow-map-label { display: none; }
 
 @media (max-width: 920px) {
@@ -3234,7 +3218,6 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
     border: 1px solid #8295ad;
     border-radius: 12px;
   }
-  .atlas-tools .database-assistant-trigger,
   .home-map-page .atlas-tools .atlas-tool {
     min-width: 36px;
     min-height: 38px;
@@ -3660,7 +3643,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   box-shadow: 0 0 0 3px rgba(237, 227, 175, 0.22);
 }
 
-/* 图谱控制：分区标题 + 方向图例卡片 */
+/* 图谱控制：分区标题（方向图例已并入右下角「图例与操作」） */
 .home-map-page .graph-filter-sidebar .mapping-pill > button {
   justify-content: flex-start;
   gap: 9px;
@@ -3679,43 +3662,11 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
   color: #c6d2df;
 }
 
-.home-map-page .flow-legend {
-  margin: 2px 14px 0;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.045);
-  color: #e6ecf3;
-  font-size: 14px;
-}
 
-.home-map-page .flow-legend strong {
-  display: block;
-  margin-bottom: 6px;
-  color: #9fb0c0;
-  font-size: 12.5px;
-  font-weight: 500;
-}
 
-.home-map-page .flow-legend > div {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 
-.home-map-page .flow-legend > div + div {
-  margin-top: 6px;
-}
 
-.home-map-page .flow-legend b {
-  width: auto;
-  color: #35a3e8;
-  font-size: 16px;
-}
 
-.home-map-page .flow-legend > div:nth-child(3) b {
-  color: #e8b34b;
-}
 
 /* 底部缩放与重置 */
 .home-map-page .graph-zoom-controls {
@@ -3789,14 +3740,7 @@ body:has(.home-map-page:not(.map-hidden) .merged-enzyme-drawer) {
     padding: 6px 14px;
   }
 
-  .home-map-page .flow-legend {
-    margin-top: 0;
-    padding: 6px 10px;
-  }
 
-  .home-map-page .flow-legend > div + div {
-    margin-top: 4px;
-  }
 
   .home-map-page .graph-zoom-controls {
     margin: 6px 14px 8px;

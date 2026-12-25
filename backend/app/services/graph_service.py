@@ -11,7 +11,7 @@ from app.schemas.graph import GraphPayload, ReactionEdge, EdgeGroup, EdgeGroupIt
 from app.schemas.compound import CompoundCard
 from app.schemas.enzyme import EnzymeCard
 from app.utils.compound_card import compound_to_card
-from app.utils.chinese_names import compound_suggestion_queries, resolve_chinese_name, similar_compound_names
+from app.utils.chinese_names import compound_matches, compound_name, resolve_chinese_name, similar_compound_names
 from app.utils.compound_filters import displayable_compound_filters
 from app.services.search_service import search_entries
 
@@ -1116,7 +1116,8 @@ async def resolve_compound_family(
          prefix);
       2. name: whole-name equality (case-insensitive), then the same equality
          applied to the stereo-prefix-stripped base name.
-    Every displayable compound sharing a matched base name joins the family, so
+    A selected identifier returns only that record. For free-text English family
+    searches, every displayable compound sharing a matched base name joins the family, so
     typing ``limonene`` anchors limonene + (4R)/(4S)-limonene at once. Members
     that matched the literal query come first (so the searched stereoisomer is
     preferred when one is shown as the scope label).
@@ -1128,6 +1129,13 @@ async def resolve_compound_family(
     query_base = _base_compound_name(raw)
 
     compounds = await _fetch_all_displayable_compounds(db)
+    for c in compounds:
+        identifiers = {(c.compound_id or "").lower(), (c.chebi_id or "").lower()}
+        if query_lower in identifiers or ("chebi:" + query_lower) in identifiers:
+            return [c]
+    alias_ids = compound_matches(q)
+    if alias_ids and not any((c.name or "").casefold() == q.strip().casefold() for c in compounds):
+        return [c for c in compounds if c.compound_id in alias_ids]
     matched_bases: Set[str] = set()
     literal_ids: List[str] = []
 
@@ -1136,14 +1144,7 @@ async def resolve_compound_family(
         if base and query_base and base == query_base:
             matched_bases.add(base)
         name_lower = (c.name or "").lower()
-        identifier_hit = (
-            (c.compound_id and c.compound_id.lower() == query_lower)
-            or (c.chebi_id and (
-                query_lower == c.chebi_id.split(":")[-1].strip().lower()
-                or query_lower == ("CHEBI:" + c.chebi_id.split(":")[-1].strip()).lower()
-            ))
-        )
-        if name_lower == query_lower or identifier_hit:
+        if name_lower == query_lower:
             literal_ids.append(c.compound_id)
             if base:
                 matched_bases.add(base)
@@ -1183,7 +1184,9 @@ async def suggest_displayable_compounds(
     it is safe to feed a pathway composer's autocomplete and the
     ``COMPOUND_NOT_FOUND`` candidate list.
     """
-    queries = compound_suggestion_queries(q or "")
+    queries = [compound_name(q or "").lower()]
+    exact_ids = compound_matches(q)
+    partial_ids = compound_matches(q, partial=True)
     if not queries[0]:
         return []
     name_tier_cap = 200  # avoid pathological long tails for 1-char queries
@@ -1201,7 +1204,7 @@ async def suggest_displayable_compounds(
             chebi_digits in queries or ("chebi:" + chebi_digits) in queries
         )
 
-        if name_is_exact or cid_is_exact or chebi_is_exact:
+        if c.compound_id in exact_ids or name_is_exact or cid_is_exact or chebi_is_exact:
             tier = 0
         elif bool(cid_lower) and any(cid_lower.startswith(query) for query in queries):
             tier = 1
@@ -1209,7 +1212,7 @@ async def suggest_displayable_compounds(
             tier = 1
         elif bool(name_lower) and any(name_lower.startswith(query) for query in queries):
             tier = 2
-        elif bool(name_lower) and any(query in name_lower for query in queries):
+        elif c.compound_id in partial_ids or (bool(name_lower) and any(query in name_lower for query in queries)):
             tier = 3
         else:
             continue

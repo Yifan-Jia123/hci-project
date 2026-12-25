@@ -2,17 +2,11 @@ import catalog from '../../../backend/app/data/chinese_names.json'
 
 type NameEntry = { english: string; zh: string; aliases: string[] }
 
-export function compoundChineseName(name: string): string | undefined {
-  const normalized = name.toLowerCase().replace(/^(?:\([^()]+\)-)+/, '')
-  const base = normalized.replace(/\(\d*[-+]\)$/, '')
-  const entry = catalog.compounds.find((item) => item.english === base)
-  return entry ? name.replace(new RegExp(entry.english, 'i'), entry.zh) : undefined
-}
+const compoundsById = new Map(catalog.compounds.map(entry => [entry.id, entry]))
 
-export function compoundSearchNames(name: string): string[] {
-  const chinese = compoundChineseName(name)
-  const entry = catalog.compounds.find((item) => chinese?.includes(item.zh))
-  return entry ? [entry.zh, ...entry.aliases] : []
+export function compoundSearchNames(id: string) {
+  const entry = compoundsById.get(id.toUpperCase())
+  return entry ? [entry.english, entry.zh, ...entry.aliases].filter(Boolean) : []
 }
 
 function organismEntry(name: string): NameEntry | undefined {
@@ -33,16 +27,16 @@ export function organismMatches(name: string, query: string): boolean {
 
 export type DisplayOrder = 'zh' | 'en' | 'original'
 
-export function displayName(name: string, order: DisplayOrder, organism = false) {
+export function displayName(name: string, order: DisplayOrder, organism = false, id = '') {
   if (order === 'original') return name
-  const translated = organism ? organismEntry(name)?.zh : compoundChineseName(name)
+  const translated = organism ? organismEntry(name)?.zh : compoundsById.get(id.toUpperCase())?.zh
   if (!translated) return name
   return order === 'zh' ? translated + ' · ' + name : name + ' · ' + translated
 }
 
 export function normalizeLookup(value: string) {
   const clean = value.trim().replace(/：/g, ':').replace(/^(rhea|chebi)\s*:\s*/i, '$1:')
-  const aliases: Record<string, string> = { GPP: 'geranyl diphosphate', FPP: 'farnesyl diphosphate', GGPP: 'geranylgeranyl diphosphate' }
-  return aliases[clean.toUpperCase()] ?? clean.replace(/([αβγδ])[-\s]?/gi, (_, token: string) =>
+  if (/[\u3400-\u9fff]/.test(clean)) return clean
+  return clean.replace(/([αβγδ])[-\s]?/gi, (_, token: string) =>
     ['alpha', 'beta', 'gamma', 'delta']['αβγδ'.indexOf(token.toLowerCase())] + '-')
 }

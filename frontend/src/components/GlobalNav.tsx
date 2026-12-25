@@ -17,6 +17,7 @@ import type { View } from '../lib/entities'
 import type { Theme } from '../lib/theme'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { SearchSetControl } from './SearchSetControl'
+import { AssistantTrigger } from './DatabaseAssistant'
 import { WorkspaceDialog } from './WorkspaceDialog'
 import { useEffect, useRef, useState } from 'react'
 import '../styles/keyboard.css'
@@ -78,6 +79,7 @@ export function GlobalNav({
   queueCount,
   onOpenTour,
   onReturnPathway,
+  onOpenAssistant,
   theme,
   onToggleTheme,
 }: {
@@ -89,6 +91,7 @@ export function GlobalNav({
   onSearchSetChange: (next: string[]) => void
   queueCount: number
   onOpenTour?: () => void
+  onOpenAssistant?: () => void
   onReturnPathway?: () => void
   theme: Theme
   onToggleTheme: () => void
@@ -219,6 +222,12 @@ export function GlobalNav({
             <Undo2 size={16} aria-hidden="true" />
             <span>{zh ? '返回原通路' : 'Return to pathway'}</span>
           </button>
+        )}
+        {onOpenAssistant && (
+          <>
+            <AssistantTrigger onOpen={onOpenAssistant} />
+            <span className="global-nav-divider" aria-hidden="true" />
+          </>
         )}
         <button type="button" className="global-nav-theme" onClick={onToggleTheme}
           title={theme === 'dark' ? (zh ? '切换到浅色模式' : 'Switch to light mode') : (zh ? '切换到深色模式' : 'Switch to dark mode')}

@@ -9,6 +9,7 @@ schemas，谁都能安全引用。
 routers/reactions.py、services/graph_service.py），收口到这里之后只剩一份。
 """
 from app.models import Compound
+from app.utils.chinese_names import COMPOUND_ENTRIES
 from app.schemas.compound import CompoundCard
 
 
@@ -16,6 +17,7 @@ def compound_to_card(c: Compound) -> CompoundCard:
     return CompoundCard(
         compound_id=c.compound_id,
         name=c.name,
+        chinese_name=COMPOUND_ENTRIES.get(c.compound_id, {}).get("zh") or None,
         chebi_id=c.chebi_id,
         smiles=c.smiles,
         formula=c.formula,

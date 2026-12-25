@@ -87,7 +87,7 @@ html[data-theme='light'] .home-map-page {
 
 /* 图谱控件：暖白工具、浅金检索入口和蜂蜜色助手。 */
 html[data-theme='light'] .home-map-page :is(.home-sidebar-collapse, .home-sidebar-reopen),
-html[data-theme='light'] .home-map-page .atlas-tools > :is(.atlas-tool, .database-assistant-trigger) {
+html[data-theme='light'] .home-map-page .atlas-tools > .atlas-tool {
   color: var(--tl-ink);
   background: var(--tl-card);
   border-color: #d9c9a9;
@@ -105,20 +105,12 @@ html[data-theme='light'] .home-map-page .home-search-modes .search-dropdown-trig
   box-shadow: inset 0 0 0 1px #dfc795;
 }
 
-html[data-theme='light'] .home-map-page .atlas-tools .database-assistant-trigger {
-  background: #f4d28b;
-  border-color: #d6ad5b;
-  color: #513709;
-}
 
 html[data-theme='light'] .home-map-page :is(.home-sidebar-collapse, .home-sidebar-reopen, .atlas-tools > .atlas-tool, .home-search-modes .search-dropdown-trigger):is(:hover, [aria-expanded='true']) {
   background: #eed7a7;
   color: #593b08;
 }
 
-html[data-theme='light'] .home-map-page .atlas-tools .database-assistant-trigger:hover {
-  background: #eec16a;
-}
 
 /* ---------- 图谱节点：亮芯、琥珀色边缘与随景深变化的柔光 ---------- */
 html[data-theme='light'] .home-map-page .home-map-node .home-map-node-dot {
@@ -351,25 +343,6 @@ html[data-theme='light'] .home-map-page .home-filter-subgroup .control-value {
 html[data-theme='light'] .home-map-page .home-filter-subgroup .control-slider {
   background: #e6dcc0;
   accent-color: var(--tl-gold);
-}
-
-/* 流向图例：文字与两个色标都压深。 */
-html[data-theme='light'] .home-map-page .flow-legend {
-  border-color: var(--tl-line);
-  background: var(--tl-sub);
-  color: var(--tl-ink);
-}
-
-html[data-theme='light'] .home-map-page .flow-legend strong {
-  color: var(--tl-ink-2);
-}
-
-html[data-theme='light'] .home-map-page .flow-legend b {
-  color: #1769aa;
-}
-
-html[data-theme='light'] .home-map-page .flow-legend > div:nth-child(3) b {
-  color: #94620d;
 }
 
 /* 下拉框与缩放控件：补边界与悬停底。 */

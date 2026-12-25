@@ -362,13 +362,6 @@
   body:has(.atlas-live-stage :is(.live-compound-popover, .live-enzyme-stack)) .database-assistant:not(.is-docked) {
     bottom: 8px;
   }
-  body:has(.atlas-live-stage :is(.live-compound-popover, .live-enzyme-stack)) .database-assistant-trigger span {
-    display: none;
-  }
-  .home-map-page .atlas-live-stage .atlas-tools {
-    right: 80px;
-    max-width: calc(100% - 88px);
-  }
 }
 body:has(.database-assistant.is-docked) .app-shell.home-shell .search-table-page .home-search-header > .home-search-band {
   width: min(784px, 100% - 192px);
@@ -438,5 +431,63 @@ body:has(.database-assistant.is-docked) .search-table-page .search-filter-trigge
     height: 100%;
     width: auto;
     aspect-ratio: 1;
+  }
+}
+
+/* 「问数据库」是图谱页的主行动入口：实色金胶囊比旁边的幽灵图标键
+   大一号、亮一档，再用一道竖分隔线把它和主题/语言这组工具隔开，
+   避免读成三个平级的小按钮。入场时呼吸光环提示三次即停。 */
+.global-nav .database-assistant-trigger {
+  min-height: 38px;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid #a97e2c;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f8dfa0, #edc25c);
+  color: #302711;
+  box-shadow: 0 2px 9px rgba(146, 96, 16, 0.3);
+  font-size: 15px;
+  white-space: nowrap;
+  animation: assistant-beacon 1.6s ease-in-out 3;
+}
+.global-nav .database-assistant-trigger:hover {
+  background: linear-gradient(180deg, #fae5ae, #f2cd74);
+  box-shadow: 0 3px 12px rgba(146, 96, 16, 0.38);
+}
+.global-nav .database-assistant-trigger:active { transform: translateY(1px); }
+.global-nav .database-assistant-trigger:focus-visible { outline: 2px solid #80530d; outline-offset: 2px; }
+.global-nav .database-assistant-trigger svg { width: 19px; height: 19px; }
+.global-nav .database-assistant-trigger span { display: inline; }
+
+@keyframes assistant-beacon {
+  0%, 100% { box-shadow: 0 2px 9px rgba(146, 96, 16, 0.3), 0 0 0 0 rgba(203, 141, 24, 0); }
+  50% { box-shadow: 0 2px 9px rgba(146, 96, 16, 0.3), 0 0 0 6px rgba(203, 141, 24, 0.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .global-nav .database-assistant-trigger { animation: none; }
+}
+
+.global-nav-divider {
+  width: 1px;
+  height: 22px;
+  align-self: center;
+  margin-inline: 4px 6px;
+  background: #d8cbaf;
+}
+
+@media (max-width: 569px) {
+  .global-nav .database-assistant-trigger {
+    width: 40px;
+    height: 40px;
+    min-height: 0;
+    justify-content: center;
+    padding: 0;
+  }
+  .global-nav .database-assistant-trigger span { display: none; }
+  .global-nav-divider { display: none; }
+}
+@media (max-width: 920px) {
+  body:has(.home-map-page:not(.map-hidden) .pw-enzyme-drawer) .global-nav .database-assistant-trigger {
+    display: none;
   }
 }
