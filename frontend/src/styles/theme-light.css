@@ -1155,12 +1155,54 @@ html[data-theme='light'] .blast-drawer .blast-threshold button {
    化合物 popover 共用同一组面板选择器，按约定不在这里动。 */
 
 html[data-theme='light'] .home-map-page .live-enzyme-stack,
-html[data-theme='light'] .home-map-page .live-pathway-card {
+html[data-theme='light'] .home-map-page .live-pathway-card,
+html[data-theme='light'] .home-map-page .pw-trace-bar,
+html[data-theme='light'] .home-map-page .pw-detail-bar {
   background: var(--tl-card);
   border-color: var(--tl-line);
   backdrop-filter: none;
   box-shadow: 0 14px 32px rgba(31, 42, 58, 0.12);
 }
+
+/* 通路追踪和详情共用纸面底色，深金色标记与主按钮保持分离。 */
+html[data-theme='light'] .home-map-page :is(.trace-start-button, .pw-detail-download) {
+  background: var(--tl-primary);
+  border-color: var(--tl-primary);
+  color: var(--tl-on-primary);
+  box-shadow: 0 2px 7px rgb(96 66 19 / 12%);
+}
+
+html[data-theme='light'] .home-map-page .trace-start-button:hover {
+  background: #1a3a68;
+}
+
+html[data-theme='light'] .home-map-page :is(.pw-detail-back, .pw-trace-undo, .pw-trace-current) {
+  background: var(--tl-sub);
+  border-color: var(--tl-gold);
+  color: var(--tl-primary);
+}
+
+html[data-theme='light'] .home-map-page :is(.pw-detail-back, .pw-trace-undo):hover:not(:disabled) {
+  background: #eed7a7;
+  color: var(--tl-primary);
+}
+
+html[data-theme='light'] .home-map-page .pw-trace-undo:disabled {
+  border-color: var(--tl-line);
+  color: var(--tl-disabled);
+  opacity: 1;
+}
+
+html[data-theme='light'] .home-map-page :is(.pw-trace-cancel, .pw-trace-hint.is-error) {
+  color: var(--tl-danger);
+  border-color: currentColor;
+}
+
+html[data-theme='light'] .home-map-page .pw-trace-cancel:hover { background: #fbe6df; }
+html[data-theme='light'] .home-map-page .pw-trace-options { color: var(--tl-ok); }
+html[data-theme='light'] .home-map-page :is(.pw-trace-guide, .pw-detail-meta) { color: var(--tl-ink-2); }
+html[data-theme='light'] .home-map-page .pw-detail-summary { border-top-color: var(--tl-line); }
+html[data-theme='light'] .home-map-page .pw-detail-summary strong { color: var(--tl-title); }
 
 html[data-theme='light'] .home-map-page .stack-close-button {
   background: var(--tl-sub);
